@@ -1,4 +1,4 @@
-/* === LEXFLOW PHASE 2 MODULE (v2): STUDY DOCK + FLOATING POP-OUT LEXICONS (BDB, GESENIUS, THAYER'S, ABBOTT-SMITH, LSJ) === */
+/* === LEXFLOW PHASE 2 MODULE (v3): STUDY DOCK + SCROLL-ANCHOR GUARD + FLOATING POP-OUT LEXICONS === */
 (function () {
     if (window.__lfPhase2DockLoaded) return;
     window.__lfPhase2DockLoaded = true;
@@ -384,11 +384,71 @@
         return !!(p && !p.classList.contains('hidden'));
     }
 
-    function setParallelOpen(shouldBeOpen) {
-        if (typeof window.toggleParallelOriginalPane !== 'function') return;
-        if (isParallelOpen() !== shouldBeOpen) {
-            window.toggleParallelOriginalPane();
+    function captureMainScrollAnchor() {
+        const mainEl = document.querySelector('main');
+        const ed = document.getElementById('flowEditor');
+        if (!mainEl || !ed || !ed.children.length) return null;
+
+        let blk = null;
+        try {
+            if (typeof window.findTopVisibleVerseBlock === 'function') {
+                blk = window.findTopVisibleVerseBlock();
+            }
+        } catch (e) {}
+
+        if (!blk) {
+            const targetTopY = mainEl.getBoundingClientRect().top + 102;
+            const kids = ed.children;
+            let lo = 0, hi = kids.length - 1, idx = 0;
+            while (lo <= hi) {
+                const mid = (lo + hi) >> 1;
+                if (kids[mid].getBoundingClientRect().bottom < targetTopY) lo = mid + 1;
+                else { idx = mid; hi = mid - 1; }
+            }
+            for (let i = idx; i < Math.min(kids.length, idx + 20); i++) {
+                if (!kids[i].classList.contains('lex-chapter-banner')) { blk = kids[i]; break; }
+            }
+            if (!blk) blk = kids[idx] || null;
         }
+        if (!blk || !blk.dataset) return null;
+        const mTop = mainEl.getBoundingClientRect().top;
+        return {
+            blk,
+            bookNum: blk.dataset.bookNum || '',
+            chapterNum: blk.dataset.chapterNum || '',
+            verseNum: blk.dataset.verseNum || '',
+            offsetFromMainTop: blk.getBoundingClientRect().top - mTop
+        };
+    }
+
+    function restoreMainScrollAnchor(snap) {
+        if (!snap) return;
+        const mainEl = document.querySelector('main');
+        const ed = document.getElementById('flowEditor');
+        if (!mainEl || !ed) return;
+        let target = (snap.blk && ed.contains(snap.blk)) ? snap.blk : null;
+        if (!target && snap.bookNum && snap.chapterNum) {
+            target = ed.querySelector(
+                `div[data-book-num="${snap.bookNum}"][data-chapter-num="${snap.chapterNum}"][data-verse-num="${snap.verseNum || 1}"]:not(.lex-chapter-banner)`
+            ) || ed.querySelector(
+                `div[data-book-num="${snap.bookNum}"][data-chapter-num="${snap.chapterNum}"]:not(.lex-chapter-banner)`
+            );
+        }
+        if (!target) return;
+        const mTop = mainEl.getBoundingClientRect().top;
+        const curOffset = target.getBoundingClientRect().top - mTop;
+        const delta = curOffset - snap.offsetFromMainTop;
+        if (Math.abs(delta) > 0.5) {
+            mainEl.scrollTop += delta;
+        }
+    }
+
+    function setParallelOpen(shouldBeOpen) {
+        if (typeof window.toggleParallelOriginalPane !== 'function') return Promise.resolve();
+        if (isParallelOpen() !== shouldBeOpen) {
+            return Promise.resolve(window.toggleParallelOriginalPane(shouldBeOpen));
+        }
+        return Promise.resolve();
     }
 
     function getActiveVerseFromWorkspace() {
@@ -567,8 +627,14 @@
         document.getElementById('lfDockCloseBtn').addEventListener('click', () => closeStudyDock());
         document.getElementById('lfDockPopOutBtn').addEventListener('click', () => popOutActiveDockContent());
         document.getElementById('lfDockOriginalSwitchBtn').addEventListener('click', () => {
-            closeStudyDock();
-            setParallelOpen(true);
+            const snap = captureMainScrollAnchor();
+            state.autoClosedParallel = false;
+            closeStudyDock(snap, true);
+            restoreMainScrollAnchor(snap);
+            setParallelOpen(true).then(() => {
+                restoreMainScrollAnchor(snap);
+                requestAnimationFrame(() => restoreMainScrollAnchor(snap));
+            });
             showDockToast('Switched right pane to Side-by-Side Original Language');
         });
 
@@ -929,6 +995,7 @@
     }
 
     function openStudyDock(tabName, subTabName) {
+        const snap = captureMainScrollAnchor();
         buildStudyDockDOM();
         dockAllSupportedPanels();
 
@@ -944,6 +1011,9 @@
         state.isOpen = true;
         updateTopDockButtonUI();
 
+        restoreMainScrollAnchor(snap);
+        requestAnimationFrame(() => restoreMainScrollAnchor(snap));
+
         if (tabName) {
             setDockTab(tabName, subTabName);
         } else {
@@ -951,16 +1021,24 @@
         }
     }
 
-    function closeStudyDock() {
+    function closeStudyDock(externalSnap = null, skipAutoRestoreParallel = false) {
+        const snap = externalSnap || captureMainScrollAnchor();
         const dock = document.getElementById('lfStudyDock');
         if (dock) dock.classList.remove('open');
         document.body.classList.remove('lf-dock-open');
         state.isOpen = false;
         updateTopDockButtonUI();
 
-        if (state.autoClosedParallel) {
+        // Immediately restore exact scroll anchor so widening <main> never clamps scrollTop to Revelation 22!
+        restoreMainScrollAnchor(snap);
+        requestAnimationFrame(() => restoreMainScrollAnchor(snap));
+
+        if (!skipAutoRestoreParallel && state.autoClosedParallel) {
             state.autoClosedParallel = false;
-            setParallelOpen(true);
+            setParallelOpen(true).then(() => {
+                restoreMainScrollAnchor(snap);
+                requestAnimationFrame(() => restoreMainScrollAnchor(snap));
+            });
         }
     }
 
