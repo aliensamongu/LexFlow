@@ -1159,7 +1159,7 @@
             <!-- Dual Workspace Grid: Left = Thought Flow Editor, Right = Side-by-Side Original Language Pane -->
             <div id="workspaceDualGrid" class="w-full">
             <!-- Editor Canvas & Overlay Container -->
-            <div id="editorWrapper">
+            <div id="editorWrapper" class="min-w-0">
                 <div id="englishHoverHighlightBox"></div>
                 <div id="flowEditor" contenteditable="true" 
                      class="outline-none font-serif text-xl leading-relaxed text-gray-800 dark:text-gray-100 space-y-0 focus:ring-0"
@@ -1200,21 +1200,21 @@
             </div>
 
             <!-- Side-by-Side Original Language Parallel Pane (WLC Hebrew OT & SRGNT Greek NT) -->
-            <div id="parallelOriginalPane" class="hidden sticky top-20 glass-subpanel p-5 sm:p-6 border-l-2 border-blue-400/50 dark:border-blue-500/50 flex flex-col max-h-[78vh]">
-                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-gray-200/80 dark:border-zinc-700/80 shrink-0">
-                    <div class="flex items-center space-x-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
-                        <span id="parallelPaneChapterTitle" class="font-bold text-sm text-gray-900 dark:text-white">Original Language Parallel</span>
-                        <span id="parallelPaneCorpusBadge" class="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">WLC / SRGNT</span>
+            <div id="parallelOriginalPane" class="hidden sticky top-20 glass-subpanel p-4 sm:p-5 border-l-2 border-blue-400/50 dark:border-blue-500/50 flex flex-col max-h-[78vh] min-w-0 w-full overflow-hidden">
+                <div class="flex flex-wrap items-center justify-between gap-1.5 pb-2 mb-2 border-b border-gray-200/80 dark:border-zinc-700/80 shrink-0 min-w-0">
+                    <div class="flex items-center space-x-2 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
+                        <span id="parallelPaneChapterTitle" class="font-bold text-sm text-gray-900 dark:text-white truncate">Original Language Parallel</span>
+                        <span id="parallelPaneCorpusBadge" class="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 shrink-0">WLC / SRGNT</span>
                     </div>
-                    <span class="text-[11px] text-gray-500 dark:text-gray-400 italic">Hover to match &bull; <strong>Cmd+Click</strong> (or Ctrl+Click) Hebrew/Greek word for <strong>Lexeme &amp; Parsing</strong> &bull; Hold Shift/Cmd to freeze</span>
+                    <span class="text-[10.5px] text-gray-500 dark:text-gray-400 italic">Hover to match &bull; <strong>Cmd/Ctrl+Click</strong> to lock</span>
                 </div>
-                <!-- Live Hover Word Alignment Bar -->
-                <div id="parallelHoverInfoBar" class="mb-3 px-3.5 py-2 rounded-lg bg-blue-50/80 dark:bg-zinc-900/90 border border-blue-200/70 dark:border-zinc-700 text-xs flex items-center justify-between gap-2 min-h-[36px] shrink-0">
-                    <span class="text-gray-500 dark:text-gray-400 italic">Move your mouse over any word in the English text (left) or Original text (right)...</span>
+                <!-- Original Language Verses Container (aligned right at the top across from the English text) -->
+                <div id="parallelOriginalContent" class="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-1 leading-loose select-text"></div>
+                <!-- Docked Bottom Word Inspector Bar (stays out of the way of verses & never causes text jump!) -->
+                <div id="parallelHoverInfoBar" class="mt-2.5 px-3 py-2 rounded-xl bg-blue-50/90 dark:bg-zinc-900/95 border border-blue-200/80 dark:border-zinc-700 text-xs flex items-center justify-between gap-2 min-h-[36px] shrink-0 w-full max-w-full min-w-0 overflow-hidden box-border shadow-xs">
+                    <span class="text-gray-500 dark:text-gray-400 italic text-[11px]">Hover any word in English (left) or Original (right) &bull; Cmd/Ctrl+Click to lock word for Lexicon &amp; Mosaic</span>
                 </div>
-                <!-- Original Language Verses Container -->
-                <div id="parallelOriginalContent" class="flex-1 overflow-y-auto custom-scrollbar pr-1 leading-loose select-text"></div>
             </div>
             </div>
 
@@ -7292,7 +7292,12 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
 
                 currentParallelChapKey = '';
                 await syncParallelOriginalPane(true, savedBookNum, savedChapNum, savedVerseNum);
+                parallelScrollLockUntil = Date.now() + 450;
                 restoreAnchorScrollPosition();
+                requestAnimationFrame(() => {
+                    restoreAnchorScrollPosition();
+                    alignParallelScrollToMain(savedVerseNum);
+                });
             } else {
                 if (pane) pane.classList.add('hidden');
                 if (grid) grid.className = 'w-full';
@@ -7598,8 +7603,8 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             const badge = document.getElementById('parallelWordPinBtn');
             if (!badge) return;
             badge.innerHTML = isWordHoverPinned
-                ? '<i class="fa-solid fa-lock text-[10px]"></i><span>Word Locked (Cmd/Ctrl+Click to Unlock)</span>'
-                : '<i class="fa-solid fa-thumbtack text-[10px]"></i><span>Cmd/Ctrl+Click Word to Lock</span>';
+                ? '<i class="fa-solid fa-lock text-[10px]"></i><span>Word Locked</span>'
+                : '<i class="fa-solid fa-thumbtack text-[10px]"></i><span>Lock Word</span>';
             badge.className = isWordHoverPinned
                 ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white border border-indigo-700 shadow-sm flex items-center space-x-1 cursor-pointer'
                 : 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gray-200/80 dark:bg-zinc-800 text-gray-600 dark:text-gray-300 border border-gray-300 dark:border-zinc-700 hover:bg-indigo-600 hover:text-white flex items-center space-x-1 cursor-pointer';
@@ -8524,34 +8529,32 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             const isThemeActive = activeThemeRootCode && (activeThemeRootCode === strongs || activeThemeRootCode === lemma);
 
             infoBar.innerHTML = `
-                <div class="w-full flex flex-col gap-1">
-                    <div class="flex items-center justify-between flex-wrap gap-2">
-                        <div class="flex items-center flex-wrap gap-1.5 min-w-0">
-                            ${engWord ? `<span class="px-2 py-0.5 rounded bg-blue-500/20 text-blue-700 dark:text-blue-300 font-bold border border-blue-400/50">"${escapeHtmlText(engWord)}"</span><i class="fa-solid fa-arrows-left-right text-blue-500 text-[10px]"></i>` : ''}
-                            <span class="font-serif font-bold text-base text-gray-900 dark:text-white" dir="${isOt ? 'rtl' : 'ltr'}">${escapeHtmlText(surf)}</span>
-                            ${lemma && lemma !== surf ? `<span class="text-gray-500 dark:text-gray-400 font-serif" dir="${isOt ? 'rtl' : 'ltr'}">(root: ${escapeHtmlText(lemma)})</span>` : ''}
-                            <button type="button" onclick="speakOriginalWord('${safeSurf}', '${safeXlit}', ${isOt ? 'true' : 'false'})" class="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/90 hover:bg-indigo-600 hover:text-white text-indigo-700 dark:text-indigo-300 font-semibold text-[11px] flex items-center space-x-1 transition cursor-pointer" title="Click to hear pronunciation">
-                                <i class="fa-solid fa-volume-high text-[10px]"></i>
-                                <span>${escapeHtmlText(phonetic || xlit || 'Listen')}</span>
-                            </button>
-                            ${strongs ? `<span class="px-1.5 py-0.5 font-mono text-[10px] font-bold rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">${escapeHtmlText(strongs)}</span>` : ''}
-                            ${shortGloss ? `<span class="text-gray-700 dark:text-gray-200 font-medium truncate">— ${escapeHtmlText(shortGloss)}</span>` : ''}
-                        </div>
-                        <div class="flex items-center flex-wrap gap-1.5 shrink-0">
-                            ${isOt
-                                ? `<button type="button" onclick="openBdbModal('${safeStrong || safeLemma || safeSurf}').then(() => setHebrewLexiconSourceMode('bdb'))" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition cursor-pointer" title="Open exact word in BDB Hebrew Lexicon pop-out">BDB</button>
-                                   <button type="button" onclick="openBdbModal('${safeStrong || safeLemma || safeSurf}').then(() => setHebrewLexiconSourceMode('gesenius'))" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer" title="Open exact word in Gesenius Hebrew Lexicon pop-out">Gesenius</button>`
-                                : `<button type="button" onclick="openThayersModal('${safeStrong || safeLemma || safeSurf}').then(() => setGreekLexiconSourceMode('thayers'))" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition cursor-pointer" title="Open exact word in Thayer's Greek Lexicon pop-out">Thayer's</button>
-                                   <button type="button" onclick="openThayersModal('${safeStrong || safeLemma || safeSurf}').then(() => setGreekLexiconSourceMode('abbott'))" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition cursor-pointer" title="Open exact word in Abbott-Smith Greek Lexicon pop-out">Abbott-Smith</button>`
-                            }
-                            ${occ.count >= 1 ? `<button type="button" onclick="toggleChapterRootThemeHighlight('${safeStrong}', '${safeLemma}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${isThemeActive ? 'bg-amber-500 text-white border-amber-600 shadow-sm' : (occ.count === 1 ? 'bg-teal-100/90 dark:bg-teal-950/80 text-teal-800 dark:text-teal-300 border-teal-300 dark:border-teal-700 hover:bg-teal-600 hover:text-white' : 'bg-amber-100/90 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-500 hover:text-white')}" title="${occ.count === 1 ? 'This is the only place in this chapter where this root is used. Click to view in Context Explorer!' : `Click to view all ${occ.count} occurrences of this root in this chapter with surrounding context`}"><i class="fa-solid ${occ.count === 1 ? 'fa-bullseye' : 'fa-highlighter'} mr-1"></i>${occ.count === 1 ? 'Used 1× in ch. (Only here)' : `Used ${occ.count}× in ch.`}</button>` : ''}
-                            <button type="button" id="parallelWordPinBtn" onclick="togglePinParallelWordHover()" class="${(isWordHoverPinned || isWordHoverModifierHeld) ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white border border-indigo-700 shadow-sm flex items-center space-x-1 cursor-pointer' : 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gray-200/80 dark:bg-zinc-800 text-gray-600 dark:text-gray-300 border border-gray-300 dark:border-zinc-700 hover:bg-indigo-600 hover:text-white flex items-center space-x-1 cursor-pointer'}" title="Hold Shift or Cmd/Ctrl while moving your mouse (or click here) to lock the current word so you can click buttons in this bar">
-                                <i class="fa-solid ${(isWordHoverPinned || isWordHoverModifierHeld) ? 'fa-lock' : 'fa-thumbtack'} text-[10px]"></i>
-                                <span>${isWordHoverPinned ? 'Locked' : (isWordHoverModifierHeld ? 'Word Held (Shift/Cmd)' : 'Hold Shift/Cmd to Freeze')}</span>
-                            </button>
-                        </div>
+                <div class="w-full max-w-full min-w-0 flex flex-col gap-1.5">
+                    <div class="flex items-center flex-wrap gap-x-1.5 gap-y-1 min-w-0 w-full">
+                        ${engWord ? `<span class="px-2 py-0.5 rounded bg-blue-500/20 text-blue-700 dark:text-blue-300 font-bold border border-blue-400/50">"${escapeHtmlText(engWord)}"</span><i class="fa-solid fa-arrows-left-right text-blue-500 text-[10px]"></i>` : ''}
+                        <span class="font-serif font-bold text-base text-gray-900 dark:text-white" dir="${isOt ? 'rtl' : 'ltr'}">${escapeHtmlText(surf)}</span>
+                        ${lemma && lemma !== surf ? `<span class="text-gray-500 dark:text-gray-400 font-serif text-xs" dir="${isOt ? 'rtl' : 'ltr'}">(root: ${escapeHtmlText(lemma)})</span>` : ''}
+                        <button type="button" onclick="speakOriginalWord('${safeSurf}', '${safeXlit}', ${isOt ? 'true' : 'false'})" class="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/90 hover:bg-indigo-600 hover:text-white text-indigo-700 dark:text-indigo-300 font-semibold text-[11px] inline-flex items-center space-x-1 transition cursor-pointer" title="Click to hear pronunciation">
+                            <i class="fa-solid fa-volume-high text-[10px]"></i>
+                            <span>${escapeHtmlText(phonetic || xlit || 'Listen')}</span>
+                        </button>
+                        ${strongs ? `<span class="px-1.5 py-0.5 font-mono text-[10px] font-bold rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">${escapeHtmlText(strongs)}</span>` : ''}
+                        ${shortGloss ? `<span class="text-gray-700 dark:text-gray-200 font-medium text-[11.5px] min-w-0 break-words">— ${escapeHtmlText(shortGloss)}</span>` : ''}
                     </div>
-                    ${grammarNote ? `<div class="text-[11px] text-teal-700 dark:text-teal-300 font-medium flex items-center space-x-1.5"><i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i><span><strong>Grammar Insight:</strong> ${escapeHtmlText(grammarNote)}</span></div>` : ''}
+                    <div class="flex items-center flex-wrap gap-1.5 w-full min-w-0">
+                        ${isOt
+                            ? `<button type="button" onclick="openBdbModal('${safeStrong || safeLemma || safeSurf}').then(() => setHebrewLexiconSourceMode('bdb'))" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition cursor-pointer" title="Open exact word in BDB Hebrew Lexicon pop-out">BDB</button>
+                               <button type="button" onclick="openBdbModal('${safeStrong || safeLemma || safeSurf}').then(() => setHebrewLexiconSourceMode('gesenius'))" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer" title="Open exact word in Gesenius Hebrew Lexicon pop-out">Gesenius</button>`
+                            : `<button type="button" onclick="openThayersModal('${safeStrong || safeLemma || safeSurf}').then(() => setGreekLexiconSourceMode('thayers'))" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition cursor-pointer" title="Open exact word in Thayer's Greek Lexicon pop-out">Thayer's</button>
+                               <button type="button" onclick="openThayersModal('${safeStrong || safeLemma || safeSurf}').then(() => setGreekLexiconSourceMode('abbott'))" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition cursor-pointer" title="Open exact word in Abbott-Smith Greek Lexicon pop-out">Abbott-Smith</button>`
+                        }
+                        ${occ.count >= 1 ? `<button type="button" onclick="toggleChapterRootThemeHighlight('${safeStrong}', '${safeLemma}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${isThemeActive ? 'bg-amber-500 text-white border-amber-600 shadow-sm' : (occ.count === 1 ? 'bg-teal-100/90 dark:bg-teal-950/80 text-teal-800 dark:text-teal-300 border-teal-300 dark:border-teal-700 hover:bg-teal-600 hover:text-white' : 'bg-amber-100/90 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-500 hover:text-white')}" title="${occ.count === 1 ? 'Only occurrence in this chapter — click to view in Context Explorer' : `Click to view all ${occ.count} occurrences of this root in this chapter`}"><i class="fa-solid ${occ.count === 1 ? 'fa-bullseye' : 'fa-highlighter'} mr-1"></i>${occ.count === 1 ? 'Used 1× (Only here)' : `Used ${occ.count}× in ch.`}</button>` : ''}
+                        <button type="button" id="parallelWordPinBtn" onclick="togglePinParallelWordHover()" class="${(isWordHoverPinned || isWordHoverModifierHeld) ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white border border-indigo-700 shadow-sm inline-flex items-center space-x-1 cursor-pointer' : 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gray-200/80 dark:bg-zinc-800 text-gray-600 dark:text-gray-300 border border-gray-300 dark:border-zinc-700 hover:bg-indigo-600 hover:text-white inline-flex items-center space-x-1 cursor-pointer'}" title="Cmd/Ctrl+Click any word (or click here) to lock/unlock this word">
+                            <i class="fa-solid ${(isWordHoverPinned || isWordHoverModifierHeld) ? 'fa-lock' : 'fa-thumbtack'} text-[10px]"></i>
+                            <span>${isWordHoverPinned ? 'Word Locked' : 'Lock Word'}</span>
+                        </button>
+                    </div>
+                    ${grammarNote ? `<div class="text-[11px] text-teal-700 dark:text-teal-300 font-medium flex items-start space-x-1.5 min-w-0 break-words"><i class="fa-solid fa-wand-magic-sparkles text-[10px] mt-0.5 shrink-0"></i><span class="min-w-0"><strong>Grammar:</strong> ${escapeHtmlText(grammarNote)}</span></div>` : ''}
                 </div>
             `;
         }
