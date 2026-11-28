@@ -858,6 +858,16 @@
         html.dark .border-swatch-btn.active-swatch {
             box-shadow: 0 0 0 2.5px #f8fafc, 0 2px 6px rgba(0,0,0,0.6);
         }
+
+        /* Supporting Study Tools ("Featured Players") ALWAYS layer in front of open Lexicon pop-outs so closing them returns straight to the Lexicon */
+        #grammarSearchModal { z-index: 2147483555 !important; }
+        #translationMosaicModal { z-index: 2147483560 !important; }
+        #wordOccurrencesModal { z-index: 2147483565 !important; }
+        #grammarCompanionModal { z-index: 2147483570 !important; }
+        #visualAnalyticsModal { z-index: 2147483575 !important; }
+        #otInNtComparisonModal { z-index: 2147483580 !important; }
+        #grammarResultsPopupModal { z-index: 2147483585 !important; }
+        #origWordParseMenu { z-index: 2147483590 !important; }
     </style>
 </head>
 
@@ -1200,7 +1210,7 @@
             </div>
 
             <!-- Side-by-Side Original Language Parallel Pane (WLC Hebrew OT & SRGNT Greek NT) -->
-            <div id="parallelOriginalPane" class="hidden sticky top-20 glass-subpanel p-4 sm:p-5 border-l-2 border-blue-400/50 dark:border-blue-500/50 flex flex-col max-h-[78vh] min-w-0 w-full overflow-hidden">
+            <div id="parallelOriginalPane" class="hidden sticky top-16 glass-subpanel p-3.5 sm:p-4 border-l-2 border-blue-400/50 dark:border-blue-500/50 flex flex-col max-h-[calc(100vh-215px)] min-h-[260px] min-w-0 w-full overflow-hidden">
                 <div class="flex flex-wrap items-center justify-between gap-1.5 pb-2 mb-2 border-b border-gray-200/80 dark:border-zinc-700/80 shrink-0 min-w-0">
                     <div class="flex items-center space-x-2 min-w-0">
                         <span class="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
@@ -7225,6 +7235,23 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
 
         let isUserHoveringParallelPane = false;
 
+        function fitParallelPaneToViewport() {
+            const pane = document.getElementById('parallelOriginalPane');
+            const mainEl = document.querySelector('main');
+            if (!pane || pane.classList.contains('hidden') || !mainEl) return;
+            const mainRect = mainEl.getBoundingClientRect();
+            const stickyBar = document.querySelector('#wordProcessorPane > .sticky');
+            const stickyH = stickyBar ? Math.ceil(stickyBar.getBoundingClientRect().height) : 52;
+            const topOffset = Math.max(54, stickyH + 10);
+            const availH = Math.max(260, Math.floor(mainRect.height - topOffset - 16));
+            pane.style.top = `${topOffset}px`;
+            pane.style.height = `${availH}px`;
+            pane.style.maxHeight = `${availH}px`;
+        }
+        window.addEventListener('resize', () => {
+            if (isParallelViewActive) fitParallelPaneToViewport();
+        }, { passive: true });
+
         async function toggleParallelOriginalPane(forceState) {
             const pane = document.getElementById('parallelOriginalPane');
             const grid = document.getElementById('workspaceDualGrid');
@@ -7271,7 +7298,10 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             if (isParallelViewActive) {
                 // Keep the user's loaded corpus (SRGNT or EMTV) on the LEFT in #flowEditor, and open the companion language on the RIGHT in #parallelOriginalPane!
                 wasOriginalLoadedBeforeParallel = (currentCorpusType === 'srgnt');
-                if (pane) pane.classList.remove('hidden');
+                if (pane) {
+                    pane.classList.remove('hidden');
+                    fitParallelPaneToViewport();
+                }
                 if (grid) grid.className = 'w-full grid grid-cols-1 lg:grid-cols-2 gap-6 items-start';
                 if (wpPane) {
                     wpPane.classList.remove('max-w-5xl', 'xl:max-w-6xl');
@@ -7295,6 +7325,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                 parallelScrollLockUntil = Date.now() + 450;
                 restoreAnchorScrollPosition();
                 requestAnimationFrame(() => {
+                    fitParallelPaneToViewport();
                     restoreAnchorScrollPosition();
                     alignParallelScrollToMain(savedVerseNum);
                 });
@@ -8174,6 +8205,14 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                 };
             }
 
+            if (modal.parentElement !== document.body) document.body.appendChild(modal);
+            modal.style.setProperty('z-index', '2147483565', 'important');
+            if (!modal.dataset.lfBackdropBound) {
+                modal.dataset.lfBackdropBound = '1';
+                modal.addEventListener('click', (ev) => {
+                    if (ev.target === modal) closeWordOccurrencesModal();
+                });
+            }
             setGlobalOccurrencesContextRadius(0);
             modal.classList.remove('hidden');
         }
@@ -8342,10 +8381,17 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                 const chips = occ.verses.map(v =>
                     `<button type="button" onclick="scrollToPassageInDocument({bookNum:${bNum},chapter:${cNum},startVerse:${v},endVerse:${v}}, true); ${isHebrew ? 'closeBdbModal()' : 'closeThayersModal()'};" class="px-2 py-0.5 text-[11px] font-mono font-bold rounded bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 hover:bg-amber-500 hover:text-white transition cursor-pointer" title="Jump to ${bName} ${cNum}:${v}">v${v}</button>`
                 ).join(' ');
+                const safeOccStrong = (entry.strongs || '').replace(/'/g, "\'");
                 occVersesHTML = `
                     <div class="mt-2.5 pt-2.5 border-t border-${accentColor}-200/60 dark:border-zinc-700 flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span class="font-semibold text-gray-700 dark:text-gray-200"><i class="fa-solid fa-repeat text-amber-500 mr-1.5"></i>Repeated <strong>${occ.count}×</strong> in ${bName} ${cNum} (click a verse to jump):</span>
-                        <div class="flex items-center flex-wrap gap-1">${chips}</div>
+                        <span class="font-semibold text-gray-700 dark:text-gray-200"><i class="fa-solid fa-repeat text-amber-500 mr-1.5"></i>Repeated <strong>${occ.count}×</strong> in ${bName} ${cNum}:</span>
+                        <div class="flex items-center flex-wrap gap-1.5">
+                            ${chips}
+                            <button type="button" onclick="toggleChapterRootThemeHighlight('${safeOccStrong}', '${safeLemma}')" class="px-2.5 py-0.5 text-[11px] font-bold rounded-lg bg-amber-500 hover:bg-amber-600 text-white shadow-xs transition cursor-pointer inline-flex items-center space-x-1" title="Inspect all ${occ.count}× occurrences in ${bName} ${cNum} right on top of this Lexicon">
+                                <i class="fa-solid fa-highlighter text-[10px]"></i>
+                                <span>View Context Explorer &rarr;</span>
+                            </button>
+                        </div>
                     </div>
                 `;
             }
@@ -9516,6 +9562,18 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                             }
                         }
                     } else if (e.key === 'Escape') {
+                        // Close featured supporting modals first so the Lexicon stays open behind them
+                        const mosaicM = document.getElementById('translationMosaicModal');
+                        if (mosaicM && !mosaicM.classList.contains('hidden')) { closeTranslationMosaicModal(); return; }
+                        const occM = document.getElementById('wordOccurrencesModal');
+                        if (occM && !occM.classList.contains('hidden')) { closeWordOccurrencesModal(); return; }
+                        const gcM = document.getElementById('grammarCompanionModal');
+                        if (gcM && !gcM.classList.contains('hidden')) { closeGrammarCompanionModal(); return; }
+                        const vaM = document.getElementById('visualAnalyticsModal');
+                        if (vaM && !vaM.classList.contains('hidden')) { closeVisualAnalyticsModal(); return; }
+                        const otntM = document.getElementById('otInNtComparisonModal');
+                        if (otntM && !otntM.classList.contains('hidden')) { if (typeof closeOtInNtComparisonModal === 'function') closeOtInNtComparisonModal(); else otntM.classList.add('hidden'); return; }
+
                         unlockAndClearSubordinateFocus();
                         isWordHoverPinned = false;
                         hideContextMenu();
@@ -20715,6 +20773,14 @@ function showContextMenu(x, y) {
             const lexBtn = document.getElementById('mosaicOpenLexiconBtn');
 
             if (!modal || !treemapBox || !drilldownBox) return;
+            if (modal.parentElement !== document.body) document.body.appendChild(modal);
+            modal.style.setProperty('z-index', '2147483560', 'important');
+            if (!modal.dataset.lfBackdropBound) {
+                modal.dataset.lfBackdropBound = '1';
+                modal.addEventListener('click', (ev) => {
+                    if (ev.target === modal) closeTranslationMosaicModal();
+                });
+            }
             modal.classList.remove('hidden');
 
             let strongs = (wordInput && wordInput.strongs) ? String(wordInput.strongs).toUpperCase() : '';
