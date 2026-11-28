@@ -1,4 +1,4 @@
-/* === LEXFLOW MODULE: ALL-LEXICON SCRIPTURE SEARCH + VERSE-WORDS FALLBACK (v3.1) === */
+/* === LEXFLOW MODULE: ALL-LEXICON SCRIPTURE SEARCH + AUTO VERSE-CITATION HIGHLIGHT (v3.2: Abbott-Smith, Thayer's, BDB, Gesenius & LSJ) === */
 (function () {
     if (window.__lfScriptureSearchLoaded) return;
     window.__lfScriptureSearchLoaded = true;
@@ -45,7 +45,7 @@
         { num: 39, name: 'Malachi', ot: ['Malachi', 'Mal', 'Ml'], gnt: ['Malachi', 'Mal', 'Ml'], lsj: ['Malachi', 'Mal.', 'Ml.'] },
         { num: 40, name: 'Matthew', ot: ['Matthew', 'Matt', 'Mt'], gnt: ['Matthew', 'Matt', 'Mat', 'Mt'], lsj: ['Ev. Matt.', 'Ev. Mat.', 'Matthew', 'Matt.', 'Mat.', 'Mt.'] },
         { num: 41, name: 'Mark', ot: ['Mark', 'Mk'], gnt: ['Mark', 'Marc', 'Mk', 'Mr'], lsj: ['Ev. Marc.', 'Ev. Mar.', 'Mark', 'Marc.', 'Mk.', 'Mr.'] },
-        { num: 42, name: 'Luke', ot: ['Luke', 'Lk'], gnt: ['Luke', 'Luk', 'Luc', 'Lk'], lsj: ['Ev. Luc.', 'Luke', 'Lk.'] },
+        { num: 42, name: 'Luke', ot: ['Luke', 'Lk', 'Lu'], gnt: ['Luke', 'Luk', 'Luc', 'Lk', 'Lu'], lsj: ['Ev. Luc.', 'Luke', 'Lk.', 'Lu.'] },
         { num: 43, name: 'John', ot: ['John', 'Jn'], gnt: ['John', 'Joh', 'Jn', 'Jo'], lsj: ['Ev. Jo.', 'Ev. Joh.', 'John', 'Joh.', 'Jn.'] },
         { num: 44, name: 'Acts', ot: ['Acts', 'Ac'], gnt: ['Acts', 'Act', 'Ac'], lsj: ['Act. Ap.', 'Acts', 'Act.'] },
         { num: 45, name: 'Romans', ot: ['Romans', 'Rom', 'Ro'], gnt: ['Romans', 'Rom', 'Ro', 'Rm'], lsj: ['Ep. Rom.', 'Romans', 'Rom.', 'Ro.'] },
@@ -53,7 +53,7 @@
         { num: 47, name: '2 Corinthians', ot: ['2 Corinthians', '2 Cor', '2 Co'], gnt: ['2 Corinthians', '2 Cor', 'II Cor', '2 Co', 'II Co'], lsj: ['2 Ep. Cor.', '2 Corinthians', '2 Cor.', '2 Co.'] },
         { num: 48, name: 'Galatians', ot: ['Galatians', 'Gal', 'Ga'], gnt: ['Galatians', 'Gal', 'Ga'], lsj: ['Ep. Gal.', 'Galatians', 'Gal.', 'Ga.'] },
         { num: 49, name: 'Ephesians', ot: ['Ephesians', 'Eph'], gnt: ['Ephesians', 'Eph', 'Ep'], lsj: ['Ep. Eph.', 'Ephesians', 'Eph.'] },
-        { num: 50, name: 'Philippians', ot: ['Philippians', 'Phil', 'Php'], gnt: ['Philippians', 'Phil', 'Php', 'Ph'], lsj: ['Ep. Phil.', 'Philippians', 'Phil.', 'Php.'] },
+        { num: 50, name: 'Philippians', ot: ['Philippians', 'Phil', 'Php', 'Phl'], gnt: ['Philippians', 'Phil', 'Phl', 'Php', 'Ph'], lsj: ['Ep. Phil.', 'Philippians', 'Phil.', 'Php.'] },
         { num: 51, name: 'Colossians', ot: ['Colossians', 'Col'], gnt: ['Colossians', 'Col'], lsj: ['Ep. Col.', 'Colossians', 'Col.'] },
         { num: 52, name: '1 Thessalonians', ot: ['1 Thessalonians', '1 Thess', '1 Th'], gnt: ['1 Thessalonians', '1 Thess', 'I Thess', '1 Thes', 'I Thes', '1 Th', 'I Th'], lsj: ['1 Ep. Thess.', '1 Thessalonians', '1 Thess.', '1 Thes.', '1 Th.'] },
         { num: 53, name: '2 Thessalonians', ot: ['2 Thessalonians', '2 Thess', '2 Th'], gnt: ['2 Thessalonians', '2 Thess', 'II Thess', '2 Thes', 'II Thes', '2 Th', 'II Th'], lsj: ['2 Ep. Thess.', '2 Thessalonians', '2 Thess.', '2 Thes.', '2 Th.'] },
@@ -68,7 +68,7 @@
         { num: 62, name: '1 John', ot: ['1 John', '1 Jn'], gnt: ['1 John', '1 Joh', 'I Joh', '1 Jn', 'I Jn', '1 Jo', 'I Jo', 'I John'], lsj: ['1 Ep. Jo.', '1 Ep. Joh.', '1 John', '1 Joh.', '1 Jn.'] },
         { num: 63, name: '2 John', ot: ['2 John', '2 Jn'], gnt: ['2 John', '2 Joh', 'II Joh', '2 Jn', 'II Jn', '2 Jo', 'II Jo', 'II John'], lsj: ['2 Ep. Jo.', '2 Ep. Joh.', '2 John', '2 Joh.', '2 Jn.'] },
         { num: 64, name: '3 John', ot: ['3 John', '3 Jn'], gnt: ['3 John', '3 Joh', 'III Joh', '3 Jn', 'III Jn', '3 Jo', 'III Jo', 'III John'], lsj: ['3 Ep. Jo.', '3 Ep. Joh.', '3 John', '3 Joh.', '3 Jn.'] },
-        { num: 65, name: 'Jude', ot: ['Jude', 'Jud'], gnt: ['Jude', 'Jud'], lsj: ['Ep. Jud.', 'Jude', 'Jud.'] },
+        { num: 65, name: 'Jude', ot: ['Jude', 'Jud', 'Jd'], gnt: ['Jude', 'Jud', 'Ju', 'Jd'], lsj: ['Ep. Jud.', 'Jude', 'Jud.'] },
         { num: 66, name: 'Revelation', ot: ['Revelation', 'Rev', 'Re'], gnt: ['Revelation', 'Apoc', 'Rev', 'Re'], lsj: ['Apoc.', 'Revelation', 'Rev.'] }
     ];
 
@@ -138,18 +138,18 @@
                 return e;
             })
             .join('|');
-        const chPart = mode === 'ot'
+        const chPart = mode !== 'lsj'
             ? '(?:(\\d{1,3})|([ivxlc]{1,7}))(?:\\s*\\(\\d{1,3}\\))?\\s*[:.,]\\s*'
             : '(\\d{1,3})(?:\\s*\\(\\d{1,3}\\))?\\s*[:.,]\\s*';
         const pat = `\\b(?:${escaped})(?=\\s|\\d|\\(|$)\\s*${chPart}(\\d{1,3})[a-c]?(?:\\s*[–—-]\\s*(\\d{1,3})[a-c]?)?`;
         return new RegExp(pat, 'gi');
     }
 
-    const CHAIN_CONT_RE = /^\s*[;,]\s*(?:(?:(\d{1,3})|([ivxlc]{1,7}))(?:\s*\(\d{1,3}\))?\s*[:.,]\s*)?(\d{1,3})[a-c]?(?:\s*[–—-]\s*(\d{1,3})[a-c]?)?/i;
+    const CHAIN_CONT_RE = /^\s*[;,]\s*(?:(?:ib\.?|ibid\.?)\s*,?\s*)?(?:(?:(\d{1,3})|([ivxlc]{1,7}))(?:\s*\(\d{1,3}\))?\s*[:.,]\s*)?(\d{1,3})[a-c]?(?:\s*[–—-]\s*(\d{1,3})[a-c]?)?/i;
 
     function findVerseMatchesInText(plainText, parsed, mode, cachedRegex) {
         if (!plainText || !parsed || !parsed.book) return [];
-        if (mode !== 'ot' && !plainText.includes(String(parsed.chapter))) return [];
+        if (mode === 'lsj' && !plainText.includes(String(parsed.chapter))) return [];
         const matchWholeChapter = parsed.verse == null;
         const startRe = cachedRegex || buildBookStartRegex(parsed.book, mode);
         startRe.lastIndex = 0;
@@ -158,7 +158,7 @@
 
         while ((m = startRe.exec(plainText)) !== null) {
             let curCh = 0, vsStart = 0, vsEnd = 0;
-            if (mode === 'ot') {
+            if (mode !== 'lsj') {
                 curCh = m[1] ? parseInt(m[1], 10) : romanToInt(m[2]);
                 vsStart = parseInt(m[3], 10);
                 vsEnd = m[4] ? parseInt(m[4], 10) : vsStart;
@@ -277,7 +277,7 @@
             acceptNode(n) {
                 const p = n.parentElement;
                 if (!p || /^(SCRIPT|STYLE|BUTTON|INPUT|SELECT|MARK)$/i.test(p.tagName)) return NodeFilter.FILTER_REJECT;
-                if (p.closest('.lf-scripture-back-bar, .lf-verse-fallback-box, .lf-lsj-cite-jump-bar')) return NodeFilter.FILTER_REJECT;
+                if (p.closest('.lf-scripture-back-bar, .lf-verse-fallback-box, .lf-lsj-cite-jump-bar, #thayersRelatedTabPanel, #bdbRelatedTabPanel')) return NodeFilter.FILTER_REJECT;
                 return NodeFilter.FILTER_ACCEPT;
             }
         });
@@ -1191,7 +1191,9 @@
 
     let pendingScriptureJump = null;
     let lastLxxClickedRef = null;
-    let isAutoHighlightingLsj = false;
+    let lastTriClickedRef = null;
+    let lastWorkspaceClickRef = null;
+    const isAutoHighlightingByModal = { gnt: false, hebrew: false, lsj: false };
 
     function getLsjResultsContainer(lsjModal, lsjInput) {
         if (!lsjModal) return null;
@@ -1215,6 +1217,20 @@
             return /(auto|scroll)/i.test(cs.overflowY);
         });
         return divs[0] || null;
+    }
+
+    function makeRefObj(bookNum, chapter, verse) {
+        const bNum = parseInt(bookNum, 10);
+        const ch = parseInt(chapter, 10);
+        const vs = verse != null ? (parseInt(verse, 10) || null) : null;
+        const book = BOOKS.find((b) => b.num === bNum);
+        if (!book || !ch) return null;
+        return {
+            book,
+            chapter: ch,
+            verse: vs,
+            label: vs ? `${book.name} ${ch}:${vs}` : `${book.name} ${ch}`
+        };
     }
 
     function readRefFromLxxDrawer(clickedEl) {
@@ -1274,8 +1290,6 @@
         };
     }
 
-   let lastTriClickedRef = null;
-
     function readRefFromTriStudio(clickedEl) {
         const ov = document.getElementById('lfTriStudioOverlay');
         if (!ov || !ov.classList.contains('open')) return null;
@@ -1305,7 +1319,8 @@
         };
     }
 
-    function getCurrentWorkspaceRef() {
+    function getCurrentWorkspaceRef(modalType) {
+        // 1. 3-Way Parallel Studio (when open)
         const liveTriRef = readRefFromTriStudio(null);
         if (liveTriRef) {
             if (liveTriRef.verse != null) return liveTriRef;
@@ -1317,6 +1332,7 @@
             return liveTriRef;
         }
 
+        // 2. Tagged LXX Drawer (when open)
         const liveLxxRef = readRefFromLxxDrawer(null);
         if (lastLxxClickedRef && (Date.now() - lastLxxClickedRef.ts) < 120000) {
             if (!liveLxxRef || (liveLxxRef.book.num === lastLxxClickedRef.ref.book.num && liveLxxRef.chapter === lastLxxClickedRef.ref.chapter)) {
@@ -1325,54 +1341,104 @@
         }
         if (liveLxxRef) return liveLxxRef;
 
+        // 3. Locked Side-by-Side Original word (exact token verse!)
         try {
+            if (typeof isWordHoverPinned !== 'undefined' && isWordHoverPinned &&
+                typeof lastStudiedWordContext !== 'undefined' && lastStudiedWordContext &&
+                lastStudiedWordContext.bookNum && lastStudiedWordContext.chapterNum) {
+                const pinnedRef = makeRefObj(
+                    lastStudiedWordContext.bookNum,
+                    lastStudiedWordContext.chapterNum,
+                    lastStudiedWordContext.verseNum
+                );
+                if (pinnedRef) return pinnedRef;
+            }
+        } catch (e) {}
+
+        // 4. Most recent click on an original word token or verse block in the workspace
+        if (lastWorkspaceClickRef && (Date.now() - lastWorkspaceClickRef.ts) < 300000) {
+            return lastWorkspaceClickRef.ref;
+        }
+
+        // 5. Fallback to active clause block, last studied Side-by-Side word, or top visible verse
+        try {
+            if (typeof lastStudiedWordContext !== 'undefined' && lastStudiedWordContext &&
+                lastStudiedWordContext.bookNum && lastStudiedWordContext.chapterNum) {
+                const pPane = document.getElementById('parallelOriginalPane');
+                if (pPane && !pPane.classList.contains('hidden')) {
+                    const studiedRef = makeRefObj(
+                        lastStudiedWordContext.bookNum,
+                        lastStudiedWordContext.chapterNum,
+                        lastStudiedWordContext.verseNum
+                    );
+                    if (studiedRef) return studiedRef;
+                }
+            }
+
             const blk =
+                (modalType === 'hebrew' && typeof activeBdbClauseBlock !== 'undefined' && activeBdbClauseBlock && activeBdbClauseBlock.dataset && activeBdbClauseBlock.dataset.bookNum ? activeBdbClauseBlock : null) ||
+                (modalType === 'gnt' && typeof activeThayersClauseBlock !== 'undefined' && activeThayersClauseBlock && activeThayersClauseBlock.dataset && activeThayersClauseBlock.dataset.bookNum ? activeThayersClauseBlock : null) ||
                 (typeof lastSelectedBlock !== 'undefined' && lastSelectedBlock && lastSelectedBlock.dataset && lastSelectedBlock.dataset.bookNum ? lastSelectedBlock : null) ||
                 (typeof findTopVisibleVerseBlock === 'function' ? findTopVisibleVerseBlock() : null);
 
             if (blk && blk.dataset && blk.dataset.bookNum) {
-                const bookNum = parseInt(blk.dataset.bookNum, 10);
-                const chapter = parseInt(blk.dataset.chapterNum, 10);
-                const verse = parseInt(blk.dataset.verseNum, 10) || null;
-                const book = BOOKS.find((b) => b.num === bookNum);
-                if (book && chapter) {
-                    return {
-                        book,
-                        chapter,
-                        verse,
-                        label: verse ? `${book.name} ${chapter}:${verse}` : `${book.name} ${chapter}`
-                    };
-                }
+                const ref = makeRefObj(blk.dataset.bookNum, blk.dataset.chapterNum, blk.dataset.verseNum);
+                if (ref) return ref;
             }
         } catch (e) {}
         return null;
     }
 
     document.addEventListener('click', (e) => {
+        const target = e.target;
+        if (!target || !target.closest) return;
+
+        // A) 3-Way Parallel Studio clicks
         const ov = document.getElementById('lfTriStudioOverlay');
-        if (ov && ov.classList.contains('open') && ov.contains(e.target)) {
-            const triRef = readRefFromTriStudio(e.target);
+        if (ov && ov.classList.contains('open') && ov.contains(target)) {
+            const triRef = readRefFromTriStudio(target);
             if (triRef && triRef.verse != null) {
                 lastTriClickedRef = { ref: triRef, ts: Date.now() };
             }
             return;
         }
 
-        // Fast bailout (<0.01ms) for all taps outside the open Tagged LXX drawer
+        // B) Tagged LXX Drawer clicks
         const drawer = document.getElementById('lfLxxDrawer');
-        if (!drawer || !drawer.classList.contains('open') || !drawer.contains(e.target)) return;
-        const ref = readRefFromLxxDrawer(e.target);
-        if (!ref) return;
-        // Preserve previously clicked verse for the same book/chapter when clicking the LSJ button in the bottom word card
-        if (ref.verse == null && lastLxxClickedRef &&
-            lastLxxClickedRef.ref.book.num === ref.book.num &&
-            lastLxxClickedRef.ref.chapter === ref.chapter &&
-            lastLxxClickedRef.ref.verse != null) {
-            lastLxxClickedRef.ts = Date.now();
+        if (drawer && drawer.classList.contains('open') && drawer.contains(target)) {
+            const ref = readRefFromLxxDrawer(target);
+            if (!ref) return;
+            // Preserve previously clicked verse for the same book/chapter when clicking the LSJ button in the bottom word card
+            if (ref.verse == null && lastLxxClickedRef &&
+                lastLxxClickedRef.ref.book.num === ref.book.num &&
+                lastLxxClickedRef.ref.chapter === ref.chapter &&
+                lastLxxClickedRef.ref.verse != null) {
+                lastLxxClickedRef.ts = Date.now();
+                return;
+            }
+            lastLxxClickedRef = { ref, ts: Date.now() };
             return;
         }
-        lastLxxClickedRef = { ref, ts: Date.now() };
+
+        // C) Side-by-Side Original token clicks (exact verse of the clicked Greek/Hebrew/English word!)
+        const origTok = target.closest('.orig-word-token[data-book-num], .eng-parallel-token[data-book-num]');
+        if (origTok) {
+            const ref = makeRefObj(origTok.dataset.bookNum, origTok.dataset.chapterNum, origTok.dataset.verseNum);
+            if (ref) lastWorkspaceClickRef = { ref, ts: Date.now() };
+            return;
+        }
+
+        // D) Main Bible workspace verse clicks (placing cursor or selecting a word in a verse)
+        const ed = document.getElementById('flowEditor');
+        if (ed && ed.contains(target)) {
+            const blk = target.closest('div[data-book-num][data-chapter-num][data-verse-num]:not(.lex-chapter-banner)');
+            if (blk) {
+                const ref = makeRefObj(blk.dataset.bookNum, blk.dataset.chapterNum, blk.dataset.verseNum);
+                if (ref) lastWorkspaceClickRef = { ref, ts: Date.now() };
+            }
+        }
     }, true);
+
     function getEntryContentSignature(container) {
         if (!container) return '';
         let sample = '';
@@ -1381,7 +1447,7 @@
             acceptNode(n) {
                 const p = n.parentElement;
                 if (!p || /^(SCRIPT|STYLE|BUTTON|INPUT|SELECT)$/i.test(p.tagName)) return NodeFilter.FILTER_REJECT;
-                if (p.closest('.lf-scripture-back-bar, .lf-verse-fallback-box, .lf-lsj-cite-jump-bar')) return NodeFilter.FILTER_REJECT;
+                if (p.closest('.lf-scripture-back-bar, .lf-verse-fallback-box, .lf-lsj-cite-jump-bar, #thayersRelatedTabPanel, #bdbRelatedTabPanel')) return NodeFilter.FILTER_REJECT;
                 return NodeFilter.FILTER_ACCEPT;
             }
         });
@@ -1395,48 +1461,89 @@
         return `${sample.trim().slice(0, 80)}::${totalLen}`;
     }
 
-    function applyLsjAutoCitationHighlight(container) {
-        if (!container || isAutoHighlightingLsj) return;
-        const text = (container.textContent || '').trim();
+    function applyModalAutoCitationHighlight(modalType, outerContainer) {
+        if (!outerContainer || isAutoHighlightingByModal[modalType]) return;
+
+        // If the modal is closed, don't do unnecessary DOM work
+        const hostModal = modalContexts[modalType] && modalContexts[modalType].modal;
+        if (hostModal) {
+            if (modalType === 'lsj' && !hostModal.classList.contains('open') && getComputedStyle(hostModal).display === 'none') return;
+            if (modalType !== 'lsj' && hostModal.classList.contains('hidden')) return;
+        }
+
+        // For Greek NT / Hebrew OT modals, target ONLY the Selected Word entry panel (never hidden Related Words tab)
+        let targetEl = outerContainer;
+        if (modalType === 'gnt') {
+            const entryPanel = document.getElementById('thayersEntryTabPanel');
+            if (entryPanel) {
+                if (entryPanel.classList.contains('hidden')) return;
+                targetEl = entryPanel;
+            }
+        } else if (modalType === 'hebrew') {
+            const entryPanel = document.getElementById('bdbEntryTabPanel');
+            if (entryPanel) {
+                if (entryPanel.classList.contains('hidden')) return;
+                targetEl = entryPanel;
+            }
+        }
+
+        const text = (targetEl.textContent || '').trim();
         if (!text || text.length < 40) return;
         if (/Looking up\s+.+\s+in LSJ/i.test(text)) return;
+        if (/Loading\s+(Abbott-Smith|Gesenius|Greek Lexicon|Hebrew Lexicon)/i.test(text)) return;
         if (/All-Lexicon Scripture Search:/i.test(text)) return;
         if (/Type any Greek lemma above/i.test(text)) return;
 
-        const sig = getEntryContentSignature(container);
-        if (!sig) return;
-        if (container.dataset.lfLsjAutoSig === sig && container.querySelector('mark.lf-scripture-hit-mark')) return;
+        // Don't overwrite an active All-Lexicon Scripture Search Back bar
+        if (outerContainer.querySelector('.lf-scripture-back-bar')) return;
 
-        isAutoHighlightingLsj = true;
+        const activeRef = getCurrentWorkspaceRef(modalType);
+        const refKey = activeRef ? `${activeRef.book.num}:${activeRef.chapter}:${activeRef.verse || ''}` : '';
+        const sig = `${getEntryContentSignature(targetEl)}@@${refKey}`;
+        if (!sig) return;
+        if (targetEl.dataset.lfCiteAutoSig === sig) return;
+
+        isAutoHighlightingByModal[modalType] = true;
         try {
-            const oldBar = container.querySelector('.lf-lsj-cite-jump-bar');
+            const oldBar = targetEl.querySelector('.lf-lsj-cite-jump-bar');
             if (oldBar) oldBar.remove();
 
-            if (pendingScriptureJump && pendingScriptureJump.modalType === 'lsj' && (Date.now() - pendingScriptureJump.ts) < 12000) {
+            if (pendingScriptureJump && pendingScriptureJump.modalType === modalType && (Date.now() - pendingScriptureJump.ts) < 12000) {
                 const { parsed, mode, returnTab } = pendingScriptureJump;
-                injectBackBarAndHighlight('lsj', parsed, mode, returnTab);
-                if (container.querySelector('mark.lf-scripture-hit-mark')) {
-                    container.dataset.lfLsjAutoSig = sig;
+                injectBackBarAndHighlight(modalType, parsed, mode, returnTab);
+                if (outerContainer.querySelector('mark.lf-scripture-hit-mark')) {
+                    targetEl.dataset.lfCiteAutoSig = sig;
                     pendingScriptureJump = null;
                 }
                 return;
             }
 
-            const activeRef = getCurrentWorkspaceRef();
             if (!activeRef) return;
 
+            const mode = modalType === 'lsj' ? 'lsj' : (modalType === 'hebrew' ? 'ot' : 'gnt');
             let usedRef = activeRef;
-            let count = highlightOpenedEntryContainer(container, activeRef, 'lsj');
+            let count = highlightOpenedEntryContainer(targetEl, activeRef, mode);
 
+            // If a Greek lexicon cites an OT/LXX verse with OT abbreviations (or vice versa), try the alternate mode
+            if (!count && modalType === 'gnt' && activeRef.book.num <= 39) {
+                count = highlightOpenedEntryContainer(targetEl, activeRef, 'ot');
+            }
+
+            // Chapter-level fallback (only matches real chapter:verse citations in that chapter)
             if (!count && activeRef.verse != null) {
                 const chapterRef = { book: activeRef.book, chapter: activeRef.chapter, verse: null, label: `${activeRef.book.name} ${activeRef.chapter}` };
-                count = highlightOpenedEntryContainer(container, chapterRef, 'lsj');
+                count = highlightOpenedEntryContainer(targetEl, chapterRef, mode);
+                if (!count && modalType === 'gnt' && activeRef.book.num <= 39) {
+                    count = highlightOpenedEntryContainer(targetEl, chapterRef, 'ot');
+                }
                 if (count) usedRef = chapterRef;
             }
 
+            targetEl.dataset.lfCiteAutoSig = sig;
+
             if (count > 0) {
-                container.dataset.lfLsjAutoSig = sig;
-                const groups = getDistinctCitationGroups(container);
+                const groups = getDistinctCitationGroups(targetEl);
+                if (!groups.length) return;
                 let curIdx = 0;
 
                 const bar = document.createElement('div');
@@ -1464,14 +1571,18 @@
                             curIdx = (curIdx + delta + groups.length) % groups.length;
                             if (labelEl) labelEl.textContent = renderCountText();
                         }
-                        focusCitationGroup(container, groups, curIdx);
+                        focusCitationGroup(outerContainer, groups, curIdx);
                     });
                 });
-                container.prepend(bar);
+                targetEl.prepend(bar);
             }
         } finally {
-            setTimeout(() => { isAutoHighlightingLsj = false; }, 60);
+            setTimeout(() => { isAutoHighlightingByModal[modalType] = false; }, 60);
         }
+    }
+
+    function applyLsjAutoCitationHighlight(container) {
+        applyModalAutoCitationHighlight('lsj', container);
     }
 
     function openHitInNativeLexicon(hit, parsed, returnTab) {
@@ -1675,26 +1786,47 @@
     function initLexiconFieldDropdowns() {
         hookGreekLookupFallback();
 
+        const wireAutoCiteObserver = (modalType, modalEl, getContainer) => {
+            if (!modalEl || modalEl.dataset.lfCiteObserverBound) return;
+            modalEl.dataset.lfCiteObserverBound = '1';
+            let debounceTimer = null;
+            const schedule = () => {
+                if (isAutoHighlightingByModal[modalType]) return;
+                if (debounceTimer) clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(() => {
+                    const c = getContainer();
+                    if (c) applyModalAutoCitationHighlight(modalType, c);
+                }, 90);
+            };
+            const mo = new MutationObserver(schedule);
+            mo.observe(modalEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+            setTimeout(schedule, 140);
+        };
+
         const gntModal = document.getElementById('thayersModal');
         const gntInput = document.getElementById('thayersSearchInput');
         if (gntModal && gntInput) {
+            const getGntContainer = () => document.getElementById('thayersResultsContainer');
             attachFieldDropdownToModal('gnt', {
                 modal: gntModal,
                 input: gntInput,
-                getResultsContainer: () => document.getElementById('thayersResultsContainer'),
+                getResultsContainer: getGntContainer,
                 getSearchButton: () => Array.from(gntModal.querySelectorAll('button')).find((b) => /Search\s+Lexicon/i.test(b.textContent || ''))
             });
+            wireAutoCiteObserver('gnt', gntModal, getGntContainer);
         }
 
         const bdbModal = document.getElementById('bdbModal');
         const bdbInput = document.getElementById('bdbSearchInput');
         if (bdbModal && bdbInput) {
+            const getBdbContainer = () => document.getElementById('bdbResultsContainer');
             attachFieldDropdownToModal('hebrew', {
                 modal: bdbModal,
                 input: bdbInput,
-                getResultsContainer: () => document.getElementById('bdbResultsContainer'),
+                getResultsContainer: getBdbContainer,
                 getSearchButton: () => Array.from(bdbModal.querySelectorAll('button')).find((b) => /Search\s+(BDB|Hebrew|Lexicon)/i.test(b.textContent || ''))
             });
+            wireAutoCiteObserver('hebrew', bdbModal, getBdbContainer);
         }
 
         const wireLsjIfPresent = () => {
@@ -1716,7 +1848,7 @@
                 lsjModal.dataset.lfLsjJumpObserver = '1';
                 let debounceTimer = null;
                 const mo = new MutationObserver(() => {
-                    if (isAutoHighlightingLsj) return;
+                    if (isAutoHighlightingByModal.lsj) return;
                     if (debounceTimer) clearTimeout(debounceTimer);
                     debounceTimer = setTimeout(() => {
                         const c = getContainer();
