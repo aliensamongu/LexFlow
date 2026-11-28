@@ -1,4 +1,4 @@
-/* === LEXFLOW PHASE 2 MODULE (v3): STUDY DOCK + SCROLL-ANCHOR GUARD + FLOATING POP-OUT LEXICONS === */
+/* === LEXFLOW PHASE 2 MODULE (v4): STUDY DOCK + LAYERED SUPPORTING MODALS ABOVE LEXICONS === */
 (function () {
     if (window.__lfPhase2DockLoaded) return;
     window.__lfPhase2DockLoaded = true;
@@ -1612,9 +1612,31 @@
         }
     }
 
-    // Escape key immediately closes the floating LSJ modal (even while typing inside its search input) or popped-out lexicons
+    // Escape key closes topmost supporting tool FIRST (Mosaic, Occurrences, Grammar Guide, Analytics, OT-in-NT)
+    // so the Lexicon stays open behind it for continued exploration; next Escape closes the Lexicon.
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
+
+        const frontPlayers = [
+            ['origWordParseMenu', 'hideOriginalWordParsePopover'],
+            ['grammarResultsPopupModal', 'closeGrammarResultsPopupModal'],
+            ['otInNtComparisonModal', 'closeOtInNtComparisonModal'],
+            ['visualAnalyticsModal', 'closeVisualAnalyticsModal'],
+            ['grammarCompanionModal', 'closeGrammarCompanionModal'],
+            ['wordOccurrencesModal', 'closeWordOccurrencesModal'],
+            ['translationMosaicModal', 'closeTranslationMosaicModal']
+        ];
+        for (let i = 0; i < frontPlayers.length; i++) {
+            const [id, fnName] = frontPlayers[i];
+            const el = document.getElementById(id);
+            if (el && !el.classList.contains('hidden')) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                if (typeof window[fnName] === 'function') window[fnName]();
+                else el.classList.add('hidden');
+                return;
+            }
+        }
 
         const lm = document.getElementById('lfLsjModalOverlay');
         if (isLsjOverlayVisible(lm)) {
