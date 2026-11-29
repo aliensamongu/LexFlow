@@ -23840,7 +23840,25 @@ function showContextMenu(x, y) {
         syncAfterSplit(ed, newBlock);
         ed.dispatchEvent(new Event('input', { bubbles: true }));
         return true;
-    }  	
+    }
+
+    window.lfPerformFlowBlockSplit = function (targetEd, explicitRange) {
+        const ed = targetEd || getEditor();
+        if (!ed) return false;
+        markEditorInteraction();
+        engageNativeJumpLock(1500);
+        if (explicitRange) {
+            try {
+                if (document.activeElement !== ed) ed.focus({ preventScroll: true });
+                const sel = window.getSelection();
+                if (sel) {
+                    sel.removeAllRanges();
+                    sel.addRange(explicitRange.cloneRange());
+                }
+            } catch (e) {}
+        }
+        return performHardwiredBlockSplit(ed);
+    };
 
     // =========================================================================
     // PART 4: CLEAN OT-IN-NT BADGES (ZERO TEXT LEAK)
@@ -24886,7 +24904,9 @@ function showContextMenu(x, y) {
             if (isEnter) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
-                if (e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) {
+                const isShiftEnter = e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
+                const isModEnter = (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey;
+                if ((isShiftEnter || isModEnter) && !e.repeat) {
                     engageNativeJumpLock(1500);
                     performHardwiredBlockSplit(ed);
                 }
@@ -35624,7 +35644,7 @@ function showContextMenu(x, y) {
     else init();
 })();
 
-	/* === LEXFLOW FIX v3: ZERO-LAG TAB + CMD/CTRL+ENTER LINE BREAKS + MODIFIER-CLICK CARET === */
+	/* === LEXFLOW FIX v4: ZERO-LAG TAB + CMD/CTRL VISUAL BREAK GUIDE & 1-CLICK FLOW SPLIT === */
 (function () {
     const isMac = /Mac|iPhone|iPad|iPod/i.test(
         (navigator.userAgentData && navigator.userAgentData.platform) ||
@@ -35633,12 +35653,13 @@ function showContextMenu(x, y) {
         ''
     );
 
-	function isBreakMod(e) {
-    return (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
-}
+    function isBreakMod(e) {
+        return (isMac ? (e.metaKey && !e.ctrlKey) : (e.ctrlKey && !e.metaKey)) && !e.altKey && !e.shiftKey;
+    }
 
     function getThoughtEditor() {
         return (typeof editor !== 'undefined' && editor) ||
+            document.getElementById('flowEditor') ||
             document.getElementById('editor') ||
             document.querySelector('[contenteditable="true"]');
     }
@@ -35698,13 +35719,12 @@ function showContextMenu(x, y) {
     }
 
     // -------------------------------------------------------------------------
-    // 2. CARET BOOKMARK + CLICK / MODIFIER-RELEASE GUARDIAN
+    // 2. CARET BOOKMARK + SINGLE-CLICK RELIABILITY GUARDIAN
     // -------------------------------------------------------------------------
     let lastCaret = null;
     let editorIntent = false;
     let pendingClick = null;
     let guardTimers = [];
-    let debouncedInputTimer = 0;
 
     function cancelGuardTimers() {
         while (guardTimers.length) clearTimeout(guardTimers.pop());
@@ -35816,7 +35836,7 @@ function showContextMenu(x, y) {
         return false;
     }
 
-    function placeCaretAtPoint(clientX, clientY, ed) {
+    function getRawCaretRangeFromPoint(clientX, clientY) {
         let range = null;
         if (document.caretRangeFromPoint) {
             range = document.caretRangeFromPoint(clientX, clientY);
@@ -35828,6 +35848,11 @@ function showContextMenu(x, y) {
                 range.collapse(true);
             }
         }
+        return range;
+    }
+
+    function placeCaretAtPoint(clientX, clientY, ed) {
+        const range = getRawCaretRangeFromPoint(clientX, clientY);
         if (!range || !ed.contains(range.startContainer)) return false;
 
         const locked = findNonEditableAncestor(range.startContainer, ed);
@@ -35861,6 +35886,277 @@ function showContextMenu(x, y) {
         guardTimers.push(setTimeout(check, 140));
     }
 
+    // -------------------------------------------------------------------------
+    // 3. CMD (MAC) / CTRL (PC) VISUAL BREAK GUIDE + 1-CLICK CLAUSE SPLIT (FLOW)
+    // -------------------------------------------------------------------------
+    const breakGuideStyle = document.createElement('style');
+    breakGuideStyle.id = 'lfFlowBreakGuideStyles';
+    breakGuideStyle.textContent = `
+        body.lf-flow-break-armed #flowEditor,
+        body.lf-flow-break-armed #flowEditor > div:not(.lex-chapter-banner) {
+            cursor: crosshair !important;
+        }
+        #lfFlowBreakGuide {
+            position: fixed;
+            pointer-events: none;
+            z-index: 99990;
+            display: none;
+            width: 3px;
+            border-radius: 999px;
+            background: linear-gradient(180deg, #4f46e5 0%, #0d9488 100%);
+            box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.24), 0 0 12px rgba(79, 70, 229, 0.55);
+            transform: translateX(-1.5px);
+            transition: top 0.04s ease-out, left 0.04s ease-out, height 0.04s ease-out, opacity 0.1s ease;
+        }
+        #lfFlowBreakGuide::before {
+            content: '↵ Click to Break';
+            position: absolute;
+            bottom: calc(100% + 6px);
+            left: 50%;
+            transform: translateX(-50%);
+            white-space: nowrap;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-size: 10.5px;
+            font-weight: 800;
+            letter-spacing: 0.01em;
+            color: #ffffff;
+            background: linear-gradient(135deg, #4f46e5, #0d9488);
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.28);
+        }
+        #lfFlowBreakGuide::after {
+            content: '';
+            position: absolute;
+            bottom: calc(100% + 1px);
+            left: 50%;
+            transform: translateX(-50%);
+            border-left: 5px solid transparent;
+            border-right: 5px solid transparent;
+            border-top: 5px solid #3169b3;
+        }
+        #lfFlowBreakGuide.lf-break-flash {
+            background: #10b981;
+            box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.38), 0 0 18px rgba(16, 185, 129, 0.75);
+        }
+        html.dark #lfFlowBreakGuide {
+            background: linear-gradient(180deg, #818cf8 0%, #2dd4bf 100%);
+            box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.30), 0 0 14px rgba(45, 212, 191, 0.65);
+        }
+    `;
+    document.head.appendChild(breakGuideStyle);
+
+    let breakGuideEl = null;
+    let isBreakModHeld = false;
+    let lastPointerX = -1;
+    let lastPointerY = -1;
+    let currentSnappedTarget = null;
+    let suppressNextClickTs = 0;
+
+    function ensureBreakGuideEl() {
+        if (!breakGuideEl) {
+            breakGuideEl = document.createElement('div');
+            breakGuideEl.id = 'lfFlowBreakGuide';
+            document.body.appendChild(breakGuideEl);
+        }
+        return breakGuideEl;
+    }
+
+    function isAnyBlockingModalOpen() {
+        const modalIds = [
+            'thayersModal', 'bdbModal', 'wordOccurrencesModal', 'settingsModal',
+            'grammarSearchModal', 'grammarResultsPopupModal', 'visualAnalyticsModal',
+            'grammarCompanionModal', 'kudosCreditsModal', 'translationMosaicModal',
+            'otInNtComparisonModal', 'bibleHubPopupWindow', 'srgntWebModal',
+            'interlinearLightbox', 'lfCmdPaletteOverlay', 'lfExportStudioOverlay'
+        ];
+        for (let i = 0; i < modalIds.length; i++) {
+            const m = document.getElementById(modalIds[i]);
+            if (m && !m.classList.contains('hidden')) {
+                try {
+                    if (getComputedStyle(m).display !== 'none') return true;
+                } catch (e) { return true; }
+            }
+        }
+        const openOverlays = ['lfLsjModalOverlay', 'lfTriStudioOverlay', 'lfCatssModalOverlay', 'lfFlowModalOverlay'];
+        for (let i = 0; i < openOverlays.length; i++) {
+            const ov = document.getElementById(openOverlays[i]);
+            if (ov && (ov.classList.contains('open') || ov.classList.contains('is-open'))) return true;
+        }
+        return false;
+    }
+
+    function isFlowBreakGuideEligible() {
+        // Only activate when Text Flow is visible and Side-by-Side Original is closed (keeps Research Cmd+Click word lock untouched)
+        if (document.body.classList.contains('hide-text-flow')) return false;
+        const parallelPane = document.getElementById('parallelOriginalPane');
+        if (parallelPane && !parallelPane.classList.contains('hidden')) return false;
+        if (isAnyBlockingModalOpen()) return false;
+        const active = document.activeElement;
+        if (active && /^(INPUT|TEXTAREA|SELECT)$/i.test(active.tagName)) return false;
+        return true;
+    }
+
+    function hideBreakGuide() {
+        currentSnappedTarget = null;
+        if (breakGuideEl) {
+            breakGuideEl.style.display = 'none';
+            breakGuideEl.classList.remove('lf-break-flash');
+        }
+        document.body.classList.remove('lf-flow-break-armed');
+    }
+
+    function measureCollapsedRect(node, offset) {
+        try {
+            const r = document.createRange();
+            r.setStart(node, offset);
+            r.collapse(true);
+            const rects = r.getClientRects();
+            if (rects && rects.length > 0 && rects[0].height > 4) {
+                return rects[0];
+            }
+            if (node.nodeType === 3) {
+                const len = node.nodeValue.length;
+                if (len > 0) {
+                    const probe = document.createRange();
+                    if (offset < len) {
+                        probe.setStart(node, offset);
+                        probe.setEnd(node, offset + 1);
+                        const pr = probe.getBoundingClientRect();
+                        if (pr.height > 4) return { left: pr.left, top: pr.top, height: pr.height };
+                    }
+                    if (offset > 0) {
+                        probe.setStart(node, offset - 1);
+                        probe.setEnd(node, offset);
+                        const pr = probe.getBoundingClientRect();
+                        if (pr.height > 4) return { left: pr.right, top: pr.top, height: pr.height };
+                    }
+                }
+            }
+        } catch (e) {}
+        return null;
+    }
+
+    function computeSnappedBreakTarget(clientX, clientY, ed) {
+        if (!ed || clientX < 0 || clientY < 0) return null;
+        const elAtPt = document.elementFromPoint(clientX, clientY);
+        if (!elAtPt || !ed.contains(elAtPt)) return null;
+        if (elAtPt.closest('button, a, input, select, .lex-chapter-banner, .ot-in-nt-inline-badge, .flow-meta-group, .clause-semantic-anchor')) {
+            return null;
+        }
+
+        const rawRange = getRawCaretRangeFromPoint(clientX, clientY);
+        if (!rawRange || !ed.contains(rawRange.startContainer)) return null;
+
+        let block = rawRange.startContainer.nodeType === 3 ? rawRange.startContainer.parentElement : rawRange.startContainer;
+        while (block && block.parentElement !== ed) block = block.parentElement;
+        if (!block || block.parentElement !== ed || block.classList.contains('lex-chapter-banner')) return null;
+
+        let node = rawRange.startContainer;
+        let offset = rawRange.startOffset;
+
+        const locked = findNonEditableAncestor(node, ed);
+        if (locked) return null;
+
+        // Smart word-boundary snapping so you never accidentally slice a word in half
+        if (node.nodeType === 3) {
+            const text = node.nodeValue || '';
+            const len = text.length;
+            let idx = Math.max(0, Math.min(offset, len));
+            const isWs = (ch) => !ch || /\s/.test(ch);
+
+            // If cursor landed strictly inside a non-whitespace token (characters on both sides), snap to nearest word edge
+            if (idx > 0 && idx < len && !isWs(text[idx - 1]) && !isWs(text[idx])) {
+                let wStart = idx;
+                while (wStart > 0 && !isWs(text[wStart - 1])) wStart--;
+                let wEnd = idx;
+                while (wEnd < len && !isWs(text[wEnd])) wEnd++;
+
+                const rStart = measureCollapsedRect(node, wStart);
+                const rEnd = measureCollapsedRect(node, wEnd);
+                if (rStart && rEnd) {
+                    const distStart = Math.abs(clientX - rStart.left);
+                    const distEnd = Math.abs(clientX - rEnd.left);
+                    offset = (distStart <= distEnd) ? wStart : wEnd;
+                } else {
+                    offset = ((idx - wStart) <= (wEnd - idx)) ? wStart : wEnd;
+                }
+            }
+        }
+
+        const snappedRange = document.createRange();
+        try {
+            snappedRange.setStart(node, offset);
+            snappedRange.collapse(true);
+        } catch (e) {
+            return null;
+        }
+
+        const rect = measureCollapsedRect(node, offset);
+        if (!rect || rect.height <= 4) return null;
+
+        // Verify pointer is vertically near the actual text line (not way out in blank margin)
+        if (clientY < rect.top - 14 || clientY > rect.top + rect.height + 14) return null;
+
+        return { range: snappedRange, rect, block };
+    }
+
+    function updateBreakGuideAtPointer() {
+        if (!isBreakModHeld || !isFlowBreakGuideEligible()) {
+            hideBreakGuide();
+            return;
+        }
+        const ed = getThoughtEditor();
+        if (!ed) { hideBreakGuide(); return; }
+
+        document.body.classList.add('lf-flow-break-armed');
+
+        const snapped = computeSnappedBreakTarget(lastPointerX, lastPointerY, ed);
+        if (!snapped) {
+            currentSnappedTarget = null;
+            if (breakGuideEl) breakGuideEl.style.display = 'none';
+            return;
+        }
+
+        currentSnappedTarget = snapped;
+        const el = ensureBreakGuideEl();
+        const pad = 2;
+        el.style.left = `${Math.round(snapped.rect.left)}px`;
+        el.style.top = `${Math.round(snapped.rect.top - pad)}px`;
+        el.style.height = `${Math.max(18, Math.round(snapped.rect.height + pad * 2))}px`;
+        el.style.display = 'block';
+    }
+
+    window.addEventListener('mousemove', (e) => {
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+        const modNow = isBreakMod(e);
+        if (modNow !== isBreakModHeld) {
+            isBreakModHeld = modNow;
+        }
+        if (isBreakModHeld) {
+            updateBreakGuideAtPointer();
+        } else if (breakGuideEl && breakGuideEl.style.display !== 'none') {
+            hideBreakGuide();
+        }
+    }, { passive: true });
+
+    window.addEventListener('scroll', () => {
+        if (isBreakModHeld) hideBreakGuide();
+    }, { passive: true, capture: true });
+
+    window.addEventListener('blur', () => {
+        isBreakModHeld = false;
+        hideBreakGuide();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            isBreakModHeld = false;
+            hideBreakGuide();
+        }
+    });
+
     document.addEventListener('selectionchange', () => {
         const ed = getThoughtEditor();
         if (ed && document.activeElement === ed) captureCurrentCaret();
@@ -35878,18 +36174,42 @@ function showContextMenu(x, y) {
         const ed = getThoughtEditor();
         if (!ed) return;
         const insideEd = ed.contains(e.target);
-        const onWidget = e.target && e.target.closest && e.target.closest('button, a, input, select, .ot-in-nt-inline-badge');
+        const onWidget = e.target && e.target.closest && e.target.closest('button, a, input, select, .ot-in-nt-inline-badge, .lex-chapter-banner');
 
         if (insideEd && !onWidget) {
             editorIntent = true;
             cancelGuardTimers();
 
-            // Allow rapid phrasing: holding Cmd (Mac) or Ctrl (PC) while clicking places a clean caret
-            if (isBreakMod(e)) {
+            // 1-CLICK VISUAL FLOW BREAK: Holding Cmd (Mac) / Ctrl (PC) + Single Click breaks the clause right at the visual guide!
+            if (isBreakMod(e) && isFlowBreakGuideEligible()) {
                 e.preventDefault();
-                if (placeCaretAtPoint(e.clientX, e.clientY, ed)) {
-                    scheduleCaretGuard(lastCaret);
+                e.stopImmediatePropagation();
+                lastPointerX = e.clientX;
+                lastPointerY = e.clientY;
+
+                const snapped = computeSnappedBreakTarget(e.clientX, e.clientY, ed) || currentSnappedTarget;
+                if (snapped && snapped.range && typeof window.lfPerformFlowBlockSplit === 'function') {
+                    suppressNextClickTs = Date.now() + 350;
+                    const didSplit = window.lfPerformFlowBlockSplit(ed, snapped.range);
+                    if (didSplit) {
+                        captureCurrentCaret();
+                        scheduleCaretGuard(lastCaret);
+                        if (breakGuideEl) {
+                            breakGuideEl.classList.add('lf-break-flash');
+                            setTimeout(() => {
+                                if (breakGuideEl) breakGuideEl.classList.remove('lf-break-flash');
+                                if (isBreakModHeld) updateBreakGuideAtPointer();
+                                else hideBreakGuide();
+                            }, 160);
+                        }
+                    }
                 }
+                pendingClick = null;
+                return;
+            }
+
+            // Side-by-Side Original / non-Flow modifier click fallback (keep caret clean)
+            if (isBreakMod(e)) {
                 pendingClick = null;
                 return;
             }
@@ -35902,8 +36222,13 @@ function showContextMenu(x, y) {
         }
     }, true);
 
-    // Verify single clicks after all click listeners finish so nothing drops the caret
+    // Suppress trailing synthetic click right after a 1-click Cmd/Ctrl clause break
     window.addEventListener('click', (e) => {
+        if (Date.now() < suppressNextClickTs) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            return;
+        }
         if (!pendingClick) return;
         const clickInfo = pendingClick;
         pendingClick = null;
@@ -35926,60 +36251,18 @@ function showContextMenu(x, y) {
 
         requestAnimationFrame(verifyClickCaret);
         guardTimers.push(setTimeout(verifyClickCaret, 60));
-    }, false);
-
-    window.addEventListener('keyup', (e) => {
-        if (e.key !== 'Meta' && e.key !== 'Control' && e.key !== 'Enter' && e.key !== 'Tab') return;
-        if (!editorIntent || !lastCaret) return;
-        const active = document.activeElement;
-        if (active && /^(INPUT|TEXTAREA|SELECT)$/i.test(active.tagName)) return;
-        if (active && active.closest && active.closest('#lfLsjModalOverlay, #lfTriStudioOverlay, #lfCatssModalOverlay, #lfLxxDrawer')) return;
-
-        scheduleCaretGuard(lastCaret);
     }, true);
 
-    // -------------------------------------------------------------------------
-    // 3. CMD + ENTER (MAC) / CTRL + ENTER (PC) LINE BREAKS
-    // -------------------------------------------------------------------------
-    function needsTrailingSentinel(br, block) {
-        let cur = br;
-        while (cur && cur !== block) {
-            let sib = cur.nextSibling;
-            while (sib) {
-                if (sib.nodeType === 1) {
-                    if (sib.tagName === 'BR') return false;
-                    const txt = (sib.textContent || '').replace(/[\u200B\r\n]/g, '').trim();
-                    if (txt.length > 0 || sib.querySelector('br, img')) return false;
-                } else if (sib.nodeType === 3) {
-                    const txt = (sib.nodeValue || '').replace(/[\u200B\r\n]/g, '').trim();
-                    if (txt.length > 0) return false;
-                }
-                sib = sib.nextSibling;
-            }
-            cur = cur.parentNode;
-        }
-        return true;
-    }
-
-    function placeCaretAfterBr(br) {
-        if (!br || !br.isConnected) return null;
-        const sel = window.getSelection();
-        if (!sel) return null;
-        const r = document.createRange();
-        const next = br.nextSibling;
-        if (next && next.nodeType === 3 && next.nodeValue.length > 0) {
-            r.setStart(next, 0);
-        } else {
-            r.setStartAfter(br);
-        }
-        r.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(r);
-        captureCurrentCaret();
-        return lastCaret;
-    }
-
     window.addEventListener('keydown', (e) => {
+        const isModKey = isMac ? (e.key === 'Meta') : (e.key === 'Control');
+        if (isModKey && !e.altKey && !e.shiftKey) {
+            isBreakModHeld = true;
+            updateBreakGuideAtPointer();
+        } else if (isBreakModHeld && e.key !== 'Meta' && e.key !== 'Control') {
+            // User is pressing a keyboard shortcut (Cmd+C, Cmd+Z, Cmd+K, etc.) — hide break guide immediately
+            hideBreakGuide();
+        }
+
         const active = document.activeElement;
         if (active && /^(INPUT|TEXTAREA|SELECT)$/i.test(active.tagName)) return;
         if (active && active.closest && active.closest('#lfLsjModalOverlay, #lfTriStudioOverlay, #lfCatssModalOverlay, #lfLxxDrawer')) return;
@@ -35991,75 +36274,23 @@ function showContextMenu(x, y) {
             editorIntent = true;
             if (e.key === 'Meta' || e.key === 'Control' || e.key === 'Tab') captureCurrentCaret();
         }
-	
-	// Block plain Enter and Shift+Enter inside #editor so ONLY Cmd+Enter (Mac) / Ctrl+Enter (PC) breaks lines
-        if (e.key === 'Enter' && !isBreakMod(e)) {
-            const s = window.getSelection();
-            if (s && s.rangeCount && ed.contains(s.getRangeAt(0).startContainer)) {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-            }
-            return;
+    }, true);
+
+    window.addEventListener('keyup', (e) => {
+        const releasedMod = isMac ? (e.key === 'Meta') : (e.key === 'Control');
+        if (releasedMod || (!e.metaKey && !e.ctrlKey)) {
+            isBreakModHeld = false;
+            hideBreakGuide();
         }
+        if (e.key !== 'Meta' && e.key !== 'Control' && e.key !== 'Enter' && e.key !== 'Tab') return;
+        if (!editorIntent || !lastCaret) return;
+        const active = document.activeElement;
+        if (active && /^(INPUT|TEXTAREA|SELECT)$/i.test(active.tagName)) return;
+        if (active && active.closest && active.closest('#lfLsjModalOverlay, #lfTriStudioOverlay, #lfCatssModalOverlay, #lfLxxDrawer')) return;
 
-        if (e.key !== 'Enter') return;
-
-        const sel = window.getSelection();
-        if (!sel || !sel.rangeCount) return;
-
-        const range = sel.getRangeAt(0);
-        if (!ed.contains(range.startContainer) || !ed.contains(range.endContainer)) return;
-
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        editorIntent = true;
-
-        if (document.activeElement !== ed) ed.focus({ preventScroll: true });
-
-        const workRange = range.cloneRange();
-        if (!workRange.collapsed) workRange.deleteContents();
-
-        const lockedEl = findNonEditableAncestor(workRange.startContainer, ed);
-        if (lockedEl) {
-            workRange.setStartAfter(lockedEl);
-            workRange.collapse(true);
-        }
-
-        const block = findBlockContainer(workRange.startContainer, ed);
-        const br = document.createElement('br');
-        workRange.insertNode(br);
-
-        while (br.nextSibling && br.nextSibling.nodeType === 3 && br.nextSibling.nodeValue === '') {
-            br.nextSibling.remove();
-        }
-        if (br.nextSibling && br.nextSibling.nodeType === 3 && /^ [^\s]/.test(br.nextSibling.nodeValue)) {
-            br.nextSibling.nodeValue = br.nextSibling.nodeValue.slice(1);
-        }
-
-        if (needsTrailingSentinel(br, block)) {
-            const sentinel = document.createElement('br');
-            sentinel.dataset.lfBreakSentinel = '1';
-            br.parentNode.insertBefore(sentinel, br.nextSibling);
-        }
-
-        const bm = placeCaretAfterBr(br);
-        scheduleCaretGuard(bm);
-
-        clearTimeout(debouncedInputTimer);
-        debouncedInputTimer = setTimeout(() => {
-            try {
-                ed.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertLineBreak' }));
-            } catch (err) {
-                ed.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-            if (editorIntent && !hasLiveCaretInEditor(ed)) {
-                restoreBookmark(lastCaret);
-            }
-        }, 250);
+        scheduleCaretGuard(lastCaret);
     }, true);
 })();
-
-
     </script>
 
 	
