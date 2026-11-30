@@ -21298,20 +21298,57 @@ function showContextMenu(x, y) {
             // Build gloss word sets for accurate English word alignment in each verse
             const kjvPrimaryTermsSet = new Set();
             const glossTermsSet = new Set();
-            const stopSet = new Set(['the', 'and', 'to', 'of', 'in', 'a', 'for', 'with', 'that', 'is', 'was', 'be', 'by', 'or', 'as', 'at', 'from', 'on', 'into', 'out', 'up', 'so', 'idiom', 'literally', 'figuratively', 'properly', 'compare']);
+            const stopSet = new Set([
+                'the', 'and', 'to', 'of', 'in', 'a', 'an', 'for', 'with', 'that', 'is', 'was', 'be', 'by', 'or', 'as', 'at',
+                'from', 'on', 'into', 'out', 'up', 'so', 'it', 'its', 'this', 'which', 'while', 'thus', 'also', 'more', 'most',
+                'very', 'other', 'another', 'such', 'some', 'any', 'one', 'two', 'used', 'use', 'sense', 'meaning', 'means',
+                'denotes', 'denoting', 'implying', 'expressing', 'application', 'widest', 'different', 'reflexive', 'utterly',
+                'properly', 'literally', 'figuratively', 'generally', 'especially', 'specifically', 'usually', 'commonly',
+                'often', 'sometimes', 'probably', 'perhaps', 'apparently', 'strictly', 'broadly', 'chiefly', 'mostly',
+                'idiom', 'compare', 'primary', 'verb', 'noun', 'adjective', 'adverb', 'preposition', 'conjunction',
+                'particle', 'pronoun', 'active', 'passive', 'middle', 'position', 'posture', 'action', 'state', 'manner',
+                'person', 'thing', 'something', 'someone', 'anything', 'greek', 'hebrew', 'chaldee', 'aramaic', 'latin',
+                'english', 'etc', 'viz', 'cf'
+            ]);
 
-            String(kjvDefRaw).replace(/\([^)]*\)/g, ' ').toLowerCase().split(/[^a-z]+/).forEach(w => {
-                if (w.length >= 2 && !stopSet.has(w)) {
-                    kjvPrimaryTermsSet.add(w);
-                    getEnglishSearchTerms(w).forEach(st => kjvPrimaryTermsSet.add(st));
+            // Iteratively strip nested parentheses/braces/brackets & Strong's cross-refs so commentary notes never leak into glosses
+            const stripNestedCommentary = (raw) => {
+                let out = String(raw || '');
+                let prev;
+                let guard = 0;
+                do {
+                    prev = out;
+                    out = out.replace(/\([^()]*\)/g, ' ').replace(/\{[^{}]*\}/g, ' ').replace(/\[[^\[\]]*\]/g, ' ');
+                } while (out !== prev && ++guard < 8);
+                return out.replace(/[(){}\[\]]/g, ' ').replace(/\b[gh]\d+\b/gi, ' ');
+            };
+
+            const addCleanGlossWord = (targetSet, w) => {
+                if (w.length < 2 || stopSet.has(w)) return;
+                targetSet.add(w);
+                getEnglishSearchTerms(w).forEach(st => {
+                    if (st && st.length >= 2 && !stopSet.has(st)) targetSet.add(st);
+                });
+            };
+
+            stripNestedCommentary(kjvDefRaw).toLowerCase().split(/[^a-z]+/).forEach(w => addCleanGlossWord(kjvPrimaryTermsSet, w));
+            stripNestedCommentary(kjvDefRaw + ' ' + strongsDefRaw).toLowerCase().split(/[^a-z]+/).forEach(w => addCleanGlossWord(glossTermsSet, w));
+
+            // Modern BSB equivalents not listed verbatim in 1890 KJV Strong's glosses
+            const mosaicModernBsbAliases = {
+                'G5087': {
+                    primary: ['serve', 'serves', 'served', 'resolve', 'resolved', 'resolving', 'place', 'placed', 'placing', 'assign', 'assigned', 'destine', 'destined', 'establish', 'established', 'kneel', 'knelt', 'kneeling'],
+                    secondary: ['falling', 'knees']
                 }
-            });
-            String(kjvDefRaw + ' ' + strongsDefRaw).replace(/\([^)]*\)/g, ' ').toLowerCase().split(/[^a-z]+/).forEach(w => {
-                if (w.length >= 2 && !stopSet.has(w)) {
-                    glossTermsSet.add(w);
-                    getEnglishSearchTerms(w).forEach(st => glossTermsSet.add(st));
-                }
-            });
+            };
+            if (strongs && mosaicModernBsbAliases[strongs]) {
+                const aliasCfg = mosaicModernBsbAliases[strongs];
+                (aliasCfg.primary || []).forEach(w => {
+                    addCleanGlossWord(kjvPrimaryTermsSet, w);
+                    addCleanGlossWord(glossTermsSet, w);
+                });
+                (aliasCfg.secondary || []).forEach(w => addCleanGlossWord(glossTermsSet, w));
+            }
             if (typeof strictConstructConceptLexemes !== 'undefined') {
                 Object.values(strictConstructConceptLexemes).forEach(cfg => {
                     if (strongs && cfg.strongs.includes(strongs)) {
