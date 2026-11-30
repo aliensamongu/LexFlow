@@ -599,14 +599,14 @@
             cursor: pointer;
             transition: background-color 0.1s ease, border-color 0.1s ease, color 0.1s ease, transform 0.1s ease;
         }
-        .orig-word-token:hover,
+        body:not(.parallel-word-locked) .orig-word-token:hover,
         .orig-word-token.orig-word-active {
             background-color: rgba(59, 130, 246, 0.28) !important;
             border-color: rgba(59, 130, 246, 0.88) !important;
             color: #1d4ed8 !important;
             box-shadow: 0 0 10px rgba(59, 130, 246, 0.25);
         }
-        html.dark .orig-word-token:hover,
+        html.dark body:not(.parallel-word-locked) .orig-word-token:hover,
         html.dark .orig-word-token.orig-word-active {
             background-color: rgba(96, 165, 250, 0.32) !important;
             border-color: rgba(96, 165, 250, 0.92) !important;
@@ -7760,6 +7760,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
         let isWordHoverPinned = false;
 
         function updateFreezeBadgeUI() {
+            document.body.classList.toggle('parallel-word-locked', Boolean(isWordHoverPinned));
             const badge = document.getElementById('parallelWordPinBtn');
             if (!badge) return;
             badge.innerHTML = isWordHoverPinned
@@ -8850,7 +8851,8 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
 
         function handleOriginalTokenHover(tokEl, evt = null) {
             if (!isParallelViewActive || !tokEl) return;
-            if (isWordHoverFrozen(evt || window.event) && lastHoveredEngKey) return;
+            if (isWordHoverFrozen(evt || window.event)) return;
+            lastHoveredEngKey = `orig_${tokEl.dataset.bookNum || ''}_${tokEl.dataset.chapterNum || ''}_${tokEl.dataset.verseNum || ''}_${tokEl.dataset.wordIdx || ''}`;
             const contentEl = document.getElementById('parallelOriginalContent');
             if (contentEl) {
                 contentEl.querySelectorAll('.orig-word-active').forEach(el => el.classList.remove('orig-word-active'));
@@ -8959,7 +8961,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
 	function handleEditorWordHoverMove(e) {
             handleSubordinateClauseHoverMove(e);
             if (!isParallelViewActive || !editor) return;
-            if (isWordHoverFrozen(e) && lastHoveredEngKey) return;
+            if (isWordHoverFrozen(e)) return;
 
             // 1. Find the exact clause/verse block in #flowEditor under the mouse
             let block = e.target && e.target.closest ? e.target.closest('#flowEditor > div:not(.lex-chapter-banner)') : null;
@@ -9200,7 +9202,8 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
 
         async function handleRightPaneEnglishWordHover(engSpanEl) {
             if (!isParallelViewActive || !engSpanEl) return;
-            if (isWordHoverFrozen(window.event) && lastHoveredEngKey) return;
+            if (isWordHoverFrozen(window.event)) return;
+            lastHoveredEngKey = `engRight_${engSpanEl.dataset.bookNum || ''}_${engSpanEl.dataset.chapterNum || ''}_${engSpanEl.dataset.verseNum || ''}_${engSpanEl.dataset.wordIdx || ''}`;
 
             const contentEl = document.getElementById('parallelOriginalContent');
             if (contentEl) {
@@ -9782,6 +9785,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
 
                         unlockAndClearSubordinateFocus();
                         isWordHoverPinned = false;
+                        updateFreezeBadgeUI();
                         hideContextMenu();
                         hideSemanticMenu();
                         closeNoteDrawer();
