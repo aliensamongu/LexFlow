@@ -218,14 +218,65 @@
     // -------------------------------------------------------------------------
     // 2. MACULA DATASET ENGINE (Clear-Bible/macula-greek & macula-hebrew)
     // -------------------------------------------------------------------------
+    // Standard Clear-Bible/macula-hebrew WLC/lowfat book slugs for deterministic direct-fetch fallback
+    const OT_MACULA_BOOK_SLUGS = [
+        ['Gen'], ['Exo', 'Exod'], ['Lev'], ['Num'], ['Deu', 'Deut'], ['Jos', 'Josh'], ['Jdg', 'Judg'], ['Rut', 'Ruth'],
+        ['1Sa', '1Sam'], ['2Sa', '2Sam'], ['1Ki', '1Kgs'], ['2Ki', '2Kgs'], ['1Ch', '1Chr'], ['2Ch', '2Chr'],
+        ['Ezr', 'Ezra'], ['Neh'], ['Est', 'Esth'], ['Job'], ['Psa', 'Ps'], ['Pro', 'Prov'], ['Ecc', 'Eccl'],
+        ['Sng', 'Song'], ['Isa'], ['Jer'], ['Lam'], ['Ezk', 'Ezek'], ['Dan'], ['Hos'], ['Jol', 'Joel'], ['Amo', 'Amos'],
+        ['Oba', 'Obad'], ['Jon'], ['Mic'], ['Nam', 'Nah'], ['Hab'], ['Zep', 'Zeph'], ['Hag'], ['Zec', 'Zech'], ['Mal']
+    ];
+
+    // SDBH (Semantic Dictionary of Biblical Hebrew) top-level domain labels for numeric lexdomain codes (e.g. 001001001 -> Objects)
+    const SDBH_TOP_DOMAINS = {
+        '001001': 'Supernatural & Human Beings',
+        '001002': 'Animals & Living Creatures',
+        '001003': 'Plants & Vegetation',
+        '001004': 'Artifacts, Structures & Materials',
+        '001005': 'Geography, Earth & Cosmos',
+        '001006': 'Natural Substances & Elements',
+        '002001': 'Physical States & Qualities',
+        '002002': 'Movement, Space & Creation Events',
+        '002003': 'Actions, Attitudes & Behavior',
+        '002004': 'Cognition, Speech & Social Relations',
+        '003001': 'Names of Persons & Groups',
+        '003002': 'Names of Places & Regions',
+        '004001': 'Discourse & Logical Relations',
+        '004002': 'Time, Quantity & Measure',
+        '004003': 'Reference & Identification'
+    };
+
+    function normalizeMaculaPos(rawPos, rawClass, rawMorph) {
+        const p = String(rawClass || rawPos || '').toLowerCase().trim();
+        if (p === 'verb' || p === 'v') return 'verb';
+        if (p === 'noun' || p === 'n' || p === 'subs') return 'noun';
+        if (p === 'adj' || p === 'adjective' || p === 'a') return 'adj';
+        if (p === 'adv' || p === 'adverb' || p === 'r') return 'adv';
+        if (p === 'pron' || p === 'pronoun' || p === 'pr') return 'pron';
+        if (p === 'prep' || p === 'preposition' || p === 'p') return 'prep';
+        if (p === 'conj' || p === 'conjunction' || p === 'cj') return 'conj';
+        if (p === 'det' || p === 'art' || p === 'article') return 'det';
+        if (p === 'ptcl' || p === 'particle' || p === 'pt' || p === 'intj' || p === 'interj' || p === 'suffix') return 'ptcl';
+        const m = String(rawMorph || '');
+        if (/^(?:[HA])?V/.test(m)) return 'verb';
+        if (/^(?:[HA])?N/.test(m)) return 'noun';
+        if (/^(?:[HA])?A/.test(m)) return 'adj';
+        if (/^(?:[HA])?D/.test(m)) return 'adv';
+        if (/^(?:[HA])?P/.test(m)) return 'pron';
+        if (/^(?:[HA])?R/.test(m)) return 'prep';
+        if (/^(?:[HA])?C/.test(m)) return 'conj';
+        if (/^(?:[HA])?T/.test(m)) return 'ptcl';
+        return p;
+    }
+
     async function getMaculaDirectoryMap() {
         if (state.maculaDirCache) return state.maculaDirCache;
 
         try {
-            const cachedRaw = localStorage.getItem('lf_macula_dir_map_v1');
+            const cachedRaw = localStorage.getItem('lf_macula_dir_map_v4');
             if (cachedRaw) {
                 const parsed = JSON.parse(cachedRaw);
-                if (parsed && parsed.nt && parsed.ot && Object.keys(parsed.nt).length >= 20) {
+                if (parsed && parsed.nt && parsed.ot && (Object.keys(parsed.nt).length >= 20 || Object.keys(parsed.ot).length >= 39)) {
                     state.maculaDirCache = parsed;
                     return parsed;
                 }
@@ -234,31 +285,100 @@
 
         const dir = { nt: {}, ot: {} };
 
-        const fetchDir = async (repo, subPath, isNt) => {
-            try {
-                const res = await fetch(`https://api.github.com/repos/Clear-Bible/${repo}/contents/${subPath}`);
-                if (!res.ok) return;
-                const list = await res.json();
-                if (!Array.isArray(list)) return;
-                const xmlFiles = list
-                    .filter((f) => f && f.name && /\.xml$/i.test(f.name) && !/index|manifest/i.test(f.name))
-                    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+        const registerXmlFiles = (relPaths, isNt) => {
+            const xmlFiles = relPaths
+                .filter((p) => p && /\.xml$/i.test(p) && !/index|manifest/i.test(p))
+                .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
-                xmlFiles.forEach((f, idx) => {
-                    const numMatch = f.name.match(/^(\d{2})/);
+            xmlFiles.forEach((relPath, idx) => {
+                const baseName = relPath.split('/').pop() || relPath;
+                if (isNt) {
+                    const numMatch = baseName.match(/^(\d{2})/);
                     let bNum = 0;
                     if (numMatch) {
                         const n = parseInt(numMatch[1], 10);
-                        if (isNt) {
-                            bNum = (n >= 40 && n <= 66) ? n : (n >= 1 && n <= 27 ? n + 39 : (n >= 61 && n <= 87 ? n - 21 : 0));
-                        } else {
-                            bNum = (n >= 1 && n <= 39) ? n : 0;
+                        bNum = (n >= 40 && n <= 66) ? n : (n >= 1 && n <= 27 ? n + 39 : (n >= 61 && n <= 87 ? n - 21 : 0));
+                    }
+                    if (!bNum) bNum = 40 + idx;
+                    if (bNum >= 40 && bNum <= 66) dir.nt[bNum] = relPath;
+                } else {
+                    // MACULA Hebrew WLC/lowfat uses per-chapter XML files (e.g. 01-Gen-001-lowfat.xml)
+                    const chMatch = baseName.match(/^(\d{2})-[A-Za-z0-9]+-(\d{1,3})(?:-lowfat)?\.xml$/i) ||
+                                    baseName.match(/^(\d{2})[_-][^_-]+[_-](\d{1,3})\b.*\.xml$/i);
+                    if (chMatch) {
+                        const bNum = parseInt(chMatch[1], 10);
+                        const chNum = parseInt(chMatch[2], 10);
+                        if (bNum >= 1 && bNum <= 39 && chNum >= 1) {
+                            dir.ot[`${bNum}_${chNum}`] = relPath;
+                        }
+                    } else {
+                        const numMatch = baseName.match(/^(\d{2})/);
+                        const bNum = numMatch ? parseInt(numMatch[1], 10) : 0;
+                        if (bNum >= 1 && bNum <= 39 && !dir.ot[bNum]) {
+                            dir.ot[bNum] = relPath;
                         }
                     }
-                    if (!bNum) bNum = isNt ? (40 + idx) : (1 + idx);
-                    if (isNt && bNum >= 40 && bNum <= 66) dir.nt[bNum] = f.name;
-                    if (!isNt && bNum >= 1 && bNum <= 39) dir.ot[bNum] = f.name;
-                });
+                }
+            });
+        };
+
+        const fetchDir = async (repo, subPath, isNt) => {
+            const prefix = `/${subPath}/`;
+            // For NT (small repo), jsDelivr flat index avoids GitHub API rate limits;
+            // for OT (~423 MB repo exceeds jsDelivr's 50 MB cap), prefer GitHub APIs first.
+            if (isNt) {
+                try {
+                    const res = await fetch(`https://data.jsdelivr.com/v1/packages/gh/Clear-Bible/${repo}@main?structure=flat`);
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data && Array.isArray(data.files)) {
+                            const names = data.files
+                                .map((f) => (f && typeof f.name === 'string' ? f.name : ''))
+                                .filter((n) => n.startsWith(prefix))
+                                .map((n) => n.slice(prefix.length))
+                                .filter(Boolean);
+                            if (names.length > 0) {
+                                registerXmlFiles(names, isNt);
+                                return;
+                            }
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            try {
+                const res = await fetch(`https://api.github.com/repos/Clear-Bible/${repo}/contents/${subPath}`);
+                if (res.ok) {
+                    const list = await res.json();
+                    if (Array.isArray(list) && list.length > 0) {
+                        const xmlNames = list
+                            .filter((f) => f && f.name && /\.xml$/i.test(f.name))
+                            .map((f) => f.name);
+                        if (xmlNames.length > 0) {
+                            registerXmlFiles(xmlNames, isNt);
+                            return;
+                        }
+                    }
+                }
+            } catch (e) {}
+
+            try {
+                const res = await fetch(`https://api.github.com/repos/Clear-Bible/${repo}/git/trees/main?recursive=1`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && Array.isArray(data.tree)) {
+                        const treePrefix = `${subPath}/`;
+                        const names = data.tree
+                            .map((f) => (f && typeof f.path === 'string' ? f.path : ''))
+                            .filter((p) => p.startsWith(treePrefix))
+                            .map((p) => p.slice(treePrefix.length))
+                            .filter(Boolean);
+                        if (names.length > 0) {
+                            registerXmlFiles(names, isNt);
+                            return;
+                        }
+                    }
+                }
             } catch (e) {}
         };
 
@@ -267,20 +387,28 @@
             fetchDir('macula-hebrew', 'WLC/lowfat', false)
         ]);
 
-        if (Object.keys(dir.nt).length >= 20 || Object.keys(dir.ot).length >= 20) {
+        if (Object.keys(dir.nt).length >= 20 || Object.keys(dir.ot).length >= 39) {
             state.maculaDirCache = dir;
-            try { localStorage.setItem('lf_macula_dir_map_v1', JSON.stringify(dir)); } catch (e) {}
+            try { localStorage.setItem('lf_macula_dir_map_v4', JSON.stringify(dir)); } catch (e) {}
         }
         return dir;
     }
 
-    function parseDomainLabel(rawDomain, rawLn) {
+    function parseDomainLabel(rawDomain, rawLn, isNt = true) {
         const src = String(rawLn || rawDomain || '').trim();
         if (!src) return '';
         const firstCode = src.split(/[;\s,]+/)[0];
-        const major = parseInt(firstCode.split('.')[0], 10);
-        if (major && LOUW_NIDA_DOMAINS[major]) {
-            return `${firstCode} (${LOUW_NIDA_DOMAINS[major]})`;
+        if (isNt) {
+            const major = parseInt(firstCode.split('.')[0], 10);
+            if (major && LOUW_NIDA_DOMAINS[major]) {
+                return `${firstCode} (${LOUW_NIDA_DOMAINS[major]})`;
+            }
+            return src.slice(0, 36);
+        }
+        // Hebrew SDBH numeric lexdomain codes (e.g. "002002002005") -> readable domain heading
+        if (/^\d{6,}$/.test(firstCode)) {
+            const p6 = firstCode.slice(0, 6);
+            if (SDBH_TOP_DOMAINS[p6]) return `${p6} (${SDBH_TOP_DOMAINS[p6]})`;
         }
         return src.slice(0, 36);
     }
@@ -303,7 +431,7 @@
                 ch = parseInt(refMatch[1], 10);
                 vs = parseInt(refMatch[2], 10);
             } else {
-                const idRaw = w.getAttribute('id') || w.getAttribute('xml:id') || w.getAttribute('n') || '';
+                const idRaw = w.getAttribute('xml:id') || w.getAttribute('id') || w.getAttribute('n') || '';
                 const numId = idRaw.replace(/\D/g, '');
                 if (numId.length >= 8) {
                     ch = parseInt(numId.slice(2, 5), 10);
@@ -312,26 +440,84 @@
             }
             if (!ch || !vs) continue;
 
-            const surface = (w.textContent || '').trim();
-            const lemma = (w.getAttribute('lemma') || '').trim();
-            const gloss = (w.getAttribute('gloss') || w.getAttribute('english') || '').trim();
-            const strongRaw = (w.getAttribute('strong') || w.getAttribute('strongnumberx') || '').trim();
+            const surface = (w.textContent || w.getAttribute('unicode') || w.getAttribute('text') || '').trim();
+            const strongRaw = (w.getAttribute('strongnumberx') || w.getAttribute('strong') || '').trim();
             let strongs = '';
             if (strongRaw) {
                 const sm = strongRaw.match(/(\d{1,4})/);
                 if (sm) strongs = (isNt ? 'G' : 'H') + parseInt(sm[1], 10);
             }
 
-            const pos = (w.getAttribute('class') || w.getAttribute('pos') || '').toLowerCase();
+            // In MACULA Hebrew WLC/lowfat, @lemma is often a numeric Strong's ID (e.g. "1961"); resolve to Hebrew script!
+            let lemma = (w.getAttribute('lemma') || '').trim();
+            if (!isNt) {
+                const rawLemmaAttr = lemma;
+                if (!strongs && /^\d{1,4}[a-z]?$/i.test(rawLemmaAttr)) {
+                    const sm = rawLemmaAttr.match(/(\d{1,4})/);
+                    if (sm) strongs = 'H' + parseInt(sm[1], 10);
+                }
+                if (!lemma || /^[\d\s/+a-zA-Z_-]+$/.test(lemma)) {
+                    const dictLemma = (strongs && typeof strongsHebrewDictionary !== 'undefined' && strongsHebrewDictionary[strongs] && strongsHebrewDictionary[strongs].lemma)
+                        ? String(strongsHebrewDictionary[strongs].lemma).trim()
+                        : '';
+                    const strongLemmaAttr = (w.getAttribute('stronglemma') || '').trim();
+                    lemma = dictLemma || (/[\u0590-\u05FF]/.test(strongLemmaAttr) ? strongLemmaAttr : surface);
+                }
+            }
+
+            const gloss = (w.getAttribute('gloss') || w.getAttribute('english') || '').trim();
             const morph = (w.getAttribute('morph') || '').trim();
-            const tense = (w.getAttribute('tense') || '').toLowerCase();
+            const pos = normalizeMaculaPos(w.getAttribute('pos'), w.getAttribute('class'), morph);
+            let tense = (w.getAttribute('tense') || '').toLowerCase();
             const voice = (w.getAttribute('voice') || '').toLowerCase();
-            const mood = (w.getAttribute('mood') || '').toLowerCase();
-            const stem = (w.getAttribute('stem') || '').toLowerCase();
-            const role = (w.getAttribute('role') || (w.parentElement && w.parentElement.getAttribute('role')) || '').toLowerCase();
-            const domainLabel = parseDomainLabel(w.getAttribute('domain') || w.getAttribute('lexdomain'), w.getAttribute('ln'));
+            let mood = (w.getAttribute('mood') || '').toLowerCase();
+            let stem = (w.getAttribute('stem') || '').toLowerCase();
+
+            // Hebrew WLC/lowfat verb type & morph parsing (supports both "Vqw3ms" and "HVqw3ms")
+            if (!isNt && pos === 'verb') {
+                const hebType = (w.getAttribute('type') || '').toLowerCase();
+                if (!mood) {
+                    if (hebType.includes('imperative') || /^(?:[HA])?V.v/.test(morph)) mood = 'imperative';
+                    else if (hebType.includes('participle') || /^(?:[HA])?V.[rs]/.test(morph)) mood = 'participle';
+                    else if (hebType.includes('infinitive') || /^(?:[HA])?V.[ac]/.test(morph)) mood = 'infinitive';
+                    else if (hebType.includes('jussive') || /^(?:[HA])?V.j/.test(morph)) mood = 'jussive';
+                    else if (hebType.includes('cohortative') || /^(?:[HA])?V.h/.test(morph)) mood = 'cohortative';
+                }
+                if (!tense && !mood) {
+                    if (hebType) tense = hebType;
+                    else if (/^(?:[HA])?V.w/.test(morph)) tense = 'wayyiqtol';
+                    else if (/^(?:[HA])?V.q/.test(morph)) tense = 'weqatal';
+                    else if (/^(?:[HA])?V.p/.test(morph)) tense = 'qatal';
+                    else if (/^(?:[HA])?V.i/.test(morph)) tense = 'yiqtol';
+                }
+                if (!stem && morph) {
+                    if (/^(?:[HA])?Vq/.test(morph)) stem = 'qal';
+                    else if (/^(?:[HA])?VN/.test(morph)) stem = 'niphal';
+                    else if (/^(?:[HA])?Vp/.test(morph)) stem = 'piel';
+                    else if (/^(?:[HA])?VP/.test(morph)) stem = 'pual';
+                    else if (/^(?:[HA])?Vh/.test(morph)) stem = 'hiphil';
+                    else if (/^(?:[HA])?VH/.test(morph)) stem = 'hophal';
+                    else if (/^(?:[HA])?Vt/.test(morph)) stem = 'hithpael';
+                }
+            }
+
+            // Walk up up to 2 ancestor <wg> elements to catch clause-level Subject/Object/Verb role tags
+            let role = (w.getAttribute('role') || '').toLowerCase();
+            if (!role) {
+                let p = w.parentElement;
+                for (let step = 0; step < 2 && p && p.tagName && p.tagName.toLowerCase() === 'wg'; step++) {
+                    const pr = (p.getAttribute('role') || '').toLowerCase();
+                    if (pr) { role = pr; break; }
+                    p = p.parentElement;
+                }
+            }
+
+            const rawDom = isNt
+                ? (w.getAttribute('domain') || w.getAttribute('lexdomain'))
+                : (w.getAttribute('contextualdomain') || w.getAttribute('lexdomain') || w.getAttribute('coredomain') || w.getAttribute('domain'));
+            const domainLabel = parseDomainLabel(rawDom, isNt ? w.getAttribute('ln') : '', isNt);
             const nodeId = w.getAttribute('xml:id') || w.getAttribute('id') || w.getAttribute('n') || '';
-            const referentId = (w.getAttribute('referent') || w.getAttribute('subjref') || '').trim();
+            const referentId = (w.getAttribute('referent') || w.getAttribute('subjref') || w.getAttribute('participantref') || '').trim();
 
             if (nodeId) {
                 idMap.set(nodeId, { surface, gloss: gloss || lemma });
@@ -395,46 +581,89 @@
         return { bookNum, isNt, verses, source: 'MACULA' };
     }
 
-    async function loadMaculaBookData(bookNum) {
+    async function loadMaculaBookData(bookNum, chapter = 1) {
         const isNt = bookNum >= 40;
-        const memKey = `${isNt ? 'nt' : 'ot'}_${bookNum}`;
+        const chapNum = Math.max(1, parseInt(chapter, 10) || 1);
+        const memKey = isNt ? `nt_${bookNum}` : `ot_${bookNum}_${chapNum}`;
         if (state.maculaBookCache.has(memKey)) return state.maculaBookCache.get(memKey);
 
-        const idbKey = `lf_macula_book_v1_${memKey}`;
+        const hasChapterVerses = (data) => {
+            if (!data || !data.verses) return false;
+            const prefix = `${chapNum}_`;
+            return Object.keys(data.verses).some((k) => k.startsWith(prefix) && data.verses[k].length > 0);
+        };
+
+        const idbKey = isNt ? `lf_macula_book_v1_nt_${bookNum}` : `lf_macula_ch_v5_ot_${bookNum}_${chapNum}`;
         if (typeof window.getCachedFileData === 'function') {
             const cached = await window.getCachedFileData(idbKey);
-            if (cached && cached.verses && Object.keys(cached.verses).length > 5) {
+            if (cached && cached.verses && (isNt ? Object.keys(cached.verses).length > 5 : hasChapterVerses(cached))) {
                 state.maculaBookCache.set(memKey, cached);
                 return cached;
             }
         }
 
         const dir = await getMaculaDirectoryMap();
-        const fileName = isNt ? dir.nt[bookNum] : dir.ot[bookNum];
-        if (!fileName) return null;
+        const candidateNames = [];
+        const addCand = (fn) => { if (fn && !candidateNames.includes(fn)) candidateNames.push(fn); };
+
+        if (isNt) {
+            addCand(dir.nt[bookNum]);
+        } else {
+            addCand(dir.ot[`${bookNum}_${chapNum}`]);
+            addCand(dir.ot[bookNum]);
+            // Deterministic fallback filenames (e.g. 01-Gen-001-lowfat.xml) so OT loads even without GitHub directory API
+            const slugs = OT_MACULA_BOOK_SLUGS[bookNum - 1] || [];
+            const bb = String(bookNum).padStart(2, '0');
+            const ccc = String(chapNum).padStart(3, '0');
+            slugs.forEach((slug) => {
+                addCand(`${bb}-${slug}-${ccc}-lowfat.xml`);
+                addCand(`${bb}-${slug}-${ccc}.xml`);
+                addCand(`${bb}-${slug}-lowfat.xml`);
+                addCand(`${bb}-${slug}.xml`);
+            });
+        }
+        if (!candidateNames.length) return null;
 
         const repo = isNt ? 'macula-greek' : 'macula-hebrew';
-        const subPath = isNt ? 'SBLGNT/lowfat' : 'WLC/lowfat';
-        const urls = [
-            `https://cdn.jsdelivr.net/gh/Clear-Bible/${repo}@main/${subPath}/${encodeURIComponent(fileName)}`,
-            `https://raw.githubusercontent.com/Clear-Bible/${repo}/main/${subPath}/${encodeURIComponent(fileName)}`
-        ];
+        const subPaths = isNt ? ['SBLGNT/lowfat'] : ['WLC/lowfat', 'lowfat'];
 
-        for (const url of urls) {
-            try {
-                const res = await fetch(url);
-                if (!res.ok) continue;
-                const xmlText = await res.text();
-                if (!xmlText || !xmlText.includes('<w')) continue;
-                const parsed = parseMaculaLowfatXml(xmlText, bookNum);
-                if (Object.keys(parsed.verses).length > 0) {
-                    state.maculaBookCache.set(memKey, parsed);
-                    if (typeof window.setCachedFileData === 'function') {
-                        await window.setCachedFileData(idbKey, parsed);
+        for (const fileName of candidateNames) {
+            const encodedPath = fileName.split('/').map(encodeURIComponent).join('/');
+            const urls = [];
+            subPaths.forEach((sp) => {
+                const rawUrl = `https://raw.githubusercontent.com/Clear-Bible/${repo}/main/${sp}/${encodedPath}`;
+                const cdnUrl = `https://cdn.jsdelivr.net/gh/Clear-Bible/${repo}@main/${sp}/${encodedPath}`;
+                // macula-hebrew (~423 MB) exceeds jsDelivr's 50 MB GitHub package limit, so fetch OT from raw.githubusercontent.com first
+                if (isNt) urls.push(cdnUrl, rawUrl);
+                else urls.push(rawUrl, cdnUrl);
+            });
+
+            for (const url of urls) {
+                try {
+                    const res = await fetch(url);
+                    if (!res.ok) continue;
+                    const xmlText = await res.text();
+                    if (!xmlText || !xmlText.includes('<w')) continue;
+                    const parsed = parseMaculaLowfatXml(xmlText, bookNum);
+                    const valid = isNt ? Object.keys(parsed.verses).length > 0 : hasChapterVerses(parsed);
+                    if (valid) {
+                        state.maculaBookCache.set(memKey, parsed);
+                        if (typeof window.setCachedFileData === 'function') {
+                            await window.setCachedFileData(idbKey, parsed);
+                            // Also merge into book-level OT cache so Tri-Text / alignment lookups stay in sync
+                            if (!isNt && typeof window.getCachedFileData === 'function') {
+                                try {
+                                    const bookKey = `lf_macula_book_v1_ot_${bookNum}`;
+                                    const existingBook = (await window.getCachedFileData(bookKey)) || { bookNum, isNt: false, verses: {}, source: 'MACULA' };
+                                    existingBook.verses = Object.assign({}, existingBook.verses || {}, parsed.verses);
+                                    await window.setCachedFileData(bookKey, existingBook);
+                                } catch (e) {}
+                            }
+                        }
+                        return parsed;
                     }
-                    return parsed;
-                }
-            } catch (e) {}
+                } catch (e) {}
+            }
         }
         return null;
     }
@@ -778,8 +1007,15 @@
             Loading MACULA linguistics &amp; exegetical brief for <strong>${escapeHtml(label)}</strong>…
         </div>`;
 
-        let bookData = await loadMaculaBookData(ref.bookNum);
-        if (!bookData) {
+        let bookData = await loadMaculaBookData(ref.bookNum, ref.chapter);
+        const hasRangeTokens = (data) => {
+            if (!data || !data.verses) return false;
+            for (let v = ref.startVerse; v <= ref.endVerse; v++) {
+                if (data.verses[`${ref.chapter}_${v}`] && data.verses[`${ref.chapter}_${v}`].length) return true;
+            }
+            return false;
+        };
+        if (!hasRangeTokens(bookData)) {
             bookData = await buildFallbackTokensForRange(ref);
         }
         if (myToken !== state.renderToken) return;
@@ -928,7 +1164,7 @@
 
             <div class="p-3.5 rounded-xl bg-purple-50/65 dark:bg-purple-950/25 border border-purple-200 dark:border-purple-800/70 space-y-2">
                 <div class="text-xs font-extrabold text-purple-900 dark:text-purple-300">
-                    <i class="fa-solid fa-gem mr-1.5"></i>Unique / Rare Words in ${escapeHtml(ref.bookName)} (Used 1× in Book)
+                    <i class="fa-solid fa-gem mr-1.5"></i>Unique / Rare Words in ${escapeHtml(isNt ? ref.bookName : `${ref.bookName} ${ref.chapter}`)} (Used 1× in ${isNt ? 'Book' : 'Chapter'})
                 </div>
                 <div class="flex flex-wrap gap-1.5">${rareHtml}</div>
             </div>
