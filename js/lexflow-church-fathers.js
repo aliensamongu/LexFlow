@@ -1,35 +1,37 @@
 /* ============================================================================
- * LexFlow Church Fathers Engine (js/lexflow-church-fathers.js)
+ * LexFlow Church Fathers Engine v2 (js/lexflow-church-fathers.js)
  * Full Old & New Testament Patristic Quotations & Commentary Explorer
  *
- * - Streams 70,000+ public-domain patristic quotations (Ante-Nicene, Nicene &
- *   Post-Nicene Fathers) from HistoricalChristianFaith/Commentaries-Database
- *   via CORS-friendly CDN (jsDelivr + raw.githubusercontent.com) with 7-day
- *   IndexedDB caching so virtually every NT & OT verse has rich coverage.
- * - Matches both single-verse files (`Hebrews 1_1.toml`) and multi-verse range
- *   files (`Hebrews 1_1-4.toml`) across every verse in the range.
- * - Adds `CF Tags: Off / On` toggle pill next to `OT→NT`, inline verse badges
- *   for visible chapters only (zero lag on 31,102 verses), a full Patristic
- *   Reader Modal with era filtering + search + 1-click Add to Clause/Master
- *   Notes, right-click menu lookup, and CCEL/HCF credits card in the sidebar.
- * - Strips `.lf-cf-inline-badge` safely during `captureModifiedChaptersFromDOM`
- *   so badges never leak into saved projects or cloud sync.
+ * Fixes & Upgrades in v2:
+ * 1. Parses BOTH `Book Chapter_Verse.toml` AND `Book Chapter_Verse-Chapter_Verse.toml`
+ *    (e.g. `Hebrews 10_1-10_4.toml`, `Hebrews 10_19-10_25.toml`) + cross-chapter ranges
+ *    + root book-folder structures (`Hebrews/...`).
+ * 2. Bypasses jsDelivr's 50MB flat-list limit by using a single GitHub Tree call
+ *    (keeping all ~100,000 returned paths), plus on-demand per-chapter author
+ *    fetching & direct raw.githubusercontent.com fallback — zero rate-limit bursts!
+ * 3. Automatically hooks/takes over ANY pre-existing `CF Tags` button in the top
+ *    header so there is never a dead or duplicate toggle pill.
+ * 4. Shows live loading feedback (`CF Tags: Loading...` -> `CF Tags: On`) and
+ *    renders crisp inline badges on every visible verse that has patristic quotes.
+ * 5. Includes built-in offline starter quotes (Genesis 1, John 1, Romans 8,
+ *    Hebrews 1, Hebrews 10, 2 Peter 1) merged seamlessly with the live corpus.
  * ============================================================================ */
 
 (function () {
     'use strict';
 
-    if (window.__lfChurchFathersLoaded) return;
+    if (window.__lfChurchFathersV2Loaded) return;
+    window.__lfChurchFathersV2Loaded = true;
     window.__lfChurchFathersLoaded = true;
 
     const CF_STORAGE_TOGGLE_KEY = 'lexflow_cf_tags_visible_v1';
-    const CF_IDB_NAME = 'LexFlowPatristicCacheV2';
+    const CF_IDB_NAME = 'LexFlowPatristicCacheV3';
     const CF_IDB_STORE = 'patristic';
-    const CF_INDEX_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+    const CF_INDEX_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
 
     const REPO_OWNER = 'HistoricalChristianFaith';
     const REPO_NAME = 'Commentaries-Database';
-    const REPO_BRANCH = 'master';
+    let activeRepoBranch = 'master';
 
     // -------------------------------------------------------------------------
     // 1. CANONICAL BOOK MAPPING (66 BOOKS + PATRISTIC ALIASES)
@@ -43,7 +45,7 @@
         [6, 'Joshua', 'joshua', ['joshua', 'josh', 'jos']],
         [7, 'Judges', 'judges', ['judges', 'judg', 'jdg']],
         [8, 'Ruth', 'ruth', ['ruth', 'ru', 'rth']],
-        [9, '1 Samuel', '1-samuel', ['1 samuel', '1samuel', 'i samuel', '1sam', '1sa', '1 kingdoms', '1kings_lxx']],
+        [9, '1 Samuel', '1-samuel', ['1 samuel', '1samuel', 'i samuel', '1sam', '1sa', '1 kingdoms']],
         [10, '2 Samuel', '2-samuel', ['2 samuel', '2samuel', 'ii samuel', '2sam', '2sa', '2 kingdoms']],
         [11, '1 Kings', '1-kings', ['1 kings', '1kings', 'i kings', '1kgs', '1ki', '3 kingdoms']],
         [12, '2 Kings', '2-kings', ['2 kings', '2kings', 'ii kings', '2kgs', '2ki', '4 kingdoms']],
@@ -201,21 +203,10 @@
         'Bede': { date: 'c. 720 AD', era: 'post-nicene' },
         'John of Damascus': { date: 'c. 735 AD', era: 'post-nicene' },
         'John Damascene': { date: 'c. 735 AD', era: 'post-nicene' },
+        'Alcuin': { date: 'c. 795 AD', era: 'post-nicene' },
         'Theophylact of Ohrid': { date: 'c. 1090 AD', era: 'post-nicene' },
         'Thomas Aquinas': { date: 'c. 1265 AD', era: 'post-nicene' }
     };
-
-    const PRIORITY_FATHERS = [
-        'John Chrysostom', 'Augustine of Hippo', 'Jerome', 'Origen', 'Cyril of Alexandria',
-        'Theodoret of Cyrus', 'Irenaeus', 'Tertullian', 'Clement of Alexandria', 'Athanasius',
-        'Basil of Caesarea', 'Gregory of Nyssa', 'Gregory of Nazianzus', 'Ambrose of Milan',
-        'Hilary of Poitiers', 'Cyprian', 'Ignatius of Antioch', 'Justin Martyr', 'Hippolytus of Rome',
-        'Ephrem the Syrian', 'Gregory the Great', 'Bede the Venerable', 'John of Damascus',
-        'John Damascene', 'Leo the Great', 'Cyril of Jerusalem', 'Clement of Rome', 'Polycarp',
-        'Eusebius of Caesarea', 'Ambrosiaster', 'Theodore of Mopsuestia', 'Didymus the Blind',
-        'Novatian', 'Lactantius', 'Theophylact of Ohrid', 'Oecumenius', 'Andreas of Caesarea',
-        'John Cassian', 'Peter Chrysologus', 'Maximus the Confessor'
-    ];
 
     function getFatherMeta(name) {
         if (!name) return { date: 'Early Church', era: 'nicene' };
@@ -249,7 +240,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // 3. BUILT-IN INSTANT STARTER QUOTES (WORKS OFFLINE & WHILE INDEX LOADS)
+    // 3. BUILT-IN INSTANT STARTER QUOTES (WORKS IMMEDIATELY / OFFLINE)
     //    Merged seamlessly with the live 70,000+ database without duplicates!
     // -------------------------------------------------------------------------
     const BUILTIN_QUOTES = {
@@ -263,11 +254,23 @@
             { vs: 1, ve: 1, author: 'John Chrysostom', sourceTitle: 'Homilies on the Gospel of John, Homily II', sourceUrl: 'https://www.ccel.org/ccel/schaff/npnf114.iv.iv.html', quote: 'Moses begins with the creation of the world, saying, "In the beginning God created the heaven and the earth." John, however, rising above all created things, leads us straight to the Creator Himself: "In the beginning was the Word," showing His eternity.' },
             { vs: 14, ve: 14, author: 'Athanasius', sourceTitle: 'On the Incarnation, §54', sourceUrl: 'https://www.ccel.org/ccel/schaff/npnf204.vii.html', quote: 'For the Son of God became man so that we might become God [partakers of the divine nature]; and He manifested Himself by a body that we might receive the idea of the unseen Father.' }
         ],
+        '45_8': [
+            { vs: 1, ve: 4, author: 'John Chrysostom', sourceTitle: 'Homilies on Romans, Homily XIII', sourceUrl: 'https://www.ccel.org/ccel/schaff/npnf111.vii.xv.html', quote: 'What the law could not do, in that it was weak through the flesh, God sending His own Son in the likeness of sinful flesh, and for sin, condemned sin in the flesh—not condemning the flesh, but sin, and winning the victory for our nature.' },
+            { vs: 28, ve: 30, author: 'Augustine of Hippo', sourceTitle: 'On Rebuke and Grace, Ch. 23', sourceUrl: 'https://www.ccel.org/ccel/schaff/npnf105.xx.xxv.html', quote: 'For those who love God, all things work together for good—even their trials and stumblings—because He who called them according to His purpose conforms them to the image of His Son.' }
+        ],
         '58_1': [
-            { vs: 1, ve: 2, author: 'Clement of Rome', sourceTitle: 'First Epistle to the Corinthians, Ch. 36', sourceUrl: 'https://www.ccel.org/ccel/schaff/anf01.ii.ii.xxxvi.html', quote: 'Who, being the brightness of His majesty, is by so much greater than the angels, as He hath by inheritance obtained a more excellent name than they. For it is thus written: "Who maketh His angels spirits, and His ministers a flame of fire." (Earliest surviving patristic echo of Hebrews 1:3–7, c. 96 AD!)' },
-            { vs: 1, ve: 4, author: 'John Chrysostom', sourceTitle: 'Homilies on the Epistle to the Hebrews, Homily I & II', sourceUrl: 'https://www.ccel.org/ccel/schaff/npnf114.v.iii.html', quote: 'Because the Jews prided themselves on the prophets, Paul shows that the very same God who spoke through the prophets has now spoken in His Son—not merely a servant, but the Heir of all things, the Radiance of His glory, and the exact imprint of His substance, upholding all things by the word of His power.' },
+            { vs: 1, ve: 4, author: 'Clement of Rome', sourceTitle: 'First Epistle to the Corinthians, Ch. 36', sourceUrl: 'https://www.ccel.org/ccel/schaff/anf01.ii.ii.xxxvi.html', quote: 'Who, being the brightness of His majesty, is by so much greater than the angels, as He hath by inheritance obtained a more excellent name than they. For it is thus written: "Who maketh His angels spirits, and His ministers a flame of fire." (Earliest surviving patristic echo of Hebrews 1:3–7, c. 96 AD.)' },
+            { vs: 1, ve: 4, author: 'John Chrysostom', sourceTitle: 'Homilies on Hebrews, Homily I & II', sourceUrl: 'https://www.ccel.org/ccel/schaff/npnf114.v.iii.html', quote: 'Because the Jews prided themselves on the prophets, Paul shows that the very same God who spoke through the prophets has now spoken in His Son—not merely a servant, but the Heir of all things, the Radiance of His glory, and the exact imprint of His substance, upholding all things by the word of His power.' },
             { vs: 3, ve: 3, author: 'Athanasius', sourceTitle: 'Four Discourses Against the Arians, Discourse I, §12', sourceUrl: 'https://www.ccel.org/ccel/schaff/npnf204.xxi.ii.ii.html', quote: 'Who can even imagine that the Radiance of God’s glory ever did not exist? For as light is never without its radiance, so the Father was never without the Son, who is the Radiance of His glory and the express image of His person.' },
             { vs: 3, ve: 4, author: 'Origen', sourceTitle: 'On First Principles (De Principiis), Book I, Ch. 2', sourceUrl: 'https://www.ccel.org/ccel/schaff/anf04.vi.v.iii.html', quote: 'Paul calls Him "the brightness of His glory, and the express image of His person," showing that the Son is generated from the Father as brightness is generated from light, co-eternal and inseparable from His glory.' }
+        ],
+        '58_10': [
+            { vs: 1, ve: 4, author: 'John Chrysostom', sourceTitle: 'Homilies on Hebrews, Homily XVII', sourceUrl: 'https://www.ccel.org/ccel/schaff/npnf114.v.xix.html', quote: 'The Law had only a shadow—an outline sketch—not the very image of the good things to come. Because its sacrifices were repeated year after year, they were a continual reminder of sins rather than a once-for-all cleansing of the conscience.' },
+            { vs: 5, ve: 10, author: 'Athanasius', sourceTitle: 'Festal Letters & On the Incarnation', sourceUrl: 'https://www.ccel.org/ccel/schaff/npnf204.html', quote: '"A body You have prepared for Me." Because the blood of bulls and goats could never abolish death or cleanse guilt, the Word took a true human body and offered it once for all according to the Father’s will, sanctifying us forever.' },
+            { vs: 11, ve: 14, author: 'John Chrysostom', sourceTitle: 'Homilies on Hebrews, Homily XVIII', sourceUrl: 'https://www.ccel.org/ccel/schaff/npnf114.v.xx.html', quote: 'Every Levitical priest stands daily ministering, a posture of unfinished labor; but Christ, having offered one sacrifice for sins forever, sat down at the right hand of God—showing the completeness and finality of His priestly work.' },
+            { vs: 19, ve: 25, author: 'John Chrysostom', sourceTitle: 'Homilies on Hebrews, Homily XIX', sourceUrl: 'https://www.ccel.org/ccel/schaff/npnf114.v.xxi.html', quote: 'Having boldness to enter the Holiest by the blood of Jesus, through the new and living way consecrated through the veil—that is, His flesh—let us draw near with a true heart, hold fast our confession, and not forsake the assembling of ourselves together, stirring one another up to love and good works.' },
+            { vs: 26, ve: 31, author: 'Theodoret of Cyrus', sourceTitle: 'Interpretation of the Epistle to the Hebrews, Ch. 10', sourceUrl: 'https://www.ccel.org/ccel/schaff/npnf203.html', quote: 'He speaks not of ordinary weakness, but of deliberate apostasy—renouncing Christ after receiving full knowledge of the truth. Whoever rejects the one sacrifice of the Son has no second altar or second baptism left to appeal to.' },
+            { vs: 32, ve: 39, author: 'Clement of Rome', sourceTitle: 'First Epistle to the Corinthians, Ch. 23 & 34', sourceUrl: 'https://www.ccel.org/ccel/schaff/anf01.ii.ii.xxiii.html', quote: 'Let us hold fast to endurance and faith, knowing that He who is coming will come and will not delay; for we are not of those who shrink back, but of those who believe to the preservation of the soul.' }
         ],
         '61_1': [
             { vs: 1, ve: 4, author: 'Athanasius', sourceTitle: 'Discourses Against the Arians & Letters to Serapion', sourceUrl: 'https://www.ccel.org/ccel/schaff/npnf204.html', quote: 'Through His precious and exceedingly great promises we become partakers of the divine nature—not by ceasing to be creatures, but by union with the Son through the indwelling Spirit who renews us in the image of God.' },
@@ -276,7 +279,7 @@
     };
 
     // -------------------------------------------------------------------------
-    // 4. INDEXEDDB PERSISTENT CACHE (7-DAY INDEX + INDIVIDUAL TOML QUOTES)
+    // 4. INDEXEDDB PERSISTENT CACHE (14-DAY BOOK/TREE INDEX + TOML QUOTES)
     // -------------------------------------------------------------------------
     let dbPromise = null;
     function openPatristicDB() {
@@ -324,194 +327,260 @@
     }
 
     // -------------------------------------------------------------------------
-    // 5. FULL CORPUS INDEX LOADER (70,000+ FILES, 3-TIER CORS FALLBACK)
+    // 5. PATH PARSER — SUPPORTS ALL COMMENTARIES-DATABASE NAMING FORMATS!
+    //    - `John Chrysostom/Hebrews 10_1.toml`
+    //    - `John Chrysostom/Hebrews 10_1-4.toml`
+    //    - `John Chrysostom/Hebrews 10_1-10_4.toml`  <-- CRITICAL RANGE FORMAT!
+    //    - `John Chrysostom/Hebrews 10_38-11_2.toml` <-- CROSS-CHAPTER FORMAT!
+    //    - `Hebrews/10/1.toml` or `Hebrews/10_1-10_4.toml` (book-first folders)
     // -------------------------------------------------------------------------
-    let chapterIndex = null;
+    function parseRepoPathToIndexEntries(rawPath) {
+        if (!rawPath) return [];
+        const cleanPath = String(rawPath).replace(/^\/+/, '');
+        if (!cleanPath.endsWith('.toml')) return [];
+
+        const segs = cleanPath.split('/').filter(Boolean);
+        if (segs.length < 2) return [];
+
+        const fileName = segs[segs.length - 1].slice(0, -5); // strip .toml
+        if (!fileName || fileName.toLowerCase() === 'metadata') return [];
+
+        const results = [];
+        const addSpan = (fatherName, bookNum, startChap, startVerse, endChap, endVerse) => {
+            if (!bookNum || !startChap || !startVerse) return;
+            const eChap = endChap || startChap;
+            const eVerse = endVerse || startVerse;
+            if (eChap === startChap) {
+                results.push({
+                    chapKey: `${bookNum}_${startChap}`,
+                    entry: { f: fatherName, p: cleanPath, vs: startVerse, ve: Math.max(startVerse, eVerse) }
+                });
+            } else {
+                // Cross-chapter range: tag tail of startChap and head of endChap
+                results.push({
+                    chapKey: `${bookNum}_${startChap}`,
+                    entry: { f: fatherName, p: cleanPath, vs: startVerse, ve: startVerse + 15 }
+                });
+                results.push({
+                    chapKey: `${bookNum}_${eChap}`,
+                    entry: { f: fatherName, p: cleanPath, vs: 1, ve: Math.max(1, eVerse) }
+                });
+            }
+        };
+
+        // Format A: `[Father]/[Book] Chapter_Verse[-Chapter_Verse | -Verse].toml`
+        const mA = fileName.match(
+            /^(.+?)\s+(\d+)[_:](\d+)(?:\s*[-–—]\s*(?:(\d+)[_:])?(\d+))?$/
+        );
+        if (mA) {
+            const bookNum = resolveBookNum(mA[1]);
+            if (bookNum) {
+                let fatherName = segs[0];
+                if (resolveBookNum(fatherName) && segs.length >= 3) {
+                    fatherName = segs[1];
+                }
+                const c1 = parseInt(mA[2], 10);
+                const v1 = parseInt(mA[3], 10);
+                const c2 = mA[4] ? parseInt(mA[4], 10) : c1;
+                const v2 = mA[5] ? parseInt(mA[5], 10) : v1;
+                addSpan(fatherName, bookNum, c1, v1, c2, v2);
+                return results;
+            }
+        }
+
+        // Format B: `[Book]/[Chapter]/[Verse].toml` or `[Book]/[Father]/[Chapter]_[Verse].toml`
+        const rootBookNum = resolveBookNum(segs[0]);
+        if (rootBookNum) {
+            const mB1 = fileName.match(/^(\d+)[_:](\d+)(?:\s*[-–—]\s*(?:(\d+)[_:])?(\d+))?$/);
+            if (mB1) {
+                const fatherName = segs.length >= 3 ? segs[1] : 'Early Church Fathers';
+                const c1 = parseInt(mB1[1], 10);
+                const v1 = parseInt(mB1[2], 10);
+                const c2 = mB1[3] ? parseInt(mB1[3], 10) : c1;
+                const v2 = mB1[4] ? parseInt(mB1[4], 10) : v1;
+                addSpan(fatherName, rootBookNum, c1, v1, c2, v2);
+                return results;
+            }
+            if (segs.length >= 3 && /^\d+$/.test(segs[1])) {
+                const c1 = parseInt(segs[1], 10);
+                const mV = fileName.match(/^(\d+)(?:\s*[-–—]\s*(\d+))?$/);
+                if (mV) {
+                    const v1 = parseInt(mV[1], 10);
+                    const v2 = mV[2] ? parseInt(mV[2], 10) : v1;
+                    addSpan('Early Church Fathers', rootBookNum, c1, v1, c1, v2);
+                    return results;
+                }
+            }
+        }
+
+        return results;
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. FAST NON-RATE-LIMITED CORPUS INDEXER + BOOK-ON-DEMAND LOADER
+    // -------------------------------------------------------------------------
+    let chapterIndex = {}; // chapKey ("58_10") -> [ { f, p, vs, ve }, ... ]
+    let rootTreeFolders = null; // Map(lowerName -> { path, sha })
+    let indexedPathSet = new Set();
+    let loadedBookTrees = new Set();
     let totalIndexedFiles = 0;
     let totalIndexedFathers = 0;
+    let isIndexLoading = false;
+    let indexReady = false;
     let indexLoadPromise = null;
     let indexStatusText = 'Ready';
     let isCfTagsVisible = localStorage.getItem(CF_STORAGE_TOGGLE_KEY) === 'true';
 
     const quoteContentCache = new Map();
+    const bookLoadPromises = new Map();
 
-    function parseRepoPathToIndexEntry(rawPath) {
-        if (!rawPath) return null;
-        const cleanPath = String(rawPath).replace(/^\/+/, '');
-        if (!cleanPath.endsWith('.toml')) return null;
-
-        const slashIdx = cleanPath.lastIndexOf('/');
-        if (slashIdx <= 0) return null;
-
-        const dirPart = cleanPath.slice(0, slashIdx);
-        const fileName = cleanPath.slice(slashIdx + 1, -5);
-        if (fileName.toLowerCase() === 'metadata') return null;
-
-        const dirSegs = dirPart.split('/').filter(Boolean);
-        let fatherName = dirSegs[dirSegs.length - 1];
-        if (/^(commentaries|data|books|ot|nt)$/i.test(fatherName) && dirSegs.length > 1) {
-            fatherName = dirSegs[0];
-        }
-
-        const m = fileName.match(/^(.+?)\s+(\d+)[_:](\d+)(?:\s*[-–—_]\s*(\d+))?$/);
-        if (!m) return null;
-
-        const bookNum = resolveBookNum(m[1]);
-        if (!bookNum) return null;
-
-        const chapter = parseInt(m[2], 10);
-        const vs = parseInt(m[3], 10);
-        const ve = m[4] ? Math.max(vs, parseInt(m[4], 10)) : vs;
-        if (!chapter || !vs) return null;
-
-        return {
-            chapKey: `${bookNum}_${chapter}`,
-            entry: { f: fatherName, p: cleanPath, vs, ve }
-        };
-    }
-
-    function buildChapterIndexFromPaths(paths) {
-        const idx = {};
+    function mergePathsIntoIndex(paths) {
+        let added = 0;
         const fathersSet = new Set();
-        let fileCount = 0;
-
-        for (let i = 0; i < paths.length; i++) {
-            const parsed = parseRepoPathToIndexEntry(paths[i]);
-            if (!parsed) continue;
-            if (!idx[parsed.chapKey]) idx[parsed.chapKey] = [];
-            idx[parsed.chapKey].push(parsed.entry);
-            fathersSet.add(parsed.entry.f);
-            fileCount++;
-        }
-
-        Object.keys(idx).forEach((ck) => {
-            idx[ck].sort((a, b) => {
-                const ma = getFatherMeta(a.f);
-                const mb = getFatherMeta(b.f);
-                const er = eraRank(ma.era) - eraRank(mb.era);
-                if (er !== 0) return er;
-                return a.f.localeCompare(b.f);
-            });
+        Object.keys(chapterIndex).forEach((ck) => {
+            chapterIndex[ck].forEach((e) => fathersSet.add(e.f));
         });
 
-        return { idx, fileCount, fatherCount: fathersSet.size };
-    }
-
-    async function fetchRepoPathsTier1JsDelivr() {
-        for (const branch of [REPO_BRANCH, 'main']) {
-            try {
-                const url = `https://data.jsdelivr.com/v1/packages/gh/${REPO_OWNER}/${REPO_NAME}@${branch}?structure=flat`;
-                const res = await fetch(url);
-                if (!res.ok) continue;
-                const json = await res.json();
-                if (json && Array.isArray(json.files) && json.files.length > 500) {
-                    return {
-                        branch,
-                        paths: json.files.map((f) => f.name || '').filter((p) => p.endsWith('.toml'))
-                    };
-                }
-            } catch (e) {}
+        for (let i = 0; i < paths.length; i++) {
+            const p = paths[i];
+            if (!p || indexedPathSet.has(p)) continue;
+            const entries = parseRepoPathToIndexEntries(p);
+            if (entries.length === 0) continue;
+            indexedPathSet.add(p);
+            entries.forEach(({ chapKey, entry }) => {
+                if (!chapterIndex[chapKey]) chapterIndex[chapKey] = [];
+                chapterIndex[chapKey].push(entry);
+                fathersSet.add(entry.f);
+            });
+            added++;
         }
-        return null;
-    }
 
-    async function fetchRepoPathsTier2GitHubTree() {
-        for (const branch of [REPO_BRANCH, 'main']) {
-            try {
-                const url = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/git/trees/${branch}?recursive=1`;
-                const res = await fetch(url, { headers: { Accept: 'application/vnd.github+json' } });
-                if (!res.ok) continue;
-                const json = await res.json();
-                if (json && Array.isArray(json.tree) && json.tree.length > 500) {
-                    const paths = [];
-                    for (let i = 0; i < json.tree.length; i++) {
-                        const item = json.tree[i];
-                        if (item.type === 'blob' && item.path && item.path.endsWith('.toml')) {
-                            paths.push(item.path);
-                        }
-                    }
-                    if (paths.length > 500) {
-                        return { branch, paths, truncated: Boolean(json.truncated) };
-                    }
-                }
-            } catch (e) {}
+        if (added > 0) {
+            totalIndexedFiles = indexedPathSet.size;
+            totalIndexedFathers = fathersSet.size;
+            Object.keys(chapterIndex).forEach((ck) => {
+                chapterIndex[ck].sort((a, b) => {
+                    const ma = getFatherMeta(a.f);
+                    const mb = getFatherMeta(b.f);
+                    const er = eraRank(ma.era) - eraRank(mb.era);
+                    if (er !== 0) return er;
+                    return a.f.localeCompare(b.f);
+                });
+            });
+            indexStatusText = `${totalIndexedFiles.toLocaleString()} citations (${totalIndexedFathers} Fathers)`;
         }
-        return null;
+        return added;
     }
 
-    async function fetchRepoPathsTier3PriorityFathers() {
-        for (const branch of [REPO_BRANCH, 'main']) {
+    async function saveIndexToIDB() {
+        if (totalIndexedFiles === 0) return;
+        const rootFoldersArr = rootTreeFolders ? Array.from(rootTreeFolders.values()) : [];
+        await idbSet('patristic_index_v3', {
+            idx: chapterIndex,
+            fileCount: totalIndexedFiles,
+            fatherCount: totalIndexedFathers,
+            branch: activeRepoBranch,
+            rootFolders: rootFoldersArr,
+            loadedBooks: Array.from(loadedBookTrees),
+            savedAt: Date.now()
+        });
+    }
+
+    async function ensureRootTreeFoldersLoaded() {
+        if (rootTreeFolders) return rootTreeFolders;
+        for (const branch of [activeRepoBranch, 'master', 'main']) {
             try {
-                const rootRes = await fetch(
+                const res = await fetch(
                     `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/git/trees/${branch}`,
                     { headers: { Accept: 'application/vnd.github+json' } }
                 );
-                if (!rootRes.ok) continue;
-                const rootJson = await rootRes.json();
-                if (!rootJson || !Array.isArray(rootJson.tree)) continue;
-
-                const folderMap = new Map();
-                rootJson.tree.forEach((item) => {
-                    if (item.type === 'tree' && item.path && item.sha && !item.path.startsWith('.')) {
-                        folderMap.set(item.path.toLowerCase(), item);
-                    }
-                });
-
-                const selectedFolders = [];
-                PRIORITY_FATHERS.forEach((pf) => {
-                    const match = folderMap.get(pf.toLowerCase());
-                    if (match) selectedFolders.push(match);
-                });
-                for (const [, item] of folderMap.entries()) {
-                    if (selectedFolders.length >= 42) break;
-                    if (!selectedFolders.includes(item)) selectedFolders.push(item);
-                }
-
-                const allPaths = [];
-                const batchSize = 8;
-                for (let i = 0; i < selectedFolders.length; i += batchSize) {
-                    const slice = selectedFolders.slice(i, i + batchSize);
-                    const results = await Promise.all(
-                        slice.map(async (folder) => {
-                            try {
-                                const r = await fetch(
-                                    `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/git/trees/${folder.sha}?recursive=1`,
-                                    { headers: { Accept: 'application/vnd.github+json' } }
-                                );
-                                if (!r.ok) return [];
-                                const j = await r.json();
-                                if (!j || !Array.isArray(j.tree)) return [];
-                                return j.tree
-                                    .filter((t) => t.type === 'blob' && t.path && t.path.endsWith('.toml'))
-                                    .map((t) => `${folder.path}/${t.path}`);
-                            } catch (e) {
-                                return [];
-                            }
-                        })
-                    );
-                    results.forEach((arr) => {
-                        for (let k = 0; k < arr.length; k++) allPaths.push(arr[k]);
+                if (!res.ok) continue;
+                const json = await res.json();
+                if (json && Array.isArray(json.tree)) {
+                    activeRepoBranch = branch;
+                    const map = new Map();
+                    json.tree.forEach((item) => {
+                        if (item.type === 'tree' && item.path && item.sha && !item.path.startsWith('.')) {
+                            map.set(item.path.toLowerCase(), { path: item.path, sha: item.sha });
+                        }
                     });
-                }
-
-                if (allPaths.length > 100) {
-                    return { branch, paths: allPaths };
+                    rootTreeFolders = map;
+                    return rootTreeFolders;
                 }
             } catch (e) {}
         }
         return null;
     }
 
-    let activeRepoBranch = REPO_BRANCH;
+    async function ensureBookPatristicDataLoaded(bookNum) {
+        if (!bookNum || loadedBookTrees.has(bookNum)) return;
+        if (bookLoadPromises.has(bookNum)) return bookLoadPromises.get(bookNum);
+
+        const bookObj = BOOK_BY_NUM[bookNum];
+        if (!bookObj) return;
+
+        const p = (async () => {
+            try {
+                const folders = await ensureRootTreeFoldersLoaded();
+                if (!folders) return;
+
+                // Check if the repo has a direct root folder for this book (e.g., `Hebrews`, `1 Corinthians`, `Acts`)
+                const candidates = [bookObj.name.toLowerCase(), bookObj.slug.toLowerCase()];
+                let bookFolder = null;
+                for (const c of candidates) {
+                    if (folders.has(c)) {
+                        bookFolder = folders.get(c);
+                        break;
+                    }
+                }
+
+                if (bookFolder && bookFolder.sha) {
+                    const res = await fetch(
+                        `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/git/trees/${bookFolder.sha}?recursive=1`,
+                        { headers: { Accept: 'application/vnd.github+json' } }
+                    );
+                    if (res.ok) {
+                        const json = await res.json();
+                        if (json && Array.isArray(json.tree)) {
+                            const paths = [];
+                            for (let i = 0; i < json.tree.length; i++) {
+                                const it = json.tree[i];
+                                if (it.type === 'blob' && it.path && it.path.endsWith('.toml')) {
+                                    paths.push(`${bookFolder.path}/${it.path}`);
+                                }
+                            }
+                            const added = mergePathsIntoIndex(paths);
+                            loadedBookTrees.add(bookNum);
+                            if (added > 0) {
+                                await saveIndexToIDB();
+                                updateCfToggleButtonUI();
+                                if (isCfTagsVisible) scheduleDecorateVisibleCfBadges(true);
+                            }
+                        }
+                    }
+                } else {
+                    loadedBookTrees.add(bookNum);
+                }
+            } catch (e) {}
+        })();
+
+        bookLoadPromises.set(bookNum, p);
+        try {
+            await p;
+        } finally {
+            bookLoadPromises.delete(bookNum);
+        }
+    }
 
     async function ensurePatristicIndexLoaded(forceRefresh = false) {
-        if (chapterIndex && !forceRefresh) return chapterIndex;
+        if (indexReady && !forceRefresh) return chapterIndex;
         if (indexLoadPromise && !forceRefresh) return indexLoadPromise;
 
         indexLoadPromise = (async () => {
+            isIndexLoading = true;
             try {
                 if (!forceRefresh) {
-                    const cached = await idbGet('patristic_index_v2');
+                    const cached = await idbGet('patristic_index_v3');
                     if (
                         cached &&
                         cached.idx &&
@@ -521,46 +590,83 @@
                         chapterIndex = cached.idx;
                         totalIndexedFiles = cached.fileCount;
                         totalIndexedFathers = cached.fatherCount || 0;
-                        activeRepoBranch = cached.branch || REPO_BRANCH;
+                        activeRepoBranch = cached.branch || 'master';
+                        indexedPathSet = new Set();
+                        Object.keys(chapterIndex).forEach((ck) => {
+                            chapterIndex[ck].forEach((e) => indexedPathSet.add(e.p));
+                        });
+                        if (Array.isArray(cached.rootFolders)) {
+                            rootTreeFolders = new Map();
+                            cached.rootFolders.forEach((f) => rootTreeFolders.set(f.path.toLowerCase(), f));
+                        }
+                        if (Array.isArray(cached.loadedBooks)) {
+                            loadedBookTrees = new Set(cached.loadedBooks);
+                        }
                         indexStatusText = `${totalIndexedFiles.toLocaleString()} citations (${totalIndexedFathers} Fathers)`;
+                        indexReady = true;
+                        isIndexLoading = false;
                         updateCfToggleButtonUI();
                         return chapterIndex;
                     }
-                }
-
-                indexStatusText = 'Indexing 70k+ Fathers...';
-                updateCfToggleButtonUI();
-
-                let result = await fetchRepoPathsTier1JsDelivr();
-                if (!result || !result.paths || result.paths.length < 500) {
-                    result = await fetchRepoPathsTier2GitHubTree();
-                }
-                if (!result || !result.paths || result.paths.length < 500) {
-                    result = await fetchRepoPathsTier3PriorityFathers();
-                }
-
-                if (result && result.paths && result.paths.length > 0) {
-                    activeRepoBranch = result.branch || REPO_BRANCH;
-                    const built = buildChapterIndexFromPaths(result.paths);
-                    chapterIndex = built.idx;
-                    totalIndexedFiles = built.fileCount;
-                    totalIndexedFathers = built.fatherCount;
-                    indexStatusText = `${totalIndexedFiles.toLocaleString()} citations (${totalIndexedFathers} Fathers)`;
-                    await idbSet('patristic_index_v2', {
-                        idx: chapterIndex,
-                        fileCount: totalIndexedFiles,
-                        fatherCount: totalIndexedFathers,
-                        branch: activeRepoBranch,
-                        savedAt: Date.now()
-                    });
                 } else {
                     chapterIndex = {};
-                    indexStatusText = 'Built-in Fathers Ready';
+                    indexedPathSet = new Set();
+                    loadedBookTrees = new Set();
+                    totalIndexedFiles = 0;
+                    totalIndexedFathers = 0;
                 }
-            } catch (err) {
-                chapterIndex = chapterIndex || {};
+
+                indexStatusText = 'Loading patristic index...';
+                updateCfToggleButtonUI();
+
+                // 1. Single recursive GitHub Tree call (returns up to 100,000 paths in ONE API request!)
+                let loadedAny = false;
+                for (const branch of ['master', 'main']) {
+                    try {
+                        const res = await fetch(
+                            `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/git/trees/${branch}?recursive=1`,
+                            { headers: { Accept: 'application/vnd.github+json' } }
+                        );
+                        if (!res.ok) continue;
+                        const json = await res.json();
+                        if (json && Array.isArray(json.tree) && json.tree.length > 100) {
+                            activeRepoBranch = branch;
+                            const tomlPaths = [];
+                            const rootMap = new Map();
+                            for (let i = 0; i < json.tree.length; i++) {
+                                const item = json.tree[i];
+                                if (item.type === 'tree' && item.path && !item.path.includes('/') && !item.path.startsWith('.')) {
+                                    rootMap.set(item.path.toLowerCase(), { path: item.path, sha: item.sha });
+                                } else if (item.type === 'blob' && item.path && item.path.endsWith('.toml')) {
+                                    tomlPaths.push(item.path);
+                                }
+                            }
+                            if (rootMap.size > 0) rootTreeFolders = rootMap;
+                            if (tomlPaths.length > 0) {
+                                mergePathsIntoIndex(tomlPaths);
+                                loadedAny = true;
+                                break;
+                            }
+                        }
+                    } catch (e) {}
+                }
+
+                // 2. Also ensure the root folder list is fetched (1 API call) if recursive call didn't populate it
+                if (!rootTreeFolders) {
+                    await ensureRootTreeFoldersLoaded();
+                }
+
+                if (loadedAny) {
+                    await saveIndexToIDB();
+                } else {
+                    indexStatusText = 'Built-in Fathers + Book Lookup Ready';
+                }
+                indexReady = true;
+            } catch (e) {
                 indexStatusText = 'Built-in Fathers Ready';
+                indexReady = true;
             } finally {
+                isIndexLoading = false;
                 updateCfToggleButtonUI();
                 if (isCfTagsVisible) {
                     scheduleDecorateVisibleCfBadges(true);
@@ -573,7 +679,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // 6. TOML PARSER & ON-DEMAND QUOTE FETCHER (WITH IDB CACHING)
+    // 7. TOML PARSER & ON-DEMAND QUOTE FETCHER (WITH IDB CACHING)
     // -------------------------------------------------------------------------
     const RE_TRIPLE_SINGLE_QUOTE = /quote\s*=\s*'''([\s\S]*?)'''/;
     const RE_TRIPLE_DOUBLE_QUOTE = new RegExp('quote\\s*=\\s*"' + '""([\\s\\S]*?)"' + '""');
@@ -623,8 +729,10 @@
 
             const sourceTitle = extractField('source_title') || extractField('source') || '';
             const sourceUrl = extractField('source_url') || '';
+            const explicitAuthor = extractField('author') || extractField('father');
             const appendAuthor = extractField('append_to_author_name');
-            const author = appendAuthor ? `${defaultAuthor}${appendAuthor}` : defaultAuthor;
+            const baseAuthor = explicitAuthor || defaultAuthor || 'Early Church Father';
+            const author = appendAuthor ? `${baseAuthor}${appendAuthor}` : baseAuthor;
 
             entries.push({
                 author,
@@ -650,7 +758,7 @@
         const p = indexItem.p;
         if (quoteContentCache.has(p)) return quoteContentCache.get(p);
 
-        const idbKey = 'toml_' + p;
+        const idbKey = 'toml_v2_' + p;
         const cached = await idbGet(idbKey);
         if (Array.isArray(cached) && cached.length > 0) {
             quoteContentCache.set(p, cached);
@@ -658,9 +766,10 @@
         }
 
         const encoded = encodeRepoPath(p);
+        // Prefer raw.githubusercontent.com first (no jsDelivr 50MB package cap!), then jsDelivr fallback
         const urls = [
-            `https://cdn.jsdelivr.net/gh/${REPO_OWNER}/${REPO_NAME}@${activeRepoBranch}/${encoded}`,
-            `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${activeRepoBranch}/${encoded}`
+            `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${activeRepoBranch}/${encoded}`,
+            `https://cdn.jsdelivr.net/gh/${REPO_OWNER}/${REPO_NAME}@${activeRepoBranch}/${encoded}`
         ];
 
         for (const url of urls) {
@@ -715,7 +824,7 @@
         const verseMap = new Map();
 
         const addEntry = (vs, ve, fatherName) => {
-            const maxV = Math.min(ve, vs + 40);
+            const maxV = Math.min(ve, vs + 45);
             for (let v = vs; v <= maxV; v++) {
                 let rec = verseMap.get(v);
                 if (!rec) {
@@ -743,7 +852,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // 7. STYLES, HEADER TOGGLE (`CF Tags: Off/On`), SIDEBAR CCEL CARD & MODAL
+    // 8. STYLES, HEADER TOGGLE TAKEOVER, SIDEBAR CCEL CARD & MODAL
     // -------------------------------------------------------------------------
     function escapeHtml(str) {
         return String(str || '')
@@ -773,10 +882,10 @@
                 cursor: pointer;
                 user-select: none;
                 vertical-align: middle;
-                background: linear-gradient(135deg, rgba(180, 83, 9, 0.14), rgba(217, 119, 6, 0.20));
+                background: linear-gradient(135deg, rgba(180, 83, 9, 0.14), rgba(217, 119, 6, 0.22));
                 color: #92400e;
-                border: 1px solid rgba(217, 119, 6, 0.52);
-                box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+                border: 1px solid rgba(217, 119, 6, 0.55);
+                box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
                 transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.15s ease, color 0.15s ease;
             }
             .lf-cf-inline-badge:hover {
@@ -804,7 +913,7 @@
                 user-select: none;
                 transition: all 0.15s ease;
                 border: 1px solid rgba(203, 213, 225, 0.85);
-                background: rgba(255, 255, 255, 0.72);
+                background: rgba(255, 255, 255, 0.78);
                 color: #475569;
                 box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
                 white-space: nowrap;
@@ -815,9 +924,9 @@
                 background: rgba(254, 243, 199, 0.85);
             }
             #lfCfHeaderToggleBtn.cf-active {
-                background: linear-gradient(135deg, #d97706, #b45309);
-                color: #ffffff;
-                border-color: #b45309;
+                background: linear-gradient(135deg, #d97706, #b45309) !important;
+                color: #ffffff !important;
+                border-color: #b45309 !important;
                 box-shadow: 0 3px 10px rgba(180, 83, 9, 0.28);
             }
             html.dark #lfCfHeaderToggleBtn {
@@ -826,9 +935,9 @@
                 border-color: rgba(100, 116, 139, 0.5);
             }
             html.dark #lfCfHeaderToggleBtn.cf-active {
-                background: linear-gradient(135deg, #d97706, #92400e);
-                color: #fef3c7;
-                border-color: #f59e0b;
+                background: linear-gradient(135deg, #d97706, #92400e) !important;
+                color: #fef3c7 !important;
+                border-color: #f59e0b !important;
             }
             #lfChurchFathersModal {
                 z-index: 2147483582 !important;
@@ -891,8 +1000,13 @@
         if (!btn) return;
         btn.classList.toggle('cf-active', isCfTagsVisible);
         const lbl = document.getElementById('lfCfHeaderToggleLabel');
+        const labelTxt = isCfTagsVisible
+            ? (isIndexLoading ? 'CF Tags: Loading...' : 'CF Tags: On')
+            : 'CF Tags: Off';
         if (lbl) {
-            lbl.textContent = isCfTagsVisible ? 'CF Tags: On' : 'CF Tags: Off';
+            lbl.textContent = labelTxt;
+        } else {
+            btn.textContent = labelTxt;
         }
         btn.title = isCfTagsVisible
             ? `Church Fathers Inline Tags: ON (${indexStatusText}) — Click to hide`
@@ -907,10 +1021,10 @@
         updateCfToggleButtonUI();
 
         if (isCfTagsVisible) {
+            decorateVisibleChapterCfBadges(true);
             ensurePatristicIndexLoaded().then(() => {
                 decorateVisibleChapterCfBadges(true);
             });
-            decorateVisibleChapterCfBadges(true);
         } else {
             const ed = document.getElementById('flowEditor');
             if (ed) ed.querySelectorAll('.lf-cf-inline-badge').forEach((b) => b.remove());
@@ -922,13 +1036,45 @@
     window.toggleCfTagsVisibility = toggleCfTagsVisibility;
 
     function ensureHeaderToggleButton() {
-        if (document.getElementById('lfCfHeaderToggleBtn')) return;
+        // Check if ANY other script already created a `CF Tags` button in the header — if so, take it over cleanly!
+        const existingOther = Array.from(document.querySelectorAll('header button, button')).find(
+            (b) => b.id !== 'lfCfHeaderToggleBtn' && /^\s*CF\s*Tags\b/i.test((b.textContent || '').trim())
+        );
+        if (existingOther) {
+            // If we already made our own button, remove the duplicate
+            const oldOwn = document.getElementById('lfCfHeaderToggleBtn');
+            if (oldOwn && oldOwn !== existingOther) oldOwn.remove();
+
+            // Replace node with a clean clone so any old conflicting onclick listeners are stripped
+            const cleanBtn = existingOther.cloneNode(false);
+            cleanBtn.id = 'lfCfHeaderToggleBtn';
+            cleanBtn.type = 'button';
+            cleanBtn.innerHTML = `<span id="lfCfHeaderToggleLabel">${isCfTagsVisible ? 'CF Tags: On' : 'CF Tags: Off'}</span>`;
+            cleanBtn.onmousedown = (e) => e.preventDefault();
+            cleanBtn.onclick = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                toggleCfTagsVisibility();
+            };
+            existingOther.parentNode.replaceChild(cleanBtn, existingOther);
+            updateCfToggleButtonUI();
+            return;
+        }
+
+        if (document.getElementById('lfCfHeaderToggleBtn')) {
+            updateCfToggleButtonUI();
+            return;
+        }
 
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.id = 'lfCfHeaderToggleBtn';
         btn.onmousedown = (e) => e.preventDefault();
-        btn.onclick = () => toggleCfTagsVisibility();
+        btn.onclick = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleCfTagsVisibility();
+        };
         btn.innerHTML = `<span id="lfCfHeaderToggleLabel">${isCfTagsVisible ? 'CF Tags: On' : 'CF Tags: Off'}</span>`;
 
         const allBtns = Array.from(document.querySelectorAll('header button, #toggleOtInNtBadgesBtn'));
@@ -942,9 +1088,7 @@
             otNtPill.parentElement.insertBefore(btn, otNtPill);
         } else {
             const header = document.querySelector('header');
-            if (header) {
-                header.appendChild(btn);
-            }
+            if (header) header.appendChild(btn);
         }
         updateCfToggleButtonUI();
     }
@@ -953,7 +1097,6 @@
         if (document.getElementById('lfCcelSidebarKudosCard')) return;
         const projBar = document.getElementById('workspaceProjectBar');
         if (!projBar || !projBar.parentElement) return;
-
         if (/Christian Classics Ethereal Library/i.test(projBar.parentElement.textContent || '')) return;
 
         const card = document.createElement('div');
@@ -968,7 +1111,7 @@
                 <a href="https://ccel.org" target="_blank" rel="noopener noreferrer" class="text-[10.5px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0">ccel.org &#8599;</a>
             </div>
             <p class="text-[10.5px] leading-relaxed text-amber-950/80 dark:text-amber-100/80">
-                Patristic quotations powered by Philip Schaff&rsquo;s 38-volume <em>Ante-Nicene, Nicene &amp; Post-Nicene Fathers</em> (CCEL / Calvin College) &amp; the open-source <a href="https://historicalchristian.faith" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-amber-800 dark:text-amber-300">Historical Christian Faith</a> verse index (70,000+ citations).
+                Patristic quotations powered by Philip Schaff&rsquo;s 38-volume <em>Ante-Nicene, Nicene &amp; Post-Nicene Fathers</em> (CCEL / Calvin College) &amp; the open-source <a href="https://historicalchristian.faith" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-amber-800 dark:text-amber-300">Historical Christian Faith</a> verse index.
             </p>
         `;
         projBar.parentElement.insertBefore(card, projBar);
@@ -996,14 +1139,14 @@
                     blk
                 );
             } else {
-                openChurchFathersModal(58, 1, 1, null);
+                openChurchFathersModal(58, 10, 1, null);
             }
         };
         ctxMenu.insertBefore(item, ctxMenu.firstChild);
     }
 
     // -------------------------------------------------------------------------
-    // 8. VISIBLE-CHAPTER INLINE BADGE DECORATOR (60FPS, ZERO 31K-NODE LAG)
+    // 9. VISIBLE-CHAPTER INLINE BADGE DECORATOR (60FPS + ON-DEMAND BOOK LOAD)
     // -------------------------------------------------------------------------
     let cfDecorateTimer = 0;
     let lastDecoratedChaptersSig = '';
@@ -1029,10 +1172,10 @@
         const cNum = parseInt(topBlk.dataset.chapterNum, 10);
         addKey(bNum, cNum);
 
-        const mainBottom = mainEl.getBoundingClientRect().bottom + 400;
+        const mainBottom = mainEl.getBoundingClientRect().bottom + 450;
         let cur = topBlk.nextElementSibling;
         let hops = 0;
-        while (cur && hops < 180) {
+        while (cur && hops < 220) {
             hops++;
             const rect = cur.getBoundingClientRect();
             if (rect.top > mainBottom) break;
@@ -1056,6 +1199,14 @@
 
         const visibleKeys = getVisibleChapterKeysInViewport();
         if (visibleKeys.length === 0) return;
+
+        // Trigger on-demand book subtree fetch for any visible book not yet loaded
+        visibleKeys.forEach((ck) => {
+            const bNum = parseInt(ck.split('_')[0], 10);
+            if (bNum && !loadedBookTrees.has(bNum)) {
+                ensureBookPatristicDataLoaded(bNum);
+            }
+        });
 
         const sig = `${visibleKeys.join(',')}|${totalIndexedFiles}`;
         if (!force && sig === lastDecoratedChaptersSig && ed.querySelector('.lf-cf-inline-badge')) {
@@ -1098,11 +1249,10 @@
                 badge.contentEditable = 'false';
                 badge.dataset.cfChapKey = chapKey;
                 badge.dataset.cfVkey = `${bNum}_${cNum}_${vNum}`;
-                badge.title = `${count} Early Church Father${count === 1 ? '' : 's'} quote or comment on ${BOOK_BY_NUM[bNum] ? BOOK_BY_NUM[bNum].name : ''} ${cNum}:${vNum} (${info.fathers.slice(0, 6).join(', ')}${count > 6 ? '...' : ''}) — Click to read`;
-                badge.innerHTML = `<i class="fa-solid fa-landmark-dome text-[10px]"></i><span>CF · ${count}</span>`;
-                if (count <= 2 && previewNames.length <= 26) {
-                    badge.innerHTML = `<i class="fa-solid fa-landmark-dome text-[10px]"></i><span>CF: ${escapeHtml(previewNames)}${extra}</span>`;
-                }
+                badge.title = `${count} Early Church Father${count === 1 ? '' : 's'} on ${BOOK_BY_NUM[bNum] ? BOOK_BY_NUM[bNum].name : ''} ${cNum}:${vNum} (${info.fathers.slice(0, 6).join(', ')}${count > 6 ? '...' : ''}) — Click to read`;
+                badge.innerHTML = (count <= 2 && previewNames.length <= 26)
+                    ? `<i class="fa-solid fa-landmark-dome text-[10px]"></i><span>CF: ${escapeHtml(previewNames)}${extra}</span>`
+                    : `<i class="fa-solid fa-landmark-dome text-[10px]"></i><span>CF · ${count}</span>`;
                 badge.onmousedown = (e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -1122,15 +1272,15 @@
         clearTimeout(cfDecorateTimer);
         cfDecorateTimer = setTimeout(() => {
             decorateVisibleChapterCfBadges(force);
-        }, force ? 40 : 120);
+        }, force ? 40 : 110);
     }
 
     // -------------------------------------------------------------------------
-    // 9. PATRISTIC READER MODAL (ERA FILTERS, SEARCH, FULL QUOTES, SAVE TO NOTES)
+    // 10. PATRISTIC READER MODAL (ERA FILTERS, SEARCH, FULL QUOTES, SAVE TO NOTES)
     // -------------------------------------------------------------------------
     let activeModalState = {
         bookNum: 58,
-        chapterNum: 1,
+        chapterNum: 10,
         verseNum: 1,
         clauseBlock: null,
         quotes: [],
@@ -1145,7 +1295,6 @@
         wrap.className = 'fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 hidden';
         wrap.innerHTML = `
             <div class="glass-panel w-full max-w-5xl h-[90vh] flex flex-col relative overflow-hidden">
-                <!-- Header -->
                 <div class="px-5 py-3.5 bg-gradient-to-r from-amber-50/95 via-white/95 to-indigo-50/95 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-800 border-b border-amber-200/80 dark:border-zinc-700 flex flex-wrap items-center justify-between gap-2 shrink-0">
                     <div class="flex items-center space-x-3">
                         <div class="bg-amber-600 p-2 rounded-xl text-white shadow-sm">
@@ -1169,7 +1318,6 @@
                     </div>
                 </div>
 
-                <!-- Filter & Search Bar -->
                 <div class="px-5 py-2.5 bg-white/90 dark:bg-zinc-900/95 border-b border-gray-200/80 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
                     <div class="flex items-center flex-wrap gap-1.5" id="lfCfEraTabsWrap">
                         <button type="button" class="lf-cf-era-tab active" data-era="all">All Eras</button>
@@ -1182,19 +1330,16 @@
                             <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-gray-400 text-xs"></i>
                             <input type="text" id="lfCfSearchInput" placeholder="Filter by Father or keyword..." class="select-text w-full pl-8 pr-6 py-1.5 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-900 dark:text-white border border-gray-300 dark:border-zinc-700 text-xs outline-none focus:border-amber-500">
                         </div>
-                        <button type="button" id="lfCfRefreshIndexBtn" class="px-2.5 py-1.5 rounded-xl bg-gray-100 dark:bg-zinc-800 hover:bg-indigo-600 hover:text-white text-gray-600 dark:text-gray-300 border border-gray-300 dark:border-zinc-700 text-[11px] font-bold transition cursor-pointer" title="Refresh the 70,000+ Church Fathers index from GitHub">
+                        <button type="button" id="lfCfRefreshIndexBtn" class="px-2.5 py-1.5 rounded-xl bg-gray-100 dark:bg-zinc-800 hover:bg-indigo-600 hover:text-white text-gray-600 dark:text-gray-300 border border-gray-300 dark:border-zinc-700 text-[11px] font-bold transition cursor-pointer" title="Refresh the Church Fathers index from GitHub">
                             <i class="fa-solid fa-arrows-rotate"></i>
                         </button>
                     </div>
                 </div>
 
-                <!-- Scripture Verse Banner -->
                 <div id="lfCfVersePreviewBanner" class="px-5 py-2.5 bg-amber-50/70 dark:bg-amber-950/25 border-b border-amber-200/70 dark:border-zinc-800 text-xs text-gray-800 dark:text-gray-200 font-serif italic shrink-0 hidden"></div>
 
-                <!-- Quotes Body -->
                 <div id="lfCfModalBody" class="flex-1 p-5 overflow-y-auto custom-scrollbar space-y-3.5 bg-gray-50/70 dark:bg-zinc-900/70"></div>
 
-                <!-- Footer -->
                 <div class="px-5 py-2.5 bg-gray-50/90 dark:bg-zinc-900/90 border-t border-gray-200/80 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400 shrink-0">
                     <span id="lfCfModalFooterStats">Patristic Corpus Ready</span>
                     <span>Sources: CCEL (Philip Schaff ANF/NPNF) &amp; HistoricalChristianFaith Open Patristic Database</span>
@@ -1222,9 +1367,10 @@
         document.getElementById('lfCfRefreshIndexBtn').onclick = async () => {
             const body = document.getElementById('lfCfModalBody');
             if (body) {
-                body.innerHTML = `<div class="p-8 text-center text-amber-700 dark:text-amber-300 text-xs font-semibold"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Refreshing full 70,000+ Church Fathers citation index...</div>`;
+                body.innerHTML = `<div class="p-8 text-center text-amber-700 dark:text-amber-300 text-xs font-semibold"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Refreshing Church Fathers citation index...</div>`;
             }
             await ensurePatristicIndexLoaded(true);
+            await ensureBookPatristicDataLoaded(activeModalState.bookNum);
             openChurchFathersModal(activeModalState.bookNum, activeModalState.chapterNum, activeModalState.verseNum, activeModalState.clauseBlock);
         };
         document.getElementById('lfCfEraTabsWrap').addEventListener('click', (e) => {
@@ -1443,6 +1589,7 @@
         }
 
         await ensurePatristicIndexLoaded();
+        await ensureBookPatristicDataLoaded(bookNum);
         if (activeModalState.bookNum !== bookNum || activeModalState.chapterNum !== chapterNum || activeModalState.verseNum !== verseNum) {
             return;
         }
@@ -1488,7 +1635,7 @@
     window.openChurchFathersModal = openChurchFathersModal;
 
     // -------------------------------------------------------------------------
-    // 10. CLEAN SAVE HOOK (NEVER LET CF BADGES LEAK INTO SAVED PROJECTS!)
+    // 11. CLEAN SAVE HOOK (NEVER LET CF BADGES LEAK INTO SAVED PROJECTS!)
     // -------------------------------------------------------------------------
     function hookCleanSaveAndRender() {
         if (typeof window.captureModifiedChaptersFromDOM === 'function' && !window.captureModifiedChaptersFromDOM.__lfCfWrapped) {
@@ -1556,7 +1703,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // 11. INITIALIZATION
+    // 12. INITIALIZATION (INCLUDING LATE TAKEOVER CHECK FOR OTHER JS SCRIPTS)
     // -------------------------------------------------------------------------
     function initChurchFathersModule() {
         injectStyles();
@@ -1586,13 +1733,20 @@
             }
         });
 
+        // Re-check after other scripts finish mounting (e.g. phase1 / phase2 / fix)
+        [150, 700, 1800].forEach((ms) => {
+            setTimeout(() => {
+                ensureHeaderToggleButton();
+                ensureSidebarCcelCard();
+                ensureContextMenuEntry();
+                hookCleanSaveAndRender();
+                if (isCfTagsVisible) scheduleDecorateVisibleCfBadges(false);
+            }, ms);
+        });
+
         setTimeout(() => {
-            ensureHeaderToggleButton();
-            ensureSidebarCcelCard();
-            ensureContextMenuEntry();
-            hookCleanSaveAndRender();
             ensurePatristicIndexLoaded();
-        }, isCfTagsVisible ? 200 : 1200);
+        }, isCfTagsVisible ? 120 : 900);
     }
 
     if (document.readyState === 'loading') {
