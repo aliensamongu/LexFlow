@@ -50,6 +50,9 @@
     const state = {
         briefRef: { bookNum: 43, bookName: 'John', chapter: 1, startVerse: 1, endVerse: 5 },
         activeSubTab: 'overview',      // 'overview' | 'macula' | 'verbs' | 'cantillation'
+        hasCustomBriefRange: false,
+        hasInitializedBrief: false,
+        lastRenderedKey: '',
         maculaBookCache: new Map(),    // key: `nt_${bookNum}` or `ot_${bookNum}` -> parsed book object
         maculaDirCache: null,          // { nt: Map(bookNum->filename), ot: Map(bookNum->filename) }
         renderToken: 0
@@ -84,6 +87,26 @@
         .lf-brief-pill.active {
             background: #0d9488;
             border-color: #0d9488;
+            color: #ffffff !important;
+        }
+        .lf-brief-pill.lf-variants-pill {
+            color: #0369a1;
+            background: rgba(224, 242, 254, 0.85);
+            border-color: rgba(56, 189, 248, 0.55);
+        }
+        .lf-brief-pill.lf-variants-pill:hover {
+            background: #0284c7;
+            border-color: #0284c7;
+            color: #ffffff !important;
+        }
+        html.dark .lf-brief-pill.lf-variants-pill {
+            color: #7dd3fc;
+            background: rgba(12, 74, 110, 0.52);
+            border-color: rgba(56, 189, 248, 0.45);
+        }
+        html.dark .lf-brief-pill.lf-variants-pill:hover {
+            background: #0284c7;
+            border-color: #38bdf8;
             color: #ffffff !important;
         }
         .lf-macula-word-chip {
@@ -942,6 +965,131 @@
         }
     }
 
+    function buildCntrCollationUrl(bookNum, chapter, verse) {
+        const bb = String(Math.max(40, Math.min(66, parseInt(bookNum, 10) || 40))).padStart(2, '0');
+        const ccc = String(Math.max(1, parseInt(chapter, 10) || 1)).padStart(3, '0');
+        const vvv = String(Math.max(1, parseInt(verse, 10) || 1)).padStart(3, '0');
+        return `https://greekcntr.org/collation/index.html?v=${bb}${ccc}${vvv}`;
+    }
+
+    function openSrgntVariantsPopup(ref) {
+        if (!ref || ref.bookNum < 40) {
+            showToast('SRGNT Manuscript Collation covers New Testament (Greek) passages.');
+            return;
+        }
+
+        const firstVerse = Math.max(1, parseInt(ref.startVerse, 10) || 1);
+        const lastVerse = Math.max(firstVerse, parseInt(ref.endVerse, 10) || firstVerse);
+        const rangeLabel = firstVerse === lastVerse
+            ? `${ref.bookName} ${ref.chapter}:${firstVerse}`
+            : `${ref.bookName} ${ref.chapter}:${firstVerse}-${lastVerse}`;
+
+        let modal = document.getElementById('srgntWebModal');
+        if (!modal) {
+            // Fallback pop-out window if #srgntWebModal is not present in host HTML
+            modal = document.createElement('div');
+            modal.id = 'srgntWebModal';
+            modal.className = 'fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 hidden';
+            modal.innerHTML = `
+                <div class="glass-panel w-full max-w-5xl h-[85vh] flex flex-col relative overflow-hidden">
+                    <div class="px-6 py-3.5 bg-gray-50 dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 flex items-center justify-between shrink-0">
+                        <div class="flex items-center space-x-3">
+                            <div class="bg-sky-600 p-1.5 rounded-lg text-white"><i class="fa-solid fa-code-compare text-sm"></i></div>
+                            <div>
+                                <h3 class="text-sm font-bold text-gray-900 dark:text-white">SRGNT Manuscript Collation Tool (External Database)</h3>
+                                <p id="srgntModalSubtext" class="text-xs text-sky-600 dark:text-sky-400 font-semibold"></p>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-3">
+                            <a id="srgntExternalLink" href="https://greekcntr.org/collation/index.html" target="_blank" rel="noopener noreferrer" class="text-xs text-sky-600 dark:text-sky-400 hover:underline flex items-center space-x-1 font-medium">
+                                <span>Open on greekcntr.org</span><i class="fa-solid fa-external-link text-[10px]"></i>
+                            </a>
+                            <button type="button" id="lfSrgntCloseFallbackBtn" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-lg font-bold p-1 rounded transition">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex-1 w-full bg-white dark:bg-zinc-950 relative">
+                        <iframe id="srgntIframe" src="about:blank" class="w-full h-full border-none" title="SRGNT Collation View"></iframe>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.querySelector('#lfSrgntCloseFallbackBtn')?.addEventListener('click', () => modal.classList.add('hidden'));
+        }
+
+        if (modal.parentElement !== document.body) document.body.appendChild(modal);
+        modal.style.setProperty('z-index', '2147483582', 'important');
+
+        if (!modal.dataset.lfBackdropBound) {
+            modal.dataset.lfBackdropBound = '1';
+            modal.addEventListener('click', (ev) => {
+                if (ev.target === modal) {
+                    if (typeof window.closeSrgntWebModal === 'function') window.closeSrgntWebModal();
+                    else modal.classList.add('hidden');
+                }
+            });
+        }
+
+        // Add an attribution & passage verse-selector bar directly above the CNTR iframe (credits CNTR clearly)
+        const dialogBox = modal.firstElementChild;
+        const iframe = document.getElementById('srgntIframe');
+        const extLink = document.getElementById('srgntExternalLink');
+        const subtext = document.getElementById('srgntModalSubtext');
+        let creditBar = document.getElementById('lfSrgntCntrCreditBar');
+        if (dialogBox && iframe && !creditBar) {
+            creditBar = document.createElement('div');
+            creditBar.id = 'lfSrgntCntrCreditBar';
+            creditBar.className = 'px-5 py-2 bg-sky-50/95 dark:bg-zinc-900 border-b border-sky-200/80 dark:border-zinc-700 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0';
+            dialogBox.insertBefore(creditBar, iframe.parentElement);
+        }
+
+        const loadVerseInCntr = (verseNum) => {
+            const targetUrl = buildCntrCollationUrl(ref.bookNum, ref.chapter, verseNum);
+            if (subtext) {
+                subtext.textContent = `${ref.bookName} ${ref.chapter}:${verseNum} (Passage: ${rangeLabel}) • External Database by Center for New Testament Restoration (CNTR)`;
+            }
+            if (extLink) {
+                extLink.href = targetUrl;
+                extLink.rel = 'noopener noreferrer';
+            }
+            if (iframe) {
+                iframe.src = targetUrl;
+            }
+            if (creditBar) {
+                creditBar.querySelectorAll('.lf-cntr-vpill').forEach((btn) => {
+                    const isCur = parseInt(btn.dataset.v, 10) === verseNum;
+                    btn.className = isCur
+                        ? 'lf-cntr-vpill px-2 py-0.5 rounded-md font-mono font-bold bg-sky-600 text-white shadow-xs cursor-pointer'
+                        : 'lf-cntr-vpill px-2 py-0.5 rounded-md font-mono font-semibold bg-white dark:bg-zinc-800 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-zinc-700 hover:bg-sky-600 hover:text-white transition cursor-pointer';
+                });
+            }
+        };
+
+        if (creditBar) {
+            const maxButtons = Math.min(lastVerse, firstVerse + 15);
+            let pillsHtml = '';
+            if (lastVerse > firstVerse) {
+                for (let v = firstVerse; v <= maxButtons; v++) {
+                    pillsHtml += `<button type="button" class="lf-cntr-vpill" data-v="${v}">v${v}</button>`;
+                }
+            }
+            creditBar.innerHTML = `
+                <div class="flex items-center flex-wrap gap-1.5 text-sky-900 dark:text-sky-200">
+                    <span class="font-bold"><i class="fa-solid fa-building-columns mr-1 text-sky-600 dark:text-sky-400"></i>External Resource:</span>
+                    <span><strong>Center for New Testament Restoration (CNTR)</strong> SRGNT Collation Database by Dr. Alan Bunning (<a href="https://greekcntr.org" target="_blank" rel="noopener noreferrer" class="underline font-semibold hover:text-sky-600">greekcntr.org</a>, CC BY 4.0)</span>
+                </div>
+                ${pillsHtml ? `<div class="flex items-center flex-wrap gap-1"><span class="text-[10.5px] font-bold text-gray-500 dark:text-gray-400 mr-0.5">Passage Verses:</span>${pillsHtml}</div>` : ''}
+            `;
+            creditBar.querySelectorAll('.lf-cntr-vpill').forEach((btn) => {
+                btn.addEventListener('click', () => loadVerseInCntr(parseInt(btn.dataset.v, 10)));
+            });
+        }
+
+        loadVerseInCntr(firstVerse);
+        modal.classList.remove('hidden');
+    }
+
     function activateBriefTabInDock(autoSync = true) {
         const dock = document.getElementById('lfStudyDock');
         if (!dock) return;
@@ -953,16 +1101,36 @@
         dock.querySelectorAll('.lf-dock-tab-btn').forEach((b) => {
             b.classList.toggle('active', b.dataset.dockTab === 'brief');
         });
-        ['lexicon', 'compare', 'notes', 'brief'].forEach((t) => {
-            const p = document.getElementById(`lfDockPanel_${t}`);
-            if (p) p.classList.toggle('hidden', t !== 'brief');
+        dock.querySelectorAll('[id^="lfDockPanel_"]').forEach((p) => {
+            p.classList.toggle('hidden', p.id !== 'lfDockPanel_brief');
         });
 
         const popBtn = document.getElementById('lfDockPopOutBtn');
         if (popBtn) popBtn.classList.add('hidden');
 
-        if (autoSync) {
-            state.briefRef = getActivePassageRangeFromWorkspace();
+        if (autoSync && !state.hasCustomBriefRange) {
+            const wsRef = getActivePassageRangeFromWorkspace();
+            const sameChapter = state.hasInitializedBrief &&
+                state.briefRef &&
+                state.briefRef.bookNum === wsRef.bookNum &&
+                state.briefRef.chapter === wsRef.chapter;
+            if (!sameChapter) {
+                state.briefRef = wsRef;
+            }
+        }
+        state.hasInitializedBrief = true;
+
+        const r = state.briefRef;
+        const nextKey = `${r.bookNum}_${r.chapter}_${r.startVerse}_${r.endVerse}_${state.activeSubTab}`;
+        const content = document.getElementById('lfBriefContent');
+        if (state.lastRenderedKey === nextKey && content && content.children.length > 0) {
+            // Already rendered for this exact passage & tab — preserve scroll & content instantly without resetting!
+            const rangeInput = document.getElementById('lfBriefRangeInput');
+            const label = r.startVerse === r.endVerse
+                ? `${r.bookName} ${r.chapter}:${r.startVerse}`
+                : `${r.bookName} ${r.chapter}:${r.startVerse}-${r.endVerse}`;
+            if (rangeInput && document.activeElement !== rangeInput) rangeInput.value = label;
+            return;
         }
         renderPassageBrief();
     }
@@ -982,6 +1150,7 @@
         const content = document.getElementById('lfBriefContent');
         const rangeInput = document.getElementById('lfBriefRangeInput');
         const cantTabBtn = document.getElementById('lfBriefCantTabBtn');
+        const variantsBtn = document.getElementById('lfBriefVariantsBtn');
         const sourceBadge = document.getElementById('lfBriefSourceBadge');
         if (!content) return;
 
@@ -999,6 +1168,10 @@
             if (isNt && state.activeSubTab === 'cantillation') {
                 state.activeSubTab = 'overview';
             }
+        }
+        if (variantsBtn) {
+            variantsBtn.classList.toggle('hidden', !isNt);
+            variantsBtn.title = `Open SRGNT Manuscript Collation (CNTR / greekcntr.org) at ${ref.bookName} ${ref.chapter}:${ref.startVerse}`;
         }
 
         const myToken = ++state.renderToken;
@@ -1053,6 +1226,7 @@
         } else {
             renderOverviewBriefView(content, ref, label, allWords, verseBuckets, isNt, bookData.source);
         }
+        state.lastRenderedKey = `${ref.bookNum}_${ref.chapter}_${ref.startVerse}_${ref.endVerse}_${state.activeSubTab}`;
     }
 
     function renderOverviewBriefView(content, ref, label, allWords, verseBuckets, isNt, sourceName) {
@@ -1386,6 +1560,7 @@
                         <button type="button" class="lf-brief-pill active" data-brief-sub="overview">Overview</button>
                         <button type="button" class="lf-brief-pill" data-brief-sub="macula">MACULA Words</button>
                         <button type="button" class="lf-brief-pill" data-brief-sub="verbs">Verb Backbone</button>
+                        <button type="button" id="lfBriefVariantsBtn" class="lf-brief-pill lf-variants-pill" title="Open SRGNT Manuscript Collation (Center for New Testament Restoration — greekcntr.org) at the first verse of this passage"><i class="fa-solid fa-code-compare mr-1 text-[10px]"></i>Textual Variants <i class="fa-solid fa-up-right-from-square ml-0.5 text-[9px] opacity-75"></i></button>
                         <button type="button" id="lfBriefCantTabBtn" class="lf-brief-pill hidden" data-brief-sub="cantillation">Cantillation Split</button>
                     </div>
                     <span id="lfBriefSourceBadge" class="text-[10px] font-bold text-teal-800 dark:text-teal-300">MACULA Ready</span>
@@ -1395,8 +1570,11 @@
         `;
         dock.appendChild(panel);
 
-        panel.querySelectorAll('.lf-brief-pill').forEach((btn) => {
+        panel.querySelectorAll('.lf-brief-pill[data-brief-sub]').forEach((btn) => {
             btn.addEventListener('click', () => setBriefSubTab(btn.dataset.briefSub));
+        });
+        document.getElementById('lfBriefVariantsBtn')?.addEventListener('click', () => {
+            openSrgntVariantsPopup(state.briefRef);
         });
 
         const runRangeInput = () => {
@@ -1407,6 +1585,9 @@
                 return;
             }
             state.briefRef = parsed;
+            state.hasCustomBriefRange = true;
+            state.hasInitializedBrief = true;
+            state.lastRenderedKey = '';
             renderPassageBrief();
         };
 
@@ -1418,7 +1599,10 @@
             }
         });
         document.getElementById('lfBriefSyncBtn').addEventListener('click', () => {
+            state.hasCustomBriefRange = false;
+            state.hasInitializedBrief = true;
             state.briefRef = getActivePassageRangeFromWorkspace();
+            state.lastRenderedKey = '';
             renderPassageBrief();
         });
 
