@@ -26,7 +26,7 @@
         { num: 20, name: 'Proverbs', ot: ['Proverbs', 'Prov', 'Prv', 'Pr'], gnt: ['Proverbs', 'Prov', 'Pr'], lsj: ['Proverbs', 'Prov.', 'Pr.'] },
         { num: 21, name: 'Ecclesiastes', ot: ['Ecclesiastes', 'Eccles', 'Eccl', 'Ecc', 'Ec', 'Qoh'], gnt: ['Ecclesiastes', 'Eccles', 'Eccl', 'Ec'], lsj: ['Ecclesiastes', 'Eccles.', 'Eccl.', 'Ec.'] },
         { num: 22, name: 'Song of Solomon', ot: ['Song of Solomon', 'Songs', 'Song', 'Cant', 'Ct', 'Ca', 'So', 'SS'], gnt: ['Song of Solomon', 'Cant', 'Song', 'Ca', 'So'], lsj: ['Song of Solomon', 'Cant.', 'Ca.', 'Song'] },
-        { num: 23, name: 'Isaiah', ot: ['Isaiah', 'Isa', 'Is'], gnt: ['Isaiah', 'Isa', 'Is'], lsj: ['Isaiah', 'Isa.', 'Is.'] },
+        { num: 23, name: 'Isaiah', ot: ['Isaiah', 'Isa', 'Is'], gnt: ['Isaiah', 'Isa', 'Is', 'Es', 'Esai'], lsj: ['Isaiah', 'Isa.', 'Is.', 'Isai.', 'Es.', 'Esai.'] },
         { num: 24, name: 'Jeremiah', ot: ['Jeremiah', 'Jer', 'Je', 'Jr'], gnt: ['Jeremiah', 'Jer', 'Je'], lsj: ['Jeremiah', 'Jer.', 'Je.'] },
         { num: 25, name: 'Lamentations', ot: ['Lamentations', 'Lam', 'La'], gnt: ['Lamentations', 'Lam', 'La'], lsj: ['Lamentations', 'Lam.', 'La.'] },
         { num: 26, name: 'Ezekiel', ot: ['Ezekiel', 'Ezek', 'Eze', 'Ez'], gnt: ['Ezekiel', 'Ezek', 'Ez'], lsj: ['Ezekiel', 'Ezek.', 'Ez.'] },
@@ -138,14 +138,23 @@
                 return e;
             })
             .join('|');
+        const supDigits = '[\\u2070\\u00B9\\u00B2\\u00B3\\u2074-\\u2079]{1,3}';
+        const vsPart = `(?:(?:\\s*[:.,]\\s*(\\d{1,3})[a-c]?(?:\\s*[–—-]\\s*(\\d{1,3})[a-c]?)?)|(?:(${supDigits})[a-c]?(?:\\s*[–—-\\u207B]\\s*(${supDigits})[a-c]?)?))`;
         const chPart = mode !== 'lsj'
-            ? '(?:(\\d{1,3})|([ivxlc]{1,7}))(?:\\s*\\(\\d{1,3}\\))?\\s*[:.,]\\s*'
-            : '(\\d{1,3})(?:\\s*\\(\\d{1,3}\\))?\\s*[:.,]\\s*';
-        const pat = `\\b(?:${escaped})(?=\\s|\\d|\\(|$)\\s*${chPart}(\\d{1,3})[a-c]?(?:\\s*[–—-]\\s*(\\d{1,3})[a-c]?)?`;
+            ? '(?:(\\d{1,3})|([ivxlc]{1,7}))(?:\\s*\\(\\d{1,3}\\))?'
+            : '(\\d{1,3})(?:\\s*\\(\\d{1,3}\\))?';
+        const pat = `\\b(?:${escaped})(?=\\s|\\d|\\(|$)\\s*${chPart}${vsPart}`;
         return new RegExp(pat, 'gi');
     }
 
-    const CHAIN_CONT_RE = /^\s*[;,]\s*(?:(?:ib\.?|ibid\.?)\s*,?\s*)?(?:(?:(\d{1,3})|([ivxlc]{1,7}))(?:\s*\(\d{1,3}\))?\s*[:.,]\s*)?(\d{1,3})[a-c]?(?:\s*[–—-]\s*(\d{1,3})[a-c]?)?/i;
+    const SUP_DIGIT_MAP = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9' };
+    function parseFlexInt(str) {
+        if (!str) return 0;
+        const norm = String(str).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (c) => SUP_DIGIT_MAP[c] || c);
+        return parseInt(norm, 10) || 0;
+    }
+
+    const CHAIN_CONT_RE = /^\s*[;,]\s*(?:(?:ib\.?|ibid\.?)\s*,?\s*)?(?:(?:(?:(\d{1,3})|([ivxlc]{1,7}))(?:\s*\(\d{1,3}\))?(?:\s*[:.,]\s*(\d{1,3})[a-c]?(?:\s*[–—-]\s*(\d{1,3})[a-c]?)?|([\u2070\u00B9\u00B2\u00B3\u2074-\u2079]{1,3})[a-c]?(?:\s*[–—-\u207B]\s*([\u2070\u00B9\u00B2\u00B3\u2074-\u2079]{1,3})[a-c]?)?))|(?:(\d{1,3}|[\u2070\u00B9\u00B2\u00B3\u2074-\u2079]{1,3})[a-c]?(?:\s*[–—-\u207B]\s*(\d{1,3}|[\u2070\u00B9\u00B2\u00B3\u2074-\u2079]{1,3})[a-c]?)?))/i;
 
     function findVerseMatchesInText(plainText, parsed, mode, cachedRegex) {
         if (!plainText || !parsed || !parsed.book) return [];
@@ -160,12 +169,12 @@
             let curCh = 0, vsStart = 0, vsEnd = 0;
             if (mode !== 'lsj') {
                 curCh = m[1] ? parseInt(m[1], 10) : romanToInt(m[2]);
-                vsStart = parseInt(m[3], 10);
-                vsEnd = m[4] ? parseInt(m[4], 10) : vsStart;
+                vsStart = parseFlexInt(m[3] || m[5]);
+                vsEnd = (m[4] || m[6]) ? parseFlexInt(m[4] || m[6]) : vsStart;
             } else {
                 curCh = parseInt(m[1], 10);
-                vsStart = parseInt(m[2], 10);
-                vsEnd = m[3] ? parseInt(m[3], 10) : vsStart;
+                vsStart = parseFlexInt(m[2] || m[4]);
+                vsEnd = (m[3] || m[5]) ? parseFlexInt(m[3] || m[5]) : vsStart;
             }
 
             if (curCh === parsed.chapter && (matchWholeChapter || (parsed.verse >= vsStart && parsed.verse <= vsEnd))) {
@@ -181,8 +190,8 @@
                 if (!cm) break;
                 if (cm[1]) curCh = parseInt(cm[1], 10);
                 else if (cm[2]) curCh = romanToInt(cm[2]);
-                const cVsStart = parseInt(cm[3], 10);
-                const cVsEnd = cm[4] ? parseInt(cm[4], 10) : cVsStart;
+                const cVsStart = parseFlexInt(cm[3] || cm[5] || cm[7]);
+                const cVsEnd = (cm[4] || cm[6] || cm[8]) ? parseFlexInt(cm[4] || cm[6] || cm[8]) : cVsStart;
                 if (curCh === parsed.chapter && (matchWholeChapter || (parsed.verse >= cVsStart && parsed.verse <= cVsEnd))) {
                     const leadTrim = cm[0].match(/^[\s;,]+/);
                     const sIdx = cursor + (leadTrim ? leadTrim[0].length : 0);
@@ -198,8 +207,45 @@
         return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
+    function formatOsisRefAttr(rawAttr) {
+        if (!rawAttr) return '';
+        const clean = String(rawAttr).trim();
+        // Match OSIS/BDB refs like "Isa.6.1", "1Sam.2.3", "Isa.6.1-Isa.6.3", "Isa.6.1-3"
+        const m = clean.match(/^([1-3]?[A-Za-z]+)\.(\d{1,3})\.(\d{1,3})(?:\s*[-–—]\s*(?:[1-3]?[A-Za-z]+\.\d{1,3}\.)?(\d{1,3}))?/);
+        if (!m) return '';
+        const bk = m[1].replace(/^([1-3])([A-Za-z])/, '$1 $2');
+        return m[4] ? `${bk} ${m[2]}:${m[3]}-${m[4]}` : `${bk} ${m[2]}:${m[3]}`;
+    }
+
     function stripTags(str) {
-        return String(str || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        let s = String(str || '');
+        if (!s) return '';
+        // Preserve BDB XML <ref r="Isa.6.1">...</ref> and rendered HTML <span title="Isa.6.1">...</span>
+        if (s.includes('<ref') || s.includes('title=')) {
+            s = s.replace(/<ref\b[^>]*\br\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/ref>/gi, (_, rAttr, inner) => {
+                const canon = formatOsisRefAttr(rAttr);
+                const innerText = String(inner || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                if (!canon) return ` ${innerText} `;
+                if (!innerText) return ` ${canon} `;
+                return /[A-Za-z]{2,}/.test(innerText) && /[:.,⁰¹²³⁴⁵⁶⁷⁸⁹]/.test(innerText)
+                    ? ` ${innerText} `
+                    : ` ${canon} `;
+            });
+            s = s.replace(/<span\b[^>]*\btitle\s*=\s*["']([1-3]?[A-Za-z]+\.\d{1,3}\.\d{1,3}[^"']*)["'][^>]*>([\s\S]*?)<\/span>/gi, (_, tAttr, inner) => {
+                const canon = formatOsisRefAttr(tAttr);
+                const innerText = String(inner || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                if (!canon) return ` ${innerText} `;
+                if (!innerText) return ` ${canon} `;
+                return /[A-Za-z]{2,}/.test(innerText) && /[:.,⁰¹²³⁴⁵⁶⁷⁸⁹]/.test(innerText)
+                    ? ` ${innerText} `
+                    : ` ${canon} `;
+            });
+        }
+        // Preserve superscript verse numbers like "Is 6<sup>1</sup>" -> "Is 6:1"
+        if (s.includes('<sup')) {
+            s = s.replace(/(\d{1,3})\s*<sup\b[^>]*>\s*(\d{1,3}[a-c]?(?:\s*[–—-]\s*\d{1,3}[a-c]?)?)\s*<\/sup>/gi, '$1:$2');
+        }
+        return s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     }
 
     function buildHighlightedExcerpt(plainText, hits) {
@@ -299,7 +345,27 @@
         }
 
         const hits = findVerseMatchesInText(full, parsed, mode);
-        if (!hits.length) return 0;
+        if (!hits.length) {
+            // Fallback for BDB rendered <span title="Isa.6.1">6:1</span> where book name is in @title attribute
+            let attrCount = 0;
+            const titledSpans = container.querySelectorAll('span[title]');
+            for (let i = 0; i < titledSpans.length; i++) {
+                const sp = titledSpans[i];
+                if (sp.closest('.lf-scripture-back-bar, .lf-verse-fallback-box, .lf-lsj-cite-jump-bar, #thayersRelatedTabPanel, #bdbRelatedTabPanel')) continue;
+                const canon = formatOsisRefAttr(sp.getAttribute('title') || '');
+                if (!canon) continue;
+                if (findVerseMatchesInText(canon, parsed, mode).length > 0) {
+                    const mk = document.createElement('mark');
+                    mk.className = 'lf-scripture-hit-mark';
+                    mk.setAttribute('data-lf-hit-group', String(attrCount));
+                    mk.textContent = sp.textContent;
+                    sp.textContent = '';
+                    sp.appendChild(mk);
+                    attrCount++;
+                }
+            }
+            return attrCount;
+        }
 
         // Deduplicate & merge any overlapping hit spans so each logical citation gets one clean group ID
         const orderedHits = hits
@@ -442,6 +508,7 @@
         if (typeof val === 'string') return val;
         if (!val || typeof val !== 'object') return '';
         const fields = [
+            val.bdbHtml, val.bdbPlainText, val.bdbDefsText,
             val.entry, val.text, val.html, val.xml, val.definition, val.def, val.body,
             val.content, val.abbottSmith, val.abbott_smith, val.gesenius, val.bdb,
             val.strongs_def, val.kjv_def, val.senses ? JSON.stringify(val.senses) : ''
@@ -637,13 +704,14 @@
             const st = /^[Hh]0*\d+$/i.test(rawKey) ? rawKey.toUpperCase() : (obj.strongs || obj.strong || '');
             const hw = obj.lemma || obj.headword || obj.word || obj.hebrew || '';
             const meta = getHebrewMeta(st, hw || rawKey);
+            const bdbRefId = obj.bdbId || obj.id || '';
             onRecord({
                 lexicon: kind,
                 headword: meta.headword,
                 translit: obj.translit || obj.xlit || meta.translit,
                 strongs: meta.strongs,
-                queryTerm: meta.strongs || obj.id || rawKey || meta.headword,
-                badge: meta.strongs || obj.id || rawKey,
+                queryTerm: meta.strongs || bdbRefId || rawKey || meta.headword,
+                badge: meta.strongs || bdbRefId || rawKey,
                 plainText: txt
             });
         }
@@ -688,18 +756,34 @@
                 try { if (typeof window[fn] === 'function') await window[fn](); } catch (e) {}
             }
             const keyRe = kind === 'gesenius' ? /gesen/i : /bdb(?!t)/i;
+            let scannedBdbPrimary = false;
             if (typeof scriptureDataCache !== 'undefined') {
-                for (const k of Object.keys(scriptureDataCache)) {
-                    if (keyRe.test(k) && scriptureDataCache[k]) {
-                        await unpackAnyContainer(scriptureDataCache[k], kind, evaluateRecord);
+                if (kind === 'bdb' && Array.isArray(scriptureDataCache.bdbEntries) && scriptureDataCache.bdbEntries.length > 0) {
+                    scannedBdbPrimary = true;
+                    await unpackAnyContainer(scriptureDataCache.bdbEntries, 'bdb', evaluateRecord);
+                }
+                if (kind === 'bdb' && scriptureDataCache.bdbtCache && typeof scriptureDataCache.bdbtCache === 'object') {
+                    for (const ck of Object.keys(scriptureDataCache.bdbtCache)) {
+                        if (/^BDB_/i.test(ck) && scriptureDataCache.bdbtCache[ck]) {
+                            const code = ck.replace(/^BDB_/i, '');
+                            const txt = stripTags(scriptureDataCache.bdbtCache[ck]);
+                            if (txt) emitSingleObject(code, scriptureDataCache.bdbtCache[ck], txt, 'bdb', evaluateRecord);
+                        }
                     }
+                }
+                for (const k of Object.keys(scriptureDataCache)) {
+                    if (!keyRe.test(k) || !scriptureDataCache[k]) continue;
+                    if (kind === 'bdb' && scannedBdbPrimary && /^(bdbEntries|bdbByStrong|bdbByBdbId|bdbBySection|bdbXmlDoc)$/i.test(k)) continue;
+                    await unpackAnyContainer(scriptureDataCache[k], kind, evaluateRecord);
                 }
             }
             const db = await openIdb('LexFlowCleanCacheV3');
             if (db && db.objectStoreNames.contains('files')) {
                 const { keys, vals } = await readIdbStoreEntries(db, 'files');
                 for (let i = 0; i < keys.length; i++) {
-                    if (keyRe.test(String(keys[i]))) {
+                    const idbK = String(keys[i]);
+                    if (keyRe.test(idbK)) {
+                        if (kind === 'bdb' && scannedBdbPrimary && /^bdb\.xml$/i.test(idbK)) continue;
                         await unpackAnyContainer(vals[i], kind, evaluateRecord);
                     }
                 }
@@ -1491,11 +1575,12 @@
         if (!text || text.length < 40) return;
         if (/Looking up\s+.+\s+in LSJ/i.test(text)) return;
         if (/Loading\s+(Abbott-Smith|Gesenius|Greek Lexicon|Hebrew Lexicon)/i.test(text)) return;
+        if (/Searching\s+Abbott-Smith/i.test(text)) return;
         if (/All-Lexicon Scripture Search:/i.test(text)) return;
         if (/Type any Greek lemma above/i.test(text)) return;
 
-        // Don't overwrite an active All-Lexicon Scripture Search Back bar
-        if (outerContainer.querySelector('.lf-scripture-back-bar')) return;
+        // Don't highlight the searching spinner or overwrite an active All-Lexicon Scripture Search Back bar
+        if (outerContainer.querySelector('.lf-scripture-back-bar, .lf-scripture-searching-box')) return;
 
         const activeRef = getCurrentWorkspaceRef(modalType);
         const refKey = activeRef ? `${activeRef.book.num}:${activeRef.chapter}:${activeRef.verse || ''}` : '';
@@ -1692,7 +1777,7 @@
         }
 
         if (container) {
-            container.innerHTML = `<div class="p-5 rounded-xl bg-amber-50 dark:bg-zinc-800 border border-amber-300 dark:border-amber-700 text-sm font-semibold text-amber-900 dark:text-amber-200">
+            container.innerHTML = `<div class="lf-scripture-searching-box p-5 rounded-xl bg-amber-50 dark:bg-zinc-800 border border-amber-300 dark:border-amber-700 text-sm font-semibold text-amber-900 dark:text-amber-200">
                 <i class="fa-solid fa-spinner fa-spin mr-2"></i>Searching <strong>Abbott-Smith, BDB, Gesenius &amp; LSJ</strong> for <strong>${escapeHtml(parsed.label)}</strong>…
             </div>`;
         }
