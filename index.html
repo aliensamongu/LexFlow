@@ -12287,29 +12287,187 @@ function showContextMenu(x, y) {
             } catch (e) {}
         }
 
-        function buildCompletePersonalProfileBundle() {
-            if (editor && editor.children.length > 50) {
-                captureModifiedChaptersFromDOM(currentCorpusType);
+        let hasHydratedActiveProject = false;
+
+        function parseProjectDataSafely(raw) {
+            if (!raw) return null;
+            let cur = raw;
+            for (let depth = 0; depth < 3; depth++) {
+                if (typeof cur === 'string') {
+                    const trimmed = cur.trim();
+                    if (!trimmed) return null;
+                    try {
+                        cur = JSON.parse(trimmed);
+                    } catch (e) {
+                        return { textFlowHTML: trimmed, passageRef: '' };
+                    }
+                } else {
+                    break;
+                }
             }
-            const currentProjData = {
-                activeCorpus: currentCorpusType,
-                modifiedChapters: projectModifiedChapters,
-                masterNotesHTML: masterNoteEditor ? masterNoteEditor.innerHTML : '',
-                passageRef: document.getElementById('passageRefInput') ? document.getElementById('passageRefInput').value : '',
-                updatedAt: Date.now()
-            };
+            return (cur && typeof cur === 'object' && !Array.isArray(cur)) ? cur : null;
+        }
+
+        function stripEmptyHtmlText(htmlStr) {
+            if (!htmlStr) return '';
+            return String(htmlStr)
+                .replace(/<[^>]*>/g, ' ')
+                .replace(/&nbsp;/gi, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function countProjectModifiedChapters(pObj) {
+            if (!pObj || typeof pObj !== 'object') return 0;
+            const mc = pObj.modifiedChapters || {};
+            let count = 0;
+            ['emtv', 'srgnt'].forEach(cType => {
+                const cmap = mc[cType];
+                if (cmap && typeof cmap === 'object') {
+                    Object.keys(cmap).forEach(k => {
+                        if (cmap[k] && String(cmap[k]).trim().length > 0) count++;
+                    });
+                }
+            });
+            return count;
+        }
+
+        function scoreProjectDataRichness(pObj) {
+            const parsed = parseProjectDataSafely(pObj);
+            if (!parsed) return 0;
+            let score = 0;
+            const chapCount = countProjectModifiedChapters(parsed);
+            if (chapCount > 0) score += chapCount * 100;
+            const refStr = parsed.passageRef ? String(parsed.passageRef).trim() : '';
+            if (refStr) {
+                const pr = (typeof parseScriptureReference === 'function') ? parseScriptureReference(refStr) : null;
+                if (pr) {
+                    score += (pr.bookNum === 1 && pr.chapter === 1) ? 5 : 35;
+                } else {
+                    score += 3;
+                }
+            }
+            if (stripEmptyHtmlText(parsed.textFlowHTML).length > 0) score += 25;
+            if (stripEmptyHtmlText(parsed.masterNotesHTML).length > 0) score += 10;
+            return score;
+        }
+
+        function projectHasMeaningfulContent(pObj) {
+            return scoreProjectDataRichness(pObj) > 0;
+        }
+
+        function getEffectiveActivePassageRefStr() {
+            const inp = document.getElementById('passageRefInput');
+            const typed = inp ? inp.value.trim() : '';
+            if (typed) return typed;
+            // If user navigated via Quick Jump or scrolling (leaving the input blank), infer from visible verse or modified chapters!
+            if (typeof findTopVisibleVerseBlock === 'function') {
+                const topBlk = findTopVisibleVerseBlock();
+                if (topBlk && topBlk.dataset && topBlk.dataset.bookNum && topBlk.dataset.chapterNum) {
+                    const bNum = parseInt(topBlk.dataset.bookNum, 10);
+                    const cNum = parseInt(topBlk.dataset.chapterNum, 10);
+                    const vNum = parseInt(topBlk.dataset.verseNum || '1', 10) || 1;
+                    const bObj = bibleBooksList[bNum - 1];
+                    if (bObj && !(bNum === 1 && cNum === 1 && vNum === 1)) {
+                        return `${bObj.name} ${cNum}:${vNum}`;
+                    }
+                }
+            }
+            if (projectModifiedChapters) {
+                for (const cType of [currentCorpusType, 'emtv', 'srgnt']) {
+                    const cmap = projectModifiedChapters[cType];
+                    if (cmap && typeof cmap === 'object') {
+                        const keys = Object.keys(cmap).filter(k => cmap[k] && String(cmap[k]).trim().length > 0);
+                        const chosen = keys.find(k => k !== '1_1') || keys[0];
+                        if (chosen) {
+                            const [bStr, cStr] = chosen.split('_');
+                            const bObj = bibleBooksList[parseInt(bStr, 10) - 1];
+                            if (bObj && cStr) return `${bObj.name} ${cStr}:1`;
+                        }
+                    }
+                }
+            }
+            return '';
+        }
+
+        async function fetchSingleProjectFromCloudSql(projKey) {
+            if (!projKey || !currentSignedInAccount || !currentSignedInAccount.accountId) return null;
+            const acctId = currentSignedInAccount.accountId;
+            let remoteBundle = null;
             try {
-                localStorage.setItem(currentProjectKey, JSON.stringify(currentProjData));
+                const sbClient = (typeof getLexFlowSupabaseClient === 'function') ? getLexFlowSupabaseClient() : null;
+                if (sbClient) {
+                    const { data: rows, error: selErr } = await sbClient
+                        .from('lexflow_sync')
+                        .select('payload')
+                        .eq('account_id', acctId);
+                    if (!selErr && Array.isArray(rows) && rows.length > 0 && rows[0].payload) {
+                        remoteBundle = typeof rows[0].payload === 'string' ? JSON.parse(rows[0].payload) : rows[0].payload;
+                    }
+                }
             } catch (e) {}
+            if (!remoteBundle) {
+                try {
+                    const resp = await fetch(`${LEXFLOW_SUPABASE_REST_URL}?account_id=eq.${encodeURIComponent(acctId)}`, {
+                        method: 'GET',
+                        headers: { 'Content-Type': 'application/json', 'apikey': LEXFLOW_SUPABASE_KEY }
+                    });
+                    if (resp.ok) {
+                        const rows = await resp.json();
+                        if (Array.isArray(rows) && rows.length > 0 && rows[0].payload) {
+                            remoteBundle = typeof rows[0].payload === 'string' ? JSON.parse(rows[0].payload) : rows[0].payload;
+                        }
+                    }
+                } catch (e) {}
+            }
+            if (remoteBundle && remoteBundle.projects && remoteBundle.projects[projKey]) {
+                return parseProjectDataSafely(remoteBundle.projects[projKey]);
+            }
+            return null;
+        }
+
+        function buildCompletePersonalProfileBundle(options = {}) {
+            const skipDomCapture = Boolean(options && options.skipDomCapture);
+            const canCaptureLiveDom = !skipDomCapture && hasHydratedActiveProject && editor && editor.children.length > 50 && lastLoadedProjectKey === currentProjectKey;
+
+            let storedCurrent = null;
+            try {
+                const rawStored = localStorage.getItem(currentProjectKey);
+                if (rawStored) storedCurrent = parseProjectDataSafely(rawStored);
+            } catch (e) {}
+
+            let currentProjData = storedCurrent;
+            if (canCaptureLiveDom) {
+                captureModifiedChaptersFromDOM(currentCorpusType);
+                const liveProjData = {
+                    activeCorpus: currentCorpusType,
+                    modifiedChapters: projectModifiedChapters,
+                    masterNotesHTML: masterNoteEditor ? masterNoteEditor.innerHTML : '',
+                    passageRef: getEffectiveActivePassageRefStr(),
+                    updatedAt: Date.now()
+                };
+                const liveScore = scoreProjectDataRichness(liveProjData);
+                const storedScore = scoreProjectDataRichness(storedCurrent);
+                // Never clobber a richer stored project with an empty shell during background syncs
+                if (liveScore > 0 || storedScore === 0 || options.forceLiveSave) {
+                    currentProjData = liveProjData;
+                    try {
+                        localStorage.setItem(currentProjectKey, JSON.stringify(currentProjData));
+                    } catch (e) {}
+                }
+            }
 
             const catalog = getProjectsCatalog();
             const projectsMap = {};
-            projectsMap[currentProjectKey] = currentProjData;
+            if (currentProjData) {
+                projectsMap[currentProjectKey] = currentProjData;
+            }
             Object.keys(catalog).forEach(k => {
-                if (k === currentProjectKey) return;
+                if (k === currentProjectKey && projectsMap[currentProjectKey]) return;
                 try {
                     const raw = localStorage.getItem(k);
-                    if (raw) projectsMap[k] = JSON.parse(raw);
+                    const parsedP = parseProjectDataSafely(raw);
+                    if (parsedP) projectsMap[k] = parsedP;
                 } catch (e) {}
             });
             if (!projectsMap['lexflow_default']) {
@@ -12341,8 +12499,8 @@ function showContextMenu(x, y) {
             };
         }
 
-        function saveUniversalProfileState() {
-            const bundle = buildCompletePersonalProfileBundle();
+        function saveUniversalProfileState(options = {}) {
+            const bundle = buildCompletePersonalProfileBundle(options);
             try {
                 localStorage.setItem('lexflow_universal_profile_v1', JSON.stringify(bundle));
                 localStorage.setItem('lexflow_border_color', bundle.settings.borderColor);
@@ -12438,11 +12596,15 @@ function showContextMenu(x, y) {
             if (bundle.projects) {
                 Object.keys(bundle.projects).forEach(k => {
                     if (k !== 'lexflow_default' && mergedDeleted[k]) return;
-                    const pVal = bundle.projects[k];
-                    if (pVal) {
-                        const strVal = typeof pVal === 'string' ? pVal : JSON.stringify(pVal);
-                        try { localStorage.setItem(k, strVal); } catch (e) {}
-                        setCachedFileData('project_' + k, typeof pVal === 'string' ? JSON.parse(pVal) : pVal);
+                    const parsedNew = parseProjectDataSafely(bundle.projects[k]);
+                    if (parsedNew) {
+                        let existingLocal = null;
+                        try { existingLocal = parseProjectDataSafely(localStorage.getItem(k)); } catch (e) {}
+                        const chosen = (existingLocal && scoreProjectDataRichness(existingLocal) > 0 && scoreProjectDataRichness(parsedNew) === 0)
+                            ? existingLocal
+                            : parsedNew;
+                        try { localStorage.setItem(k, JSON.stringify(chosen)); } catch (e) {}
+                        setCachedFileData('project_' + k, chosen);
                     }
                 });
             }
@@ -12457,17 +12619,20 @@ function showContextMenu(x, y) {
                 currentProjectKey = 'lexflow_default';
                 try { localStorage.setItem('lexflow_activeProjectKey', currentProjectKey); } catch (e) {}
             }
+            if (currentProjectKey !== lastLoadedProjectKey) {
+                hasHydratedActiveProject = false;
+            }
             populateProjectsMenu();
             updateSettingsModalBadges();
-            // Persist the applied bundle so IndexedDB/localStorage stay in sync with what was just applied
+            // Persist the applied bundle WITHOUT capturing the unhydrated DOM over the newly restored project!
             try {
-                const syncedBundle = buildCompletePersonalProfileBundle();
+                const syncedBundle = buildCompletePersonalProfileBundle({ skipDomCapture: true });
                 localStorage.setItem('lexflow_universal_profile_v1', JSON.stringify(syncedBundle));
                 writeWindowNameProfileBackup(syncedBundle);
                 setCachedFileData('universal_workspace_profile_v1', syncedBundle);
             } catch (e) {}
             if (reloadWorkspace) {
-                loadSelectedProject(true);
+                loadSelectedProject(true, false);
             }
         }
 
@@ -12480,14 +12645,14 @@ function showContextMenu(x, y) {
                 activeCorpus: currentCorpusType,
                 modifiedChapters: projectModifiedChapters,
                 masterNotesHTML: masterNoteEditor ? masterNoteEditor.innerHTML : '',
-                passageRef: document.getElementById('passageRefInput') ? document.getElementById('passageRefInput').value : '',
+                passageRef: getEffectiveActivePassageRefStr(),
                 updatedAt: Date.now()
             };
             try {
                 localStorage.setItem(currentProjectKey, JSON.stringify(projectData));
             } catch (e) {}
             setCachedFileData('project_' + currentProjectKey, projectData);
-            saveUniversalProfileState();
+            saveUniversalProfileState({ forceLiveSave: true });
             if (globalSaveStatus) {
                 globalSaveStatus.textContent = showToast ? 'Project Saved!' : 'Saving...';
                 setTimeout(() => { globalSaveStatus.textContent = 'Auto-saved'; }, 1200);
@@ -12542,7 +12707,7 @@ function showContextMenu(x, y) {
                 }
             }
 
-            // Build candidate from modified chapters (prefer non-Genesis-1 if multiple chapters exist)
+            // Build candidate from modified chapters (prefer non-Genesis-1 if multiple chapters exist, and target exact first modified verse!)
             let modCandidate = null;
             if (modChapKeys.length > 0) {
                 const chosenKey = modChapKeys.find(k => k !== '1_1') || modChapKeys[0];
@@ -12551,9 +12716,32 @@ function showContextMenu(x, y) {
                 const cNum = parseInt(cStr, 10);
                 const bObj = bibleBooksList[bNum - 1];
                 if (bObj && cNum) {
+                    let targetVerse = 1;
+                    try {
+                        const rawHtml = (projectData.modifiedChapters[projectData.activeCorpus || currentCorpusType] || {})[chosenKey]
+                            || (projectData.modifiedChapters.emtv || {})[chosenKey]
+                            || (projectData.modifiedChapters.srgnt || {})[chosenKey]
+                            || '';
+                        if (rawHtml) {
+                            const tmp = document.createElement('div');
+                            tmp.innerHTML = rawHtml;
+                            const modEl = Array.from(tmp.children).find(el =>
+                                parseFloat(el.style.marginLeft || '0') > 0 ||
+                                !!el.dataset.relation ||
+                                !!el.dataset.exegeticalNotes ||
+                                el.dataset.splitVerse === 'true' ||
+                                el.dataset.edited === 'true' ||
+                                el.classList.contains('parallel-indent') ||
+                                el.classList.contains('attach-down')
+                            );
+                            if (modEl && modEl.dataset && modEl.dataset.verseNum) {
+                                targetVerse = parseInt(modEl.dataset.verseNum, 10) || 1;
+                            }
+                        }
+                    } catch (e) {}
                     modCandidate = {
-                        refStr: `${bObj.name} ${cNum}:1`,
-                        parsed: { bookObj: bObj, bookNum: bNum, bookName: bObj.name, chapter: cNum, startVerse: 1, endVerse: 1 }
+                        refStr: `${bObj.name} ${cNum}:${targetVerse}`,
+                        parsed: { bookObj: bObj, bookNum: bNum, bookName: bObj.name, chapter: cNum, startVerse: targetVerse, endVerse: targetVerse }
                     };
                 }
             }
@@ -12611,13 +12799,26 @@ function showContextMenu(x, y) {
                     ? projectSelect.value
                     : currentProjectKey);
 
-            if (isExplicitUserSwitch && lastLoadedProjectKey && lastLoadedProjectKey !== targetKey && editor && editor.children.length > 50) {
+            if (isExplicitUserSwitch && hasHydratedActiveProject && lastLoadedProjectKey && lastLoadedProjectKey !== targetKey && editor && editor.children.length > 50) {
                 const liveCat = getProjectsCatalog();
                 const delMap = getDeletedProjectsMap();
                 if (liveCat[lastLoadedProjectKey] && !delMap[lastLoadedProjectKey]) {
                     const prevKey = currentProjectKey;
                     currentProjectKey = lastLoadedProjectKey;
-                    saveActiveProjectData(false);
+                    // Capture live edits, but never overwrite a richer stored project with an empty screen!
+                    let prevStored = null;
+                    try { prevStored = parseProjectDataSafely(localStorage.getItem(lastLoadedProjectKey)); } catch (e) {}
+                    captureModifiedChaptersFromDOM(currentCorpusType);
+                    const liveOutgoing = {
+                        activeCorpus: currentCorpusType,
+                        modifiedChapters: projectModifiedChapters,
+                        masterNotesHTML: masterNoteEditor ? masterNoteEditor.innerHTML : '',
+                        passageRef: getEffectiveActivePassageRefStr(),
+                        updatedAt: Date.now()
+                    };
+                    if (scoreProjectDataRichness(liveOutgoing) > 0 || scoreProjectDataRichness(prevStored) === 0) {
+                        saveActiveProjectData(false);
+                    }
                     currentProjectKey = prevKey;
                 }
             }
@@ -12639,19 +12840,88 @@ function showContextMenu(x, y) {
             projectModifiedChapters = { emtv: {}, srgnt: {} };
             const passageInput = document.getElementById('passageRefInput');
 
-            let projectData = null;
-            if (rawData) {
-                try {
-                    projectData = JSON.parse(rawData);
-                } catch (e) {
-                    projectData = { textFlowHTML: rawData, passageRef: '' };
+            hasHydratedActiveProject = false;
+            let projectData = parseProjectDataSafely(rawData);
+            let bestScore = scoreProjectDataRichness(projectData);
+
+            // Always check all local backup stores (IndexedDB, profile bundles, SQLite) whenever local copy lacks chapters/passageRef!
+            if (bestScore < 35) {
+                const recoverySources = [];
+                if (bestBundle && bestBundle.projects && bestBundle.projects[currentProjectKey]) {
+                    recoverySources.push(bestBundle.projects[currentProjectKey]);
                 }
-            } else if (bestBundle && bestBundle.projects && bestBundle.projects[currentProjectKey]) {
-                const bp = bestBundle.projects[currentProjectKey];
-                projectData = typeof bp === 'string' ? JSON.parse(bp) : bp;
-            } else {
-                const cachedProj = await getCachedFileData('project_' + currentProjectKey);
-                if (cachedProj) projectData = cachedProj;
+                try {
+                    const cachedProj = await getCachedFileData('project_' + currentProjectKey);
+                    if (cachedProj) recoverySources.push(cachedProj);
+                } catch (e) {}
+                try {
+                    const acctKey = currentSignedInAccount && currentSignedInAccount.accountId
+                        ? ('lexflow_acct_bundle_' + currentSignedInAccount.accountId)
+                        : '';
+                    const bundleKeys = [acctKey, 'lexflow_universal_profile_v1', 'lexflow_acct_bundle_local_default_user'].filter(Boolean);
+                    for (const bk of bundleKeys) {
+                        const rawB = localStorage.getItem(bk);
+                        if (!rawB) continue;
+                        const parsedB = JSON.parse(rawB);
+                        if (parsedB && parsedB.projects && parsedB.projects[currentProjectKey]) {
+                            recoverySources.push(parsedB.projects[currentProjectKey]);
+                        }
+                    }
+                } catch (e) {}
+                try {
+                    const idbBund = await getCachedFileData('universal_workspace_profile_v1');
+                    if (idbBund && idbBund.projects && idbBund.projects[currentProjectKey]) {
+                        recoverySources.push(idbBund.projects[currentProjectKey]);
+                    }
+                } catch (e) {}
+                // Check in-browser SQLite relational table (`lexflow_projects`)
+                try {
+                    if (lexFlowSqlDb && lexFlowSqlEngineReady) {
+                        const safeKey = String(currentProjectKey).replace(/'/g, "''");
+                        const pRes = lexFlowSqlDb.exec(`SELECT active_corpus, passage_ref, master_notes_html, modified_chapters_json, updated_at FROM lexflow_projects WHERE project_key = '${safeKey}' ORDER BY updated_at DESC LIMIT 1`);
+                        if (pRes && pRes.length && pRes[0].values.length) {
+                            const r = pRes[0].values[0];
+                            let modCh = { emtv: {}, srgnt: {} };
+                            try { modCh = JSON.parse(r[3] || '{"emtv":{},"srgnt":{}}'); } catch (e) {}
+                            recoverySources.push({
+                                activeCorpus: r[0] || 'emtv',
+                                passageRef: r[1] || '',
+                                masterNotesHTML: r[2] || '',
+                                modifiedChapters: modCh,
+                                updatedAt: r[4] || Date.now()
+                            });
+                        }
+                    }
+                } catch (e) {}
+
+                let healedFromBackup = false;
+                for (const srcItem of recoverySources) {
+                    const cand = parseProjectDataSafely(srcItem);
+                    const candScore = scoreProjectDataRichness(cand);
+                    if (candScore > bestScore || (candScore === bestScore && candScore > 0 && ((cand.updatedAt || 0) > ((projectData && projectData.updatedAt) || 0)))) {
+                        projectData = cand;
+                        bestScore = candScore;
+                        healedFromBackup = true;
+                    }
+                }
+
+                // If user explicitly clicked Open / switched projects and ALL local stores still lack chapters & passageRef, pull live copy from Supabase Cloud!
+                if (isExplicitUserSwitch && bestScore < 25 && currentSignedInAccount && currentSignedInAccount.accountId) {
+                    if (globalSaveStatus) globalSaveStatus.textContent = 'Checking cloud backup...';
+                    const cloudCopy = await fetchSingleProjectFromCloudSql(currentProjectKey);
+                    if (myLoadSeq !== activeProjectLoadSeq) return;
+                    const cloudScore = scoreProjectDataRichness(cloudCopy);
+                    if (cloudScore > bestScore) {
+                        projectData = cloudCopy;
+                        bestScore = cloudScore;
+                        healedFromBackup = true;
+                    }
+                }
+
+                if (healedFromBackup && projectData) {
+                    try { localStorage.setItem(currentProjectKey, JSON.stringify(projectData)); } catch (e) {}
+                    try { setCachedFileData('project_' + currentProjectKey, projectData); } catch (e) {}
+                }
             }
 
             const catalog = getProjectsCatalog();
@@ -12706,29 +12976,37 @@ function showContextMenu(x, y) {
             updateCorpusUIButtons();
             await loadScriptureIntoWorkspace(currentCorpusType, { silent: true, skipPassageScroll: true });
             if (myLoadSeq !== activeProjectLoadSeq) return;
+            hasHydratedActiveProject = true;
 
             if (resolvedTargetRef && resolvedTargetRef.parsed) {
-                const doJumpToProjectRef = () => {
-                    if (myLoadSeq !== activeProjectLoadSeq) return;
-                    if (isExplicitUserSwitch && typeof window.lfAllowExplicitNavigation === 'function') {
-                        window.lfAllowExplicitNavigation(4500);
+                let userScrolledAway = false;
+                const cancelFollowUpJumps = () => { userScrolledAway = true; };
+                window.addEventListener('wheel', cancelFollowUpJumps, { passive: true, once: true });
+                window.addEventListener('touchstart', cancelFollowUpJumps, { passive: true, once: true });
+
+                const doJumpToProjectRef = (withPulse = true) => {
+                    if (myLoadSeq !== activeProjectLoadSeq || userScrolledAway) return;
+                    if (typeof window.lfAllowExplicitNavigation === 'function') {
+                        window.lfAllowExplicitNavigation(5500);
                     }
-                    scrollToPassageInDocument(resolvedTargetRef.parsed, true);
+                    scrollToPassageInDocument(resolvedTargetRef.parsed, withPulse);
                 };
-                requestAnimationFrame(doJumpToProjectRef);
-                if (isExplicitUserSwitch) {
-                    setTimeout(doJumpToProjectRef, 80);
-                }
+                requestAnimationFrame(() => doJumpToProjectRef(true));
+                setTimeout(() => doJumpToProjectRef(false), 120);
+                setTimeout(() => doJumpToProjectRef(false), 320);
             }
 
             if (isExplicitUserSwitch && globalSaveStatus) {
                 const openedLabel = projectTitle || 'Project';
-                globalSaveStatus.textContent = `Opened "${openedLabel}"`;
+                const openedMsg = (resolvedTargetRef && resolvedTargetRef.refStr)
+                    ? `Opened "${openedLabel}" (${resolvedTargetRef.refStr})`
+                    : `Opened "${openedLabel}"`;
+                globalSaveStatus.textContent = openedMsg;
                 setTimeout(() => {
-                    if (globalSaveStatus && globalSaveStatus.textContent === `Opened "${openedLabel}"`) {
+                    if (globalSaveStatus && globalSaveStatus.textContent === openedMsg) {
                         globalSaveStatus.textContent = 'Auto-saved';
                     }
-                }, 2000);
+                }, 2500);
             }
         }
 
@@ -12737,7 +13015,7 @@ function showContextMenu(x, y) {
             const nameInput = document.getElementById(inputElementId)
                 || document.getElementById('sidebarNewProjectNameInput')
                 || document.getElementById('settingsNewProjectNameInput');
-            const passageVal = document.getElementById('passageRefInput') ? document.getElementById('passageRefInput').value.trim() : '';
+            const passageVal = getEffectiveActivePassageRefStr();
             const catalog = getProjectsCatalog();
             const customCount = Object.keys(catalog).length;
             let title = (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : '';
@@ -12749,6 +13027,8 @@ function showContextMenu(x, y) {
             catalog[newKey] = title;
             try { localStorage.setItem('lexflow_catalog', JSON.stringify(catalog)); } catch (e) {}
             currentProjectKey = newKey;
+            lastLoadedProjectKey = newKey;
+            hasHydratedActiveProject = true;
             try { localStorage.setItem('lexflow_activeProjectKey', currentProjectKey); } catch (e) {}
 
             if (nameInput) nameInput.value = '';
@@ -12981,11 +13261,17 @@ function showContextMenu(x, y) {
                 } else if (locP && !remP) {
                     mergedProjects[k] = locP;
                 } else if (remP && locP) {
-                    const remHasNotes = Boolean((remP.masterNotesHTML && remP.masterNotesHTML.trim()) || (remP.passageRef && remP.passageRef.trim()) || Object.keys((remP.modifiedChapters || {}).emtv || {}).length || Object.keys((remP.modifiedChapters || {}).srgnt || {}).length);
-                    const locHasNotes = Boolean((locP.masterNotesHTML && locP.masterNotesHTML.trim()) || (locP.passageRef && locP.passageRef.trim()) || Object.keys((locP.modifiedChapters || {}).emtv || {}).length || Object.keys((locP.modifiedChapters || {}).srgnt || {}).length);
-                    if (remHasNotes && !locHasNotes) {
+                    const remScore = scoreProjectDataRichness(remP);
+                    const locScore = scoreProjectDataRichness(locP);
+                    const remChaps = countProjectModifiedChapters(remP);
+                    const locChaps = countProjectModifiedChapters(locP);
+                    if (remChaps > 0 && locChaps === 0) {
                         mergedProjects[k] = remP;
-                    } else if (locHasNotes && !remHasNotes) {
+                    } else if (locChaps > 0 && remChaps === 0) {
+                        mergedProjects[k] = locP;
+                    } else if (remScore > 0 && locScore === 0) {
+                        mergedProjects[k] = remP;
+                    } else if (locScore > 0 && remScore === 0) {
                         mergedProjects[k] = locP;
                     } else {
                         mergedProjects[k] = ((remP.updatedAt || 0) >= (locP.updatedAt || 0)) ? remP : locP;
