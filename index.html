@@ -156,19 +156,17 @@
             transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease, transform 0.12s ease;
         }
         .clause-drag-handle:hover,
-        .clause-drag-handle.dragging {
+        .clause-drag-handle.dragging,
+        .clause-drag-handle.is-held {
             opacity: 1;
             color: #ffffff;
             background: #4f46e5;
             border-color: #4338ca;
             transform: scale(1.06);
-            box-shadow: 0 3px 10px rgba(79, 70, 229, 0.32);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.28), 0 3px 10px rgba(79, 70, 229, 0.32);
         }
-        .clause-drag-handle.is-parallel-aligned {
-            color: #059669;
-            border-color: rgba(16, 185, 129, 0.55);
-            background: rgba(236, 253, 245, 0.85);
-            opacity: 0.72;
+        .clause-drag-handle.is-parallel-aligned:not(.is-held):not(.dragging):not(:hover) {
+            color: #94a3b8;
         }
         html.dark .clause-drag-handle {
             color: #94a3b8;
@@ -176,10 +174,12 @@
             border-color: rgba(82, 82, 91, 0.75);
         }
         html.dark .clause-drag-handle:hover,
-        html.dark .clause-drag-handle.dragging {
+        html.dark .clause-drag-handle.dragging,
+        html.dark .clause-drag-handle.is-held {
             color: #ffffff;
             background: #6366f1;
             border-color: #818cf8;
+            box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.32), 0 3px 10px rgba(99, 102, 241, 0.4);
         }
         #lfDragIndentHud {
             position: fixed;
@@ -199,50 +199,62 @@
         #lfDragIndentHud.parallel-mode {
             background: #059669;
         }
+        /* Whisper-quiet unobtrusive Parallel List Snap Notch */
         .clause-parallel-handle {
             position: absolute;
-            width: 18px;
-            height: 24px;
-            border-radius: 6px;
+            width: 9px;
+            height: 20px;
+            border-radius: 999px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            font-size: 11px;
+            font-size: 0;
             font-weight: 800;
-            color: #059669;
-            background: rgba(236, 253, 245, 0.78);
-            border: 1px solid rgba(16, 185, 129, 0.45);
+            color: transparent;
+            background: rgba(16, 185, 129, 0.55);
+            border: 1px solid rgba(5, 150, 105, 0.45);
             cursor: col-resize;
             pointer-events: auto;
             user-select: none;
-            z-index: 16;
-            opacity: 0.34;
-            transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease, transform 0.12s ease;
+            z-index: 17;
+            opacity: 0.14;
+            overflow: hidden;
+            transition: opacity 0.14s ease, width 0.14s ease, margin-left 0.14s ease, background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
         }
         .clause-parallel-handle.is-active-parallel {
-            opacity: 0.85;
-            border-color: #10b981;
-            background: rgba(209, 250, 229, 0.92);
+            opacity: 0.48;
+            background: rgba(16, 185, 129, 0.78);
+            border-color: #059669;
         }
         .clause-parallel-handle:hover,
-        .clause-parallel-handle.dragging {
+        .clause-parallel-handle.dragging,
+        .clause-parallel-handle.is-held {
+            width: 18px;
+            margin-left: -4px;
+            height: 22px;
+            border-radius: 6px;
             opacity: 1;
+            font-size: 11px;
             color: #ffffff;
             background: #059669;
             border-color: #047857;
-            transform: scale(1.06);
-            box-shadow: 0 3px 10px rgba(5, 150, 105, 0.35);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.30), 0 3px 10px rgba(5, 150, 105, 0.35);
         }
         html.dark .clause-parallel-handle {
-            color: #34d399;
-            background: rgba(6, 78, 59, 0.52);
+            background: rgba(52, 211, 153, 0.50);
             border-color: rgba(16, 185, 129, 0.48);
         }
+        html.dark .clause-parallel-handle.is-active-parallel {
+            opacity: 0.52;
+            background: rgba(16, 185, 129, 0.80);
+        }
         html.dark .clause-parallel-handle:hover,
-        html.dark .clause-parallel-handle.dragging {
+        html.dark .clause-parallel-handle.dragging,
+        html.dark .clause-parallel-handle.is-held {
             color: #ffffff;
             background: #10b981;
             border-color: #34d399;
+            box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.32), 0 3px 10px rgba(16, 185, 129, 0.42);
         }
         #lfParallelAlignGuideLine {
             position: fixed;
@@ -252,6 +264,10 @@
             width: 0;
             border-left: 2px dashed #10b981;
             box-shadow: 0 0 8px rgba(16, 185, 129, 0.45);
+        }
+        #lfParallelAlignGuideLine.snapped {
+            border-left: 2.5px solid #10b981;
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.72);
         }
 
         #flowEditor .attach-down {
@@ -2883,10 +2899,6 @@
             <i class="fa-solid fa-indent text-xs text-gray-400"></i>
             <span>Indent Line (Tab)</span>
         </div>
-        <div class="ctx-item text-indigo-600 dark:text-indigo-400 font-semibold" onclick="ctxToggleParallelIndent()">
-            <i class="fa-solid fa-list-ul text-xs"></i>
-            <span>Toggle Parallel List Indent</span>
-        </div>	
         <div class="ctx-item" onclick="ctxOutdentLine()">
             <i class="fa-solid fa-outdent text-xs text-gray-400"></i>
             <span>Outdent Line (Shift+Tab)</span>
@@ -9565,6 +9577,17 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                     continue;
                 }
 
+                // Auto-promote any thought-spacer that now contains typed or pasted text (e.g. extracted ^clause)
+                if (block.classList.contains('lex-thought-spacer') || block.dataset.thoughtSpacer === 'true') {
+                    if ((block.textContent || '').replace(/\u200B/g, '').trim().length > 0) {
+                        block.classList.remove('lex-thought-spacer');
+                        delete block.dataset.thoughtSpacer;
+                        block.dataset.edited = 'true';
+                    } else {
+                        continue;
+                    }
+                }
+
                 if (!block.dataset.bookNum) block.dataset.bookNum = currentBookNum;
                 if (!block.dataset.bookName) block.dataset.bookName = currentBookName;
                 if (!block.dataset.chapterNum) block.dataset.chapterNum = currentChapNum;
@@ -9627,6 +9650,16 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             let prevKey = '';
             let cur = startEl;
             while (cur && !cur.classList.contains('lex-chapter-banner')) {
+                if (cur.classList.contains('lex-thought-spacer') || cur.dataset.thoughtSpacer === 'true') {
+                    if ((cur.textContent || '').replace(/\u200B/g, '').trim().length > 0) {
+                        cur.classList.remove('lex-thought-spacer');
+                        delete cur.dataset.thoughtSpacer;
+                        cur.dataset.edited = 'true';
+                    } else {
+                        cur = cur.nextElementSibling;
+                        continue;
+                    }
+                }
                 if (!cur.dataset.bookNum) cur.dataset.bookNum = currentBookNum;
                 if (!cur.dataset.bookName) cur.dataset.bookName = currentBookName;
                 if (!cur.dataset.chapterNum) cur.dataset.chapterNum = currentChapNum;
@@ -9716,12 +9749,17 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
 
             if (editor) {
                 editor.addEventListener('input', () => {
+                    const mainEl = document.querySelector('main');
+                    const savedTop = mainEl ? mainEl.scrollTop : null;
                     const activeBlk = getActiveClauseBlock();
                     if (activeBlk) {
                         activeBlk.dataset.edited = 'true';
                         refreshLocalBlockAttributes(activeBlk);
                     }
-                    scheduleSmoothOverlaySync(110);
+                    if (mainEl && savedTop !== null && Math.abs(mainEl.scrollTop - savedTop) > 1) {
+                        mainEl.scrollTop = savedTop;
+                    }
+                    scheduleSmoothOverlaySync(140);
                     scheduleWordCountUpdate();
                     scheduleSaveActiveProjectData();
                 });
@@ -10457,11 +10495,7 @@ function showContextMenu(x, y) {
             if (rightClickedBlock) {
                 if (isTextFlowHidden) toggleTextFlowVisibility(true);
                 const current = parseFloat(rightClickedBlock.style.marginLeft || '0') || 0;
-                if (rightClickedBlock.classList.contains('parallel-align-custom') || rightClickedBlock.classList.contains('parallel-indent')) {
-                    rightClickedBlock.classList.remove('parallel-align-custom', 'parallel-indent');
-                    rightClickedBlock.removeAttribute('data-parallel-align');
-                    rightClickedBlock.style.removeProperty('--parallel-align-px');
-                } else if (current > 0) {
+                if (current > 0) {
                     const newMargin = Math.max(0, current - 1.5);
                     rightClickedBlock.style.marginLeft = newMargin > 0 ? newMargin + 'rem' : '';
                 } else if (rightClickedBlock.classList.contains('attach-down')) {
@@ -10907,11 +10941,7 @@ function showContextMenu(x, y) {
                 const mainEl = document.querySelector('main');
                 const savedTop = mainEl ? mainEl.scrollTop : null;
                 const currentMargin = parseFloat(block.style.marginLeft || '0') || 0;
-                if (block.classList.contains('parallel-align-custom') || block.classList.contains('parallel-indent')) {
-                    block.classList.remove('parallel-align-custom', 'parallel-indent');
-                    block.removeAttribute('data-parallel-align');
-                    block.style.removeProperty('--parallel-align-px');
-                } else if (currentMargin > 0) {
+                if (currentMargin > 0) {
                     const newMargin = Math.max(0, currentMargin - 1.5);
                     block.style.marginLeft = newMargin > 0 ? newMargin + 'rem' : '';
                 } else if (block.classList.contains('attach-down')) {
@@ -11122,13 +11152,14 @@ function showContextMenu(x, y) {
                         block.dataset.verseNum = '1';
                     }
 
-                    // 0a. Render Left-Edge Indent Drag Handle (⋮⋮) — moves subordinate level/line; drag left past L0 to detach Attach-Below
+                    // 0a. Render Left-Edge Subordinate Indent Handle (⋮⋮) — click to hold (drag or press Tab/Shift+Tab to indent subordinate line)
                     const dragHandle = document.createElement('button');
                     dragHandle.type = 'button';
                     const isCustomParallel = block.classList.contains('parallel-align-custom') || block.classList.contains('parallel-indent');
-                    dragHandle.className = `clause-drag-handle${isCustomParallel ? ' is-parallel-aligned' : ''}`;
+                    const isHeldIndent = !!(heldClauseHandle && heldClauseHandle.block === block && heldClauseHandle.mode === 'indent');
+                    dragHandle.className = `clause-drag-handle${isCustomParallel ? ' is-parallel-aligned' : ''}${isHeldIndent ? ' is-held' : ''}`;
                     dragHandle.innerHTML = '<i class="fa-solid fa-grip-vertical"></i>';
-                    dragHandle.title = 'Drag left/right to indent or outdent clause (drag left past Level 0 to detach Attach Below) • Hold Shift to slide parallel text';
+                    dragHandle.title = 'Click to hold (then drag or press Tab / Shift+Tab to move subordinate line • Drag left past Level 0 to detach Attach Below)';
                     const handleLeftPx = Math.round((rect.left - wrapperRect.left) - 22);
                     const handleTopPx = Math.round((rect.top - wrapperRect.top) + 6);
                     dragHandle.style.left = `${handleLeftPx}px`;
@@ -11137,24 +11168,28 @@ function showContextMenu(x, y) {
                         if (downEvt.button !== 0) return;
                         downEvt.preventDefault();
                         downEvt.stopPropagation();
-                        startClauseHorizontalDrag(block, dragHandle, downEvt, downEvt.shiftKey ? 'parallel' : 'indent');
+                        startClauseHorizontalDrag(block, dragHandle, downEvt, 'indent');
                     };
                     overlay.appendChild(dragHandle);
 
-                    // 0b. Render Parallel Text Slide Handle (∥) — keeps the subordinate line locked in place and slides ONLY the parallel text horizontally!
+                    // 0b. Render Unobtrusive Parallel List Snap Notch (∥) — whisper-quiet emerald notch; drag to snap under words/lists above, or click to hold + Tab!
                     const parHandle = document.createElement('button');
                     parHandle.type = 'button';
-                    parHandle.className = `clause-parallel-handle${isCustomParallel ? ' is-active-parallel' : ''}`;
+                    const isHeldParallel = !!(heldClauseHandle && heldClauseHandle.block === block && heldClauseHandle.mode === 'parallel');
+                    parHandle.className = `clause-parallel-handle${isCustomParallel ? ' is-active-parallel' : ''}${isHeldParallel ? ' is-held' : ''}`;
                     parHandle.textContent = '∥';
-                    parHandle.title = 'Drag right/left to slide parallel thought text while keeping the subordinate line intact';
+                    parHandle.title = 'Parallel List Snap Notch: drag to snap under words or sibling list columns above (hold Alt for freehand), or click to hold & press Tab / Shift+Tab';
                     const customPadVal = block.classList.contains('parallel-align-custom')
                         ? (parseFloat(block.style.getPropertyValue('--parallel-align-px') || '0') || 0)
                         : (block.classList.contains('parallel-indent') ? 80 : 0);
-                    const parLeftPx = customPadVal >= 28
-                        ? Math.round((rect.left - wrapperRect.left) + customPadVal - 22)
-                        : Math.max(-42, handleLeftPx - 20);
+                    const hasSubLinePad = (level > 0 && !isEllipsis) || block.classList.contains('attach-down');
+                    const parLeftPx = customPadVal >= 24
+                        ? Math.round((rect.left - wrapperRect.left) + customPadVal - 14)
+                        : (hasSubLinePad
+                            ? Math.round((rect.left - wrapperRect.left) + 6)
+                            : Math.max(-36, handleLeftPx - 12));
                     parHandle.style.left = `${parLeftPx}px`;
-                    parHandle.style.top = `${handleTopPx}px`;
+                    parHandle.style.top = `${handleTopPx + 2}px`;
                     parHandle.onmousedown = (downEvt) => {
                         if (downEvt.button !== 0) return;
                         downEvt.preventDefault();
@@ -11253,10 +11288,10 @@ function showContextMenu(x, y) {
             });
         }
 
-        function startClauseHorizontalDrag(block, handleEl, downEvt, forcedMode = 'indent') {
-            if (!block || !editor) return;
-            if (isTextFlowHidden) toggleTextFlowVisibility(true);
+        let heldClauseHandle = null; // { block: HTMLElement, mode: 'indent' | 'parallel' }
+        let heldHudAutoHideTimer = 0;
 
+        function ensureDragFeedbackEls() {
             let hud = document.getElementById('lfDragIndentHud');
             if (!hud) {
                 hud = document.createElement('div');
@@ -11269,6 +11304,318 @@ function showContextMenu(x, y) {
                 guideLine.id = 'lfParallelAlignGuideLine';
                 document.body.appendChild(guideLine);
             }
+            return { hud, guideLine };
+        }
+
+        function flashHeldFeedback(block, text, isParallel, alignPadPx = null, sourceTopY = null, isSnapped = false) {
+            const { hud, guideLine } = ensureDragFeedbackEls();
+            clearTimeout(heldHudAutoHideTimer);
+            const bRect = block.getBoundingClientRect();
+            hud.textContent = text;
+            hud.classList.toggle('parallel-mode', Boolean(isParallel));
+            hud.style.left = `${Math.max(12, Math.round(bRect.left + (alignPadPx || 0) + 10))}px`;
+            hud.style.top = `${Math.max(10, Math.round(bRect.top - 30))}px`;
+            hud.style.display = 'block';
+
+            if (isParallel && alignPadPx !== null && alignPadPx > 0) {
+                const alignX = Math.round(bRect.left + alignPadPx);
+                const topY = sourceTopY !== null
+                    ? Math.max(60, Math.round(sourceTopY - 3))
+                    : Math.max(60, Math.round(bRect.top - 36));
+                const bottomY = Math.round(bRect.bottom + 4);
+                guideLine.classList.toggle('snapped', Boolean(isSnapped));
+                guideLine.style.left = `${alignX}px`;
+                guideLine.style.top = `${topY}px`;
+                guideLine.style.height = `${Math.max(24, bottomY - topY)}px`;
+                guideLine.style.display = 'block';
+            } else {
+                guideLine.style.display = 'none';
+                guideLine.classList.remove('snapped');
+            }
+
+            heldHudAutoHideTimer = setTimeout(() => {
+                hud.style.display = 'none';
+                guideLine.style.display = 'none';
+                guideLine.classList.remove('snapped');
+            }, 1300);
+        }
+
+        function setHeldClauseHandle(block, mode) {
+            if (!block || !editor || !editor.contains(block)) {
+                clearHeldClauseHandle();
+                return;
+            }
+            heldClauseHandle = { block, mode: mode === 'parallel' ? 'parallel' : 'indent' };
+            syncOverlayControls();
+        }
+
+        function clearHeldClauseHandle() {
+            if (!heldClauseHandle) return;
+            heldClauseHandle = null;
+            clearTimeout(heldHudAutoHideTimer);
+            const hud = document.getElementById('lfDragIndentHud');
+            const guideLine = document.getElementById('lfParallelAlignGuideLine');
+            if (hud) hud.style.display = 'none';
+            if (guideLine) {
+                guideLine.style.display = 'none';
+                guideLine.classList.remove('snapped');
+            }
+            syncOverlayControls();
+        }
+
+        // Compute magnetic parallel-list snap stops from sibling parallel columns + word starts on the 1–3 preceding lines
+        function computeParallelSnapStops(block) {
+            if (!block) return [];
+            const bRect = block.getBoundingClientRect();
+            const startMarginRem = parseFloat(block.style.marginLeft || '0') || 0;
+            const minBasePad = (startMarginRem > 0 || block.classList.contains('attach-down')) ? 19 : 0;
+            const minStopPad = minBasePad + 12;
+            const rawStops = [];
+
+            // 1. Existing sibling parallel-aligned columns within ±6 lines (highest priority)
+            const checkSiblingParallel = (sib) => {
+                if (!sib || sib.classList.contains('lex-chapter-banner')) return;
+                if (!sib.classList.contains('parallel-align-custom') && !sib.classList.contains('parallel-indent')) return;
+                const sRect = sib.getBoundingClientRect();
+                const sPad = sib.classList.contains('parallel-align-custom')
+                    ? (parseFloat(sib.style.getPropertyValue('--parallel-align-px') || '0') || 0)
+                    : 80;
+                if (sPad <= 0) return;
+                const padPx = Math.round((sRect.left + sPad) - bRect.left);
+                if (padPx >= minStopPad && padPx <= 540) {
+                    rawStops.push({
+                        padPx,
+                        label: 'Parallel List',
+                        kind: 'list',
+                        priority: 3,
+                        sourceTop: Math.min(sRect.top, bRect.top)
+                    });
+                }
+            };
+            let cur = block.previousElementSibling;
+            for (let i = 0; i < 6 && cur; i++, cur = cur.previousElementSibling) {
+                if (cur.classList.contains('lex-chapter-banner')) break;
+                checkSiblingParallel(cur);
+            }
+            cur = block.nextElementSibling;
+            for (let i = 0; i < 6 && cur; i++, cur = cur.nextElementSibling) {
+                if (cur.classList.contains('lex-chapter-banner')) break;
+                checkSiblingParallel(cur);
+            }
+
+            // 2. Exact word-start X coordinates on the preceding 1–3 lines
+            cur = block.previousElementSibling;
+            let scannedLines = 0;
+            while (cur && scannedLines < 3) {
+                if (cur.classList.contains('lex-chapter-banner')) break;
+                const txt = (cur.textContent || '').trim();
+                if (txt.length > 0) {
+                    const linePriority = scannedLines === 0 ? 2 : 1;
+                    const walker = document.createTreeWalker(cur, NodeFilter.SHOW_TEXT, null, false);
+                    let tn;
+                    const rng = document.createRange();
+                    while ((tn = walker.nextNode())) {
+                        const val = tn.nodeValue || '';
+                        const wordRe = /[^\s\u00A0]+/g;
+                        let m;
+                        while ((m = wordRe.exec(val)) !== null) {
+                            try {
+                                rng.setStart(tn, m.index);
+                                rng.setEnd(tn, Math.min(val.length, m.index + 1));
+                                const wr = rng.getBoundingClientRect();
+                                if (wr && wr.width > 0) {
+                                    const padPx = Math.round(wr.left - bRect.left);
+                                    if (padPx >= minStopPad && padPx <= 540) {
+                                        const cleanW = m[0].replace(/^[^a-zA-Z0-9\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF]+|[^a-zA-Z0-9\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF]+$/g, '').slice(0, 16) || m[0].slice(0, 16);
+                                        rawStops.push({
+                                            padPx,
+                                            label: `"${cleanW}"`,
+                                            kind: 'word',
+                                            priority: linePriority,
+                                            sourceTop: wr.top
+                                        });
+                                    }
+                                }
+                            } catch (e) {}
+                        }
+                    }
+                    scannedLines++;
+                }
+                cur = cur.previousElementSibling;
+            }
+
+            // Deduplicate stops within 6px (keep highest priority: sibling parallel list > line directly above > earlier lines)
+            rawStops.sort((a, b) => a.padPx - b.padPx || b.priority - a.priority);
+            const merged = [];
+            for (let i = 0; i < rawStops.length; i++) {
+                const st = rawStops[i];
+                const prev = merged[merged.length - 1];
+                if (prev && Math.abs(st.padPx - prev.padPx) <= 6) {
+                    if (st.priority > prev.priority) merged[merged.length - 1] = st;
+                } else {
+                    merged.push(st);
+                }
+            }
+            return merged;
+        }
+
+        function applyParallelOffsetToBlock(block, padPx) {
+            const startMarginRem = parseFloat(block.style.marginLeft || '0') || 0;
+            const defaultLinePadPx = (startMarginRem > 0 || block.classList.contains('attach-down')) ? 19 : 0;
+            const minClearThreshold = defaultLinePadPx + 8;
+
+            if (padPx >= minClearThreshold) {
+                block.classList.add('parallel-indent', 'parallel-align-custom');
+                block.dataset.parallelAlign = 'true';
+                block.style.setProperty('--parallel-align-px', `${Math.round(padPx)}px`);
+            } else {
+                block.classList.remove('parallel-indent', 'parallel-align-custom');
+                block.removeAttribute('data-parallel-align');
+                block.style.removeProperty('--parallel-align-px');
+            }
+            if (startMarginRem > 0) {
+                block.classList.add('has-indent');
+            } else {
+                block.classList.remove('has-indent');
+            }
+            block.dataset.edited = 'true';
+        }
+
+        function stepHeldHandleWithTab(isShiftTab) {
+            if (!heldClauseHandle || !heldClauseHandle.block || !editor || !editor.contains(heldClauseHandle.block)) return false;
+            const { block, mode } = heldClauseHandle;
+            if (isTextFlowHidden) toggleTextFlowVisibility(true);
+
+            const mainEl = document.querySelector('main');
+            const savedScrollTop = mainEl ? mainEl.scrollTop : null;
+
+            if (mode === 'indent') {
+                const currentMargin = parseFloat(block.style.marginLeft || '0') || 0;
+                const currentLevel = Math.round(currentMargin / 1.5);
+                let nextLevel = currentLevel;
+                let hudMsg = '';
+
+                if (isShiftTab) {
+                    if (currentLevel > 0) {
+                        nextLevel = Math.max(0, currentLevel - 1);
+                        block.style.marginLeft = nextLevel > 0 ? `${nextLevel * 1.5}rem` : '';
+                        hudMsg = nextLevel === 0 ? 'Level 0 (Main Point) • Held (Tab / Drag)' : `Level ${nextLevel} • Held (Tab / Drag)`;
+                    } else if (block.classList.contains('attach-down')) {
+                        block.classList.remove('attach-down');
+                        block.style.removeProperty('--attach-bottom');
+                        hudMsg = 'Detached Attach Below • Held';
+                    } else {
+                        hudMsg = 'Level 0 (Main Point) • Held';
+                    }
+                } else {
+                    nextLevel = Math.min(9, currentLevel + 1);
+                    block.style.marginLeft = `${nextLevel * 1.5}rem`;
+                    hudMsg = `Level ${nextLevel} • Held (Tab / Shift+Tab / Drag)`;
+                }
+
+                block.classList.toggle('has-indent', nextLevel > 0);
+                block.dataset.edited = 'true';
+                refreshLocalBlockAttributes(block);
+                syncOverlayControls();
+                if (mainEl && savedScrollTop !== null && Math.abs(mainEl.scrollTop - savedScrollTop) > 1) {
+                    mainEl.scrollTop = savedScrollTop;
+                }
+                scheduleSaveActiveProjectData();
+                flashHeldFeedback(block, hudMsg, false);
+                return true;
+            } else {
+                // Parallel Snap Notch held: Tab hops forward through word/list snap stops; Shift+Tab hops backward
+                const startMarginRem = parseFloat(block.style.marginLeft || '0') || 0;
+                const defaultLinePadPx = (startMarginRem > 0 || block.classList.contains('attach-down')) ? 19 : 0;
+                const curPadPx = block.classList.contains('parallel-align-custom')
+                    ? (parseFloat(block.style.getPropertyValue('--parallel-align-px') || '0') || defaultLinePadPx)
+                    : (block.classList.contains('parallel-indent') ? 80 : defaultLinePadPx);
+
+                const stops = computeParallelSnapStops(block);
+                let targetStop = null;
+                let nextPadPx = curPadPx;
+
+                if (!isShiftTab) {
+                    targetStop = stops.find((st) => st.padPx > curPadPx + 4) || null;
+                    if (targetStop) {
+                        nextPadPx = targetStop.padPx;
+                    } else {
+                        nextPadPx = Math.min(540, Math.max(defaultLinePadPx + 36, curPadPx + 36));
+                    }
+                } else {
+                    for (let i = stops.length - 1; i >= 0; i--) {
+                        if (stops[i].padPx < curPadPx - 4) {
+                            targetStop = stops[i];
+                            break;
+                        }
+                    }
+                    if (targetStop) {
+                        nextPadPx = targetStop.padPx;
+                    } else {
+                        nextPadPx = 0;
+                    }
+                }
+
+                applyParallelOffsetToBlock(block, nextPadPx);
+                refreshLocalBlockAttributes(block);
+                syncOverlayControls();
+                if (mainEl && savedScrollTop !== null && Math.abs(mainEl.scrollTop - savedScrollTop) > 1) {
+                    mainEl.scrollTop = savedScrollTop;
+                }
+                scheduleSaveActiveProjectData();
+
+                if (nextPadPx >= defaultLinePadPx + 8) {
+                    const msg = targetStop
+                        ? (targetStop.kind === 'list' ? `∥ Snapped to Parallel List (+${nextPadPx}px)` : `∥ Snapped under ${targetStop.label} (+${nextPadPx}px)`)
+                        : `∥ Parallel Align (+${nextPadPx}px)`;
+                    flashHeldFeedback(block, msg, true, nextPadPx, targetStop ? targetStop.sourceTop : null, Boolean(targetStop));
+                } else {
+                    flashHeldFeedback(block, startMarginRem > 0 ? `Back to Level ${Math.round(startMarginRem / 1.5)} Line` : 'Parallel Align Cleared (0px)', false);
+                }
+                return true;
+            }
+        }
+
+        // Capture-phase keyboard & outside-click listeners for Click-to-Hold clause handles
+        window.addEventListener('keydown', (e) => {
+            if (!heldClauseHandle || !heldClauseHandle.block) return;
+            if (!editor || !editor.contains(heldClauseHandle.block)) {
+                clearHeldClauseHandle();
+                return;
+            }
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                clearHeldClauseHandle();
+                return;
+            }
+            if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                stepHeldHandleWithTab(e.shiftKey);
+            }
+        }, true);
+
+        window.addEventListener('mousedown', (e) => {
+            if (!heldClauseHandle) return;
+            const t = e.target;
+            if (t && t.closest && t.closest('.clause-drag-handle, .clause-parallel-handle')) return;
+            clearHeldClauseHandle();
+        }, true);
+
+        function startClauseHorizontalDrag(block, handleEl, downEvt, forcedMode = 'indent') {
+            if (!block || !editor) return;
+            if (isTextFlowHidden) toggleTextFlowVisibility(true);
+
+            // Immediately hold this handle active on the clause (so clicking holds it for Tab or Drag!)
+            heldClauseHandle = { block, mode: forcedMode === 'parallel' ? 'parallel' : 'indent' };
+            overlay.querySelectorAll('.clause-drag-handle.is-held, .clause-parallel-handle.is-held').forEach((el) => {
+                if (el !== handleEl) el.classList.remove('is-held');
+            });
+            handleEl.classList.add('is-held');
+
+            const { hud, guideLine } = ensureDragFeedbackEls();
+            clearTimeout(heldHudAutoHideTimer);
 
             const startX = downEvt.clientX;
             const startMarginRem = parseFloat(block.style.marginLeft || '0') || 0;
@@ -11278,8 +11625,11 @@ function showContextMenu(x, y) {
                 ? (parseFloat(block.style.getPropertyValue('--parallel-align-px') || '0') || defaultLinePadPx)
                 : (block.classList.contains('parallel-indent') ? 80 : defaultLinePadPx);
             const STEP_PX = 24; // 1.5rem at 16px root font-size
+            const SNAP_THRESHOLD_PX = 10;
             const mainEl = document.querySelector('main');
             const savedScrollTop = mainEl ? mainEl.scrollTop : null;
+
+            const parallelStops = forcedMode === 'parallel' ? computeParallelSnapStops(block) : [];
 
             let lastAppliedLevel = Math.round(startMarginRem / 1.5);
             let lastAppliedPad = startPadPx;
@@ -11297,15 +11647,17 @@ function showContextMenu(x, y) {
                 hud.style.display = 'block';
             };
 
-            const showAlignmentHairline = (padPx) => {
+            const showAlignmentHairline = (padPx, sourceTopY = null, isSnapped = false) => {
                 const bRect = block.getBoundingClientRect();
                 const alignX = Math.round(bRect.left + padPx);
-                // Shoot hairline upward over the previous 1–2 lines so user can align directly under any word above!
                 const prevEl = block.previousElementSibling;
-                const topY = prevEl && !prevEl.classList.contains('lex-chapter-banner')
-                    ? Math.max(60, Math.round(prevEl.getBoundingClientRect().top - 4))
-                    : Math.max(60, Math.round(bRect.top - 42));
+                const topY = sourceTopY !== null
+                    ? Math.max(60, Math.round(sourceTopY - 3))
+                    : (prevEl && !prevEl.classList.contains('lex-chapter-banner')
+                        ? Math.max(60, Math.round(prevEl.getBoundingClientRect().top - 4))
+                        : Math.max(60, Math.round(bRect.top - 42)));
                 const bottomY = Math.round(bRect.bottom + 4);
+                guideLine.classList.toggle('snapped', Boolean(isSnapped));
                 guideLine.style.left = `${alignX}px`;
                 guideLine.style.top = `${topY}px`;
                 guideLine.style.height = `${Math.max(24, bottomY - topY)}px`;
@@ -11317,57 +11669,59 @@ function showContextMenu(x, y) {
                 if (Math.abs(dx) > 3) didMove = true;
                 if (!didMove) return;
 
-                const isParallelSlide = (forcedMode === 'parallel') || moveEvt.shiftKey;
-
-                if (isParallelSlide) {
-                    // PARALLEL SLIDE: Keep existing margin-left & vertical subordinate line (.has-indent) 100% INTACT!
-                    // Slide ONLY the text inside the clause horizontally so it lines up under any phrase above!
+                if (forcedMode === 'parallel') {
+                    // MAGNETIC PARALLEL LIST SNAP: Keep subordinate line 100% intact and snap ONLY text offset to words/lists above!
                     const minClearThreshold = defaultLinePadPx + 8;
-                    const nextPadPx = Math.max(0, Math.min(540, Math.round(startPadPx + dx)));
-                    if (nextPadPx !== lastAppliedPad) {
-                        lastAppliedPad = nextPadPx;
-                        if (nextPadPx >= minClearThreshold) {
-                            block.classList.add('parallel-indent', 'parallel-align-custom');
-                            block.dataset.parallelAlign = 'true';
-                            block.style.setProperty('--parallel-align-px', `${nextPadPx}px`);
-                            if (parseFloat(block.style.marginLeft || '0') > 0) {
-                                block.classList.add('has-indent');
+                    const rawPadPx = Math.max(0, Math.min(540, Math.round(startPadPx + dx)));
+
+                    let snappedStop = null;
+                    if (!moveEvt.altKey && rawPadPx >= minClearThreshold && parallelStops.length > 0) {
+                        let bestDist = SNAP_THRESHOLD_PX + 1;
+                        for (let i = 0; i < parallelStops.length; i++) {
+                            const dist = Math.abs(parallelStops[i].padPx - rawPadPx);
+                            if (dist < bestDist) {
+                                bestDist = dist;
+                                snappedStop = parallelStops[i];
                             }
-                        } else {
-                            block.classList.remove('parallel-indent', 'parallel-align-custom');
-                            block.removeAttribute('data-parallel-align');
-                            block.style.removeProperty('--parallel-align-px');
-                            if (parseFloat(block.style.marginLeft || '0') > 0) {
-                                block.classList.add('has-indent');
-                            }
-                        }
-                        block.dataset.edited = 'true';
-                        const bRect = block.getBoundingClientRect();
-                        const wRect = document.getElementById('editorWrapper').getBoundingClientRect();
-                        if (forcedMode === 'parallel') {
-                            const hLeft = nextPadPx >= minClearThreshold
-                                ? Math.round((bRect.left - wRect.left) + nextPadPx - 22)
-                                : Math.max(-42, Math.round((bRect.left - wRect.left) - 42));
-                            handleEl.style.left = `${hLeft}px`;
                         }
                     }
+
+                    const nextPadPx = snappedStop ? snappedStop.padPx : rawPadPx;
+
+                    if (nextPadPx !== lastAppliedPad) {
+                        lastAppliedPad = nextPadPx;
+                        applyParallelOffsetToBlock(block, nextPadPx);
+                        const bRect = block.getBoundingClientRect();
+                        const wRect = document.getElementById('editorWrapper').getBoundingClientRect();
+                        const hasSubPad = (parseFloat(block.style.marginLeft || '0') > 0) || block.classList.contains('attach-down');
+                        const hLeft = nextPadPx >= minClearThreshold
+                            ? Math.round((bRect.left - wRect.left) + nextPadPx - 14)
+                            : (hasSubPad
+                                ? Math.round((bRect.left - wRect.left) + 6)
+                                : Math.max(-36, Math.round((bRect.left - wRect.left) - 34)));
+                        handleEl.style.left = `${hLeft}px`;
+                    }
+
                     if (nextPadPx >= minClearThreshold) {
-                        showAlignmentHairline(nextPadPx);
-                        const lvlLabel = lastAppliedLevel > 0 ? `L${lastAppliedLevel} + ` : '';
-                        updateHud(moveEvt.clientX, moveEvt.clientY, `∥ ${lvlLabel}Parallel Align (+${nextPadPx}px)`, true);
+                        showAlignmentHairline(nextPadPx, snappedStop ? snappedStop.sourceTop : null, Boolean(snappedStop));
+                        const hudText = snappedStop
+                            ? (snappedStop.kind === 'list' ? `∥ Snapped to Parallel List (+${nextPadPx}px)` : `∥ Snapped under ${snappedStop.label} (+${nextPadPx}px)`)
+                            : `∥ Parallel Align (+${nextPadPx}px)`;
+                        updateHud(moveEvt.clientX, moveEvt.clientY, hudText, true);
                     } else {
                         guideLine.style.display = 'none';
+                        guideLine.classList.remove('snapped');
                         updateHud(moveEvt.clientX, moveEvt.clientY, lastAppliedLevel > 0 ? `Back to Level ${lastAppliedLevel} Line` : 'Flush Left (0px)', false);
                     }
                 } else {
                     guideLine.style.display = 'none';
-                    // INDENT / OUTDENT: Snap cleanly in 1.5rem steps; dragging left past Level 0 detaches Attach-Below!
+                    guideLine.classList.remove('snapped');
+                    // SUBORDINATE INDENT / OUTDENT ONLY: Never touches parallel list alignment!
                     const deltaLevels = Math.round(dx / STEP_PX);
                     const baseLevel = Math.round(startMarginRem / 1.5);
                     const rawTargetLevel = baseLevel + deltaLevels;
                     const nextLevel = Math.max(0, Math.min(9, rawTargetLevel));
 
-                    // Detach Attach-to-Clause-Below when dragging left past Level 0 (or dragging left >= 14px from a Level 0 attach-down block)
                     const shouldDetachAttachDown =
                         block.classList.contains('attach-down') &&
                         (rawTargetLevel < 0 || (baseLevel === 0 && dx <= -14));
@@ -11389,8 +11743,7 @@ function showContextMenu(x, y) {
                     if (nextLevel !== lastAppliedLevel) {
                         lastAppliedLevel = nextLevel;
                         block.style.marginLeft = nextLevel > 0 ? `${nextLevel * 1.5}rem` : '';
-                        const hideLegacyPar = block.classList.contains('parallel-indent') && !block.classList.contains('parallel-align-custom');
-                        block.classList.toggle('has-indent', nextLevel > 0 && !hideLegacyPar);
+                        block.classList.toggle('has-indent', nextLevel > 0);
                         block.dataset.edited = 'true';
                         const bRect = block.getBoundingClientRect();
                         const wRect = document.getElementById('editorWrapper').getBoundingClientRect();
@@ -11402,7 +11755,7 @@ function showContextMenu(x, y) {
                     updateHud(
                         moveEvt.clientX,
                         moveEvt.clientY,
-                        nextLevel === 0 ? `Level 0 (Main Point)${attachHint}` : `Level ${nextLevel}${attachHint} • Use ∥ for parallel`,
+                        nextLevel === 0 ? `Level 0 (Main Point)${attachHint}` : `Level ${nextLevel}${attachHint}`,
                         false
                     );
                 }
@@ -11416,6 +11769,7 @@ function showContextMenu(x, y) {
                 document.body.style.userSelect = '';
                 hud.style.display = 'none';
                 guideLine.style.display = 'none';
+                guideLine.classList.remove('snapped');
 
                 if (didMove) {
                     refreshLocalBlockAttributes(block);
@@ -11424,6 +11778,13 @@ function showContextMenu(x, y) {
                         mainEl.scrollTop = savedScrollTop;
                     }
                     scheduleSaveActiveProjectData();
+                } else {
+                    // Single click without drag: keep handle held in place and hint Tab / Drag!
+                    syncOverlayControls();
+                    const holdHint = forcedMode === 'parallel'
+                        ? '∥ Parallel Notch Held — Drag or press Tab / Shift+Tab to snap (Esc to release)'
+                        : '⋮⋮ Clause Handle Held — Drag or press Tab / Shift+Tab to indent (Esc to release)';
+                    flashHeldFeedback(block, holdHint, forcedMode === 'parallel');
                 }
             };
 
@@ -11444,7 +11805,6 @@ function showContextMenu(x, y) {
 
         function getBlockIndentLevel(block) {
             if (!block || block.classList.contains('lex-chapter-banner')) return 0;
-            if (block.classList.contains('parallel-indent')) return 3;
             const ml = block.style ? block.style.marginLeft : '';
             if (ml) {
                 const val = parseFloat(ml);
@@ -24132,6 +24492,7 @@ function showContextMenu(x, y) {
         if (sourceBlock && sourceBlock.dataset.bookNum) spacer.dataset.bookNum = sourceBlock.dataset.bookNum;
         if (sourceBlock && sourceBlock.dataset.bookName) spacer.dataset.bookName = sourceBlock.dataset.bookName;
         if (sourceBlock && sourceBlock.dataset.chapterNum) spacer.dataset.chapterNum = sourceBlock.dataset.chapterNum;
+        if (sourceBlock && sourceBlock.dataset.verseNum) spacer.dataset.verseNum = sourceBlock.dataset.verseNum;
         spacer.innerHTML = '<br>';
         return spacer;
     }
@@ -25415,7 +25776,9 @@ function showContextMenu(x, y) {
                 return;
             }
 
-            if (e.key === 'Backspace' || e.key === 'Delete') {
+            if (e.key === ' ' || e.code === 'Space') {
+                engageNativeJumpLock(750);
+            } else if (e.key === 'Backspace' || e.key === 'Delete') {
                 engageNativeJumpLock(1500);
                 invalidateBannerCache();
                 setTimeout(() => {
@@ -25423,6 +25786,7 @@ function showContextMenu(x, y) {
                     scheduleFixSubordinationLines();
                 }, 40);
             } else if (e.key === 'Tab') {
+                engageNativeJumpLock(750);
                 invalidateBannerCache();
                 setTimeout(() => {
                     removeRelationshipSuggestionPills();
@@ -25447,6 +25811,8 @@ function showContextMenu(x, y) {
             }
             if (e.inputType && e.inputType.includes('delete')) {
                 engageNativeJumpLock(1500);
+            } else if (e.inputType === 'insertText') {
+                engageNativeJumpLock(650);
             }
         },
         true
@@ -25836,6 +26202,37 @@ function showContextMenu(x, y) {
    function readPassageClauses(bookNum, chapterNum, startVerse, endVerse) {
         const ed = getEditor();
         if (!ed) return { nodes: [], roots: [] };
+
+        // Self-heal any non-empty .lex-thought-spacer (e.g. a pasted extracted ^clause) before reading clauses!
+        const chapterBanner = ed.querySelector(`div.lex-chapter-banner[data-book-num="${bookNum}"][data-chapter-num="${chapterNum}"]`);
+        let scanEl = chapterBanner ? chapterBanner.nextElementSibling : ed.querySelector(`div[data-book-num="${bookNum}"][data-chapter-num="${chapterNum}"]`);
+        let lastKnownVerse = '';
+        let healedAnySpacer = false;
+        while (scanEl && !scanEl.classList.contains('lex-chapter-banner')) {
+            if (scanEl.dataset.verseNum) lastKnownVerse = scanEl.dataset.verseNum;
+            const isSpacer = scanEl.classList.contains('lex-thought-spacer') || scanEl.dataset.thoughtSpacer === 'true';
+            if (isSpacer && (scanEl.textContent || '').replace(/\u200B/g, '').trim().length > 0) {
+                scanEl.classList.remove('lex-thought-spacer');
+                delete scanEl.dataset.thoughtSpacer;
+                if (!scanEl.dataset.bookNum) scanEl.dataset.bookNum = String(bookNum);
+                if (!scanEl.dataset.chapterNum) scanEl.dataset.chapterNum = String(chapterNum);
+                if (!scanEl.dataset.verseNum && lastKnownVerse) scanEl.dataset.verseNum = lastKnownVerse;
+                scanEl.dataset.edited = 'true';
+                healedAnySpacer = true;
+            }
+            if (!scanEl.dataset.bookNum && chapterBanner && (scanEl.textContent || '').trim().length > 0) {
+                scanEl.dataset.bookNum = String(bookNum);
+                scanEl.dataset.bookName = chapterBanner.dataset.bookName || '';
+                scanEl.dataset.chapterNum = String(chapterNum);
+                if (!scanEl.dataset.verseNum && lastKnownVerse) scanEl.dataset.verseNum = lastKnownVerse;
+                healedAnySpacer = true;
+            }
+            scanEl = scanEl.nextElementSibling;
+        }
+        if (healedAnySpacer && typeof refreshLocalBlockAttributes === 'function' && chapterBanner && chapterBanner.nextElementSibling) {
+            try { refreshLocalBlockAttributes(chapterBanner.nextElementSibling); } catch (e) {}
+        }
+
         const rawBlocks = Array.from(
             ed.querySelectorAll(`div[data-book-num="${bookNum}"][data-chapter-num="${chapterNum}"]:not(.lex-chapter-banner):not(.lex-thought-spacer)`)
         );
@@ -25929,23 +26326,36 @@ function showContextMenu(x, y) {
             }
         }
 
-        // Pre-pass 2: Build Bidirectional Hierarchy honoring Attach-to-Clause-Below (attach-down) & Parallel Lists!
+        // Pre-pass 2: Build Bidirectional Hierarchy honoring Attach-to-Clause-Below (attach-down) & Parallel Lists — cycle-safe!
+        const nodeByUid = new Map();
+        nodes.forEach((n) => nodeByUid.set(n.uid, n));
+
+        function wouldCreateCycle(childNode, candidateParent) {
+            let cur = candidateParent;
+            let guard = 0;
+            while (cur && guard++ < nodes.length + 2) {
+                if (cur === childNode || cur.uid === childNode.uid) return true;
+                cur = cur.parentUid ? nodeByUid.get(cur.parentUid) : null;
+            }
+            return false;
+        }
+
         const roots = [];
         for (let i = 0; i < nodes.length; i++) {
             const node = nodes[i];
 
-            // EXPLICIT 'Attach to Clause Below' (attach-down): ALWAYS subordinate to the clause below it!
+            // EXPLICIT 'Attach to Clause Below' (attach-down): attach to next sibling/shallower clause below (never into its own deeper child!)
             if (node.isAttachDown) {
                 let targetBelow = null;
                 for (let j = i + 1; j < nodes.length; j++) {
-                    if (!nodes[j].isAttachDown && !nodes[j].isParallelList && nodes[j].baseLevel <= node.baseLevel) {
+                    if (!nodes[j].isAttachDown && !nodes[j].isParallelList && nodes[j].baseLevel <= node.baseLevel && !wouldCreateCycle(node, nodes[j])) {
                         targetBelow = nodes[j];
                         break;
                     }
                 }
                 if (!targetBelow) {
                     for (let j = i + 1; j < nodes.length; j++) {
-                        if (!nodes[j].isAttachDown) {
+                        if (!nodes[j].isAttachDown && nodes[j].baseLevel <= node.baseLevel && !wouldCreateCycle(node, nodes[j])) {
                             targetBelow = nodes[j];
                             break;
                         }
@@ -25968,10 +26378,10 @@ function showContextMenu(x, y) {
                 continue;
             }
 
-            // Find nearest shallower ancestor above (using baseLevel so clauses indented under an attach-down block nest under it!)
+            // Find nearest shallower ancestor above (skipping any node that would form a cycle!)
             let prevParent = null;
             for (let j = i - 1; j >= 0; j--) {
-                if (nodes[j].baseLevel < node.baseLevel) {
+                if (nodes[j].baseLevel < node.baseLevel && !wouldCreateCycle(node, nodes[j])) {
                     prevParent = nodes[j];
                     break;
                 }
@@ -25979,7 +26389,7 @@ function showContextMenu(x, y) {
 
             let nextParent = null;
             for (let j = i + 1; j < nodes.length; j++) {
-                if (!nodes[j].isAttachDown && nodes[j].baseLevel < node.baseLevel) {
+                if (!nodes[j].isAttachDown && nodes[j].baseLevel < node.baseLevel && !wouldCreateCycle(node, nodes[j])) {
                     nextParent = nodes[j];
                     break;
                 }
@@ -26015,19 +26425,43 @@ function showContextMenu(x, y) {
                 }
             }
 
-            if (chosen) {
+            if (chosen && !wouldCreateCycle(node, chosen)) {
                 node.parentUid = chosen.uid;
                 node.attachDir = dir;
                 chosen.children.push(node);
             } else {
                 node.level = 0;
+                node.attachDir = 'root';
                 roots.push(node);
             }
         }
 
+        // Safety guarantee: ensure EVERY clause in `nodes` is reachable from `roots` (zero vanished clauses!)
+        const reachableUids = new Set();
+        function markReachable(list) {
+            list.forEach((n) => {
+                if (reachableUids.has(n.uid)) return;
+                reachableUids.add(n.uid);
+                if (n.children.length > 0) markReachable(n.children);
+            });
+        }
+        markReachable(roots);
+        nodes.forEach((n) => {
+            if (!reachableUids.has(n.uid)) {
+                n.parentUid = null;
+                n.attachDir = 'root';
+                n.level = 0;
+                roots.push(n);
+                markReachable([n]);
+            }
+        });
+
         // Normalize true display depth (level) recursively from roots so children of attach-down blocks get accurate L1/L2/L3 depths
+        const depthVisited = new Set();
         function normalizeDepths(list, depth) {
             list.forEach((n) => {
+                if (depthVisited.has(n.uid)) return;
+                depthVisited.add(n.uid);
                 n.level = depth;
                 if (depth > 0 && n.defaultTagId === 'main') {
                     n.defaultTagId = n.isParallelList ? 'parallel' : inferTagId(n.text, depth);
@@ -26077,7 +26511,7 @@ function showContextMenu(x, y) {
         const getTag = (n) => TAG_MAP[(tagOverrides && tagOverrides[n.uid]) || n.defaultTagId] || TAG_MAP.detail;
         const l1 = nodes.filter((n) => n.level === 1);
         const source = l1.length > 0 ? l1 : roots;
-        source.slice(0, 8).forEach((n) => {
+        source.slice(0, 24).forEach((n) => {
             const tag = getTag(n);
             const snippet = n.text.length > 88 ? n.text.slice(0, 85).trim() + '…' : n.text;
             points.push({
@@ -27738,23 +28172,14 @@ function showContextMenu(x, y) {
         if (!block || block.classList.contains('lex-chapter-banner')) return false;
         let changed = false;
 
-        // 0. If parallel-aligned, snap text back to the subordinate line first (without losing indent level)
-        if (block.classList.contains('parallel-align-custom') || block.classList.contains('parallel-indent')) {
-            block.classList.remove('parallel-align-custom', 'parallel-indent');
-            block.removeAttribute('data-parallel-align');
-            block.style.removeProperty('--parallel-align-px');
-            block.dataset.edited = 'true';
-            return true;
-        }
-
-        // 1. Primary: step down inline marginLeft (never merges with previous line)
+        // 1. Primary: step down inline marginLeft ONLY (strictly separate from parallel list alignment!)
         const ml = parseCssLength(block.style.marginLeft);
         if (ml && ml.num > 0) {
             const step = detectIndentStep(ed, ml.unit, ml.num);
             const nextNum = ml.num - step;
             if (nextNum <= step * 0.25) {
                 block.style.marginLeft = '';
-                block.classList.remove('has-indent', 'parallel-indent');
+                block.classList.remove('has-indent');
             } else {
                 const cleanVal = ml.unit === 'px' ? Math.round(nextNum) : Math.round(nextNum * 100) / 100;
                 block.style.marginLeft = `${cleanVal}${ml.unit}`;
@@ -27775,7 +28200,7 @@ function showContextMenu(x, y) {
                 const nextNum = pl.num - step;
                 if (nextNum <= step * 0.25) {
                     block.style.paddingLeft = '';
-                    block.classList.remove('has-indent', 'parallel-indent');
+                    block.classList.remove('has-indent');
                 } else {
                     const cleanVal = pl.unit === 'px' ? Math.round(nextNum) : Math.round(nextNum * 100) / 100;
                     block.style.paddingLeft = `${cleanVal}${pl.unit}`;
@@ -27793,7 +28218,7 @@ function showContextMenu(x, y) {
                     const next = cur - 1;
                     if (next <= 0) {
                         delete block.dataset[attr];
-                        block.classList.remove('has-indent', 'parallel-indent');
+                        block.classList.remove('has-indent');
                     } else {
                         block.dataset[attr] = String(next);
                     }
@@ -27809,7 +28234,7 @@ function showContextMenu(x, y) {
                 if (cur > 0) {
                     block.classList.remove(cls);
                     if (cur - 1 > 0) block.classList.add(`${m[1]}${cur - 1}`);
-                    else block.classList.remove('has-indent', 'parallel-indent');
+                    else block.classList.remove('has-indent');
                     changed = true;
                 }
             }
