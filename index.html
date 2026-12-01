@@ -12190,6 +12190,20 @@ function showContextMenu(x, y) {
             }
         }
 
+        function getDeletedProjectsMap() {
+            try {
+                const raw = localStorage.getItem('lexflow_deleted_projects_v1');
+                const parsed = raw ? JSON.parse(raw) : {};
+                return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+            } catch (e) {
+                return {};
+            }
+        }
+        function saveDeletedProjectsMap(map) {
+            try {
+                localStorage.setItem('lexflow_deleted_projects_v1', JSON.stringify(map || {}));
+            } catch (e) {}
+        }
         function getProjectsCatalog() {
             let parsed = {};
             try {
@@ -12322,6 +12336,7 @@ function showContextMenu(x, y) {
                 },
                 catalog: catalog,
                 projects: projectsMap,
+                deletedProjects: getDeletedProjectsMap(),
                 lastFiveSearches: (typeof getSavedLastFiveSearches === 'function') ? getSavedLastFiveSearches() : []
             };
         }
@@ -12400,12 +12415,29 @@ function showContextMenu(x, y) {
             if (Array.isArray(s.customRelations)) {
                 try { localStorage.setItem('lexflow_customRelations', JSON.stringify(s.customRelations)); } catch (e) {}
             }
-            if (bundle.catalog && Object.keys(bundle.catalog).length > 0) {
-                const mergedCatalog = Object.assign({ 'lexflow_default': 'Default Scratchpad' }, getProjectsCatalog(), bundle.catalog);
-                try { localStorage.setItem('lexflow_catalog', JSON.stringify(mergedCatalog)); } catch (e) {}
+            // Merge & enforce project deletion tombstones so deleted projects never resurrect
+            const mergedDeleted = Object.assign({}, getDeletedProjectsMap());
+            if (bundle.deletedProjects && typeof bundle.deletedProjects === 'object') {
+                Object.keys(bundle.deletedProjects).forEach(dk => {
+                    if (dk === 'lexflow_default') return;
+                    const ts = Number(bundle.deletedProjects[dk]) || Date.now();
+                    if (!mergedDeleted[dk] || ts > mergedDeleted[dk]) mergedDeleted[dk] = ts;
+                });
             }
+            saveDeletedProjectsMap(mergedDeleted);
+
+            const mergedCatalog = Object.assign({ 'lexflow_default': 'Default Scratchpad' }, getProjectsCatalog(), bundle.catalog || {});
+            Object.keys(mergedDeleted).forEach(dk => {
+                if (dk === 'lexflow_default') return;
+                delete mergedCatalog[dk];
+                try { localStorage.removeItem(dk); } catch (e) {}
+                try { setCachedFileData('project_' + dk, null); } catch (e) {}
+            });
+            try { localStorage.setItem('lexflow_catalog', JSON.stringify(mergedCatalog)); } catch (e) {}
+
             if (bundle.projects) {
                 Object.keys(bundle.projects).forEach(k => {
+                    if (k !== 'lexflow_default' && mergedDeleted[k]) return;
                     const pVal = bundle.projects[k];
                     if (pVal) {
                         const strVal = typeof pVal === 'string' ? pVal : JSON.stringify(pVal);
@@ -12418,8 +12450,11 @@ function showContextMenu(x, y) {
                 try { localStorage.setItem('lexflow_last_five_searches_v1', JSON.stringify(bundle.lastFiveSearches.slice(0, 5))); } catch (e) {}
                 if (typeof updateLastFiveSearchesTabBadge === 'function') updateLastFiveSearchesTabBadge();
             }
-            if (s.activeProjectKey) {
+            if (s.activeProjectKey && mergedCatalog[s.activeProjectKey] && !mergedDeleted[s.activeProjectKey]) {
                 currentProjectKey = s.activeProjectKey;
+                try { localStorage.setItem('lexflow_activeProjectKey', currentProjectKey); } catch (e) {}
+            } else if (!mergedCatalog[currentProjectKey] || mergedDeleted[currentProjectKey]) {
+                currentProjectKey = 'lexflow_default';
                 try { localStorage.setItem('lexflow_activeProjectKey', currentProjectKey); } catch (e) {}
             }
             populateProjectsMenu();
@@ -12535,10 +12570,14 @@ function showContextMenu(x, y) {
                     : currentProjectKey);
 
             if (isExplicitUserSwitch && lastLoadedProjectKey && lastLoadedProjectKey !== targetKey && editor && editor.children.length > 50) {
-                const prevKey = currentProjectKey;
-                currentProjectKey = lastLoadedProjectKey;
-                saveActiveProjectData(false);
-                currentProjectKey = prevKey;
+                const liveCat = getProjectsCatalog();
+                const delMap = getDeletedProjectsMap();
+                if (liveCat[lastLoadedProjectKey] && !delMap[lastLoadedProjectKey]) {
+                    const prevKey = currentProjectKey;
+                    currentProjectKey = lastLoadedProjectKey;
+                    saveActiveProjectData(false);
+                    currentProjectKey = prevKey;
+                }
             }
 
             currentProjectKey = targetKey || 'lexflow_default';
@@ -12697,16 +12736,27 @@ function showContextMenu(x, y) {
             }
 
             const removedKey = currentProjectKey;
+            markExplicitUserModification();
+            const deletedMap = getDeletedProjectsMap();
+            deletedMap[removedKey] = Date.now();
+            saveDeletedProjectsMap(deletedMap);
+
             try { localStorage.removeItem(removedKey); } catch (e) {}
+            try { setCachedFileData('project_' + removedKey, null); } catch (e) {}
             const catalog = getProjectsCatalog();
             const removedTitle = catalog[removedKey] || removedKey;
             delete catalog[removedKey];
             try { localStorage.setItem('lexflow_catalog', JSON.stringify(catalog)); } catch (e) {}
             if (lexFlowSqlDb && lexFlowSqlEngineReady) {
-                try { lexFlowSqlDb.run(`DELETE FROM lexflow_projects WHERE project_key = ?`, [removedKey]); } catch (e) {}
+                try {
+                    lexFlowSqlDb.run(`DELETE FROM lexflow_projects WHERE project_key = ?`, [removedKey]);
+                    lexFlowSqlDb.run(`DELETE FROM lexflow_clause_notes WHERE project_key = ?`, [removedKey]);
+                } catch (e) {}
             }
             currentProjectKey = 'lexflow_default';
+            lastLoadedProjectKey = 'lexflow_default';
             try { localStorage.setItem('lexflow_activeProjectKey', currentProjectKey); } catch (e) {}
+            if (projectSelect) projectSelect.value = 'lexflow_default';
             saveUniversalProfileState();
             populateProjectsMenu();
             loadSelectedProject(true);
@@ -12829,14 +12879,30 @@ function showContextMenu(x, y) {
             if (!remoteBundle || !remoteBundle.settings) return localBundle;
             if (!localBundle || !localBundle.settings) return remoteBundle;
 
-            // Merge catalogs (every saved project from both browsers is kept!)
+            // Merge project deletion tombstones from both local & cloud so deleted projects stay deleted everywhere!
+            const mergedDeleted = {};
+            const addTombstones = (srcMap) => {
+                if (!srcMap || typeof srcMap !== 'object') return;
+                Object.keys(srcMap).forEach(dk => {
+                    if (dk === 'lexflow_default') return;
+                    const ts = Number(srcMap[dk]) || 1;
+                    if (!mergedDeleted[dk] || ts > mergedDeleted[dk]) mergedDeleted[dk] = ts;
+                });
+            };
+            addTombstones(localBundle.deletedProjects);
+            addTombstones(remoteBundle.deletedProjects);
+
+            // Merge catalogs, stripping any project that has a deletion tombstone
             const mergedCatalog = Object.assign(
                 { lexflow_default: 'Default Scratchpad' },
                 localBundle.catalog || {},
                 remoteBundle.catalog || {}
             );
+            Object.keys(mergedDeleted).forEach(dk => {
+                if (dk !== 'lexflow_default') delete mergedCatalog[dk];
+            });
 
-            // Merge projects map (keep whichever copy of each project has a newer updatedAt or non-empty content)
+            // Merge projects map (keep whichever copy of each non-deleted project has a newer updatedAt or non-empty content)
             const mergedProjects = {};
             const allProjKeys = new Set([
                 ...Object.keys(localBundle.projects || {}),
@@ -12844,6 +12910,7 @@ function showContextMenu(x, y) {
                 ...Object.keys(mergedCatalog)
             ]);
             allProjKeys.forEach(k => {
+                if (k !== 'lexflow_default' && mergedDeleted[k]) return;
                 let locP = (localBundle.projects || {})[k];
                 let remP = (remoteBundle.projects || {})[k];
                 if (typeof locP === 'string') { try { locP = JSON.parse(locP); } catch (e) { locP = null; } }
@@ -12884,11 +12951,11 @@ function showContextMenu(x, y) {
                 ? Object.assign({}, localBundle.settings, remoteBundle.settings)
                 : Object.assign({}, remoteBundle.settings, localBundle.settings);
 
-            // If remote has a custom project selected and local was on lexflow_default, select the remote custom project
-            if (remoteBundle.settings && remoteBundle.settings.activeProjectKey && remoteBundle.settings.activeProjectKey !== 'lexflow_default' && mergedCatalog[remoteBundle.settings.activeProjectKey]) {
-                if (useRemoteSettings || chosenSettings.activeProjectKey === 'lexflow_default') {
-                    chosenSettings.activeProjectKey = remoteBundle.settings.activeProjectKey;
-                }
+            // Keep activeProjectKey valid (never switch back to a deleted project!)
+            if (chosenSettings.activeProjectKey && (!mergedCatalog[chosenSettings.activeProjectKey] || mergedDeleted[chosenSettings.activeProjectKey])) {
+                chosenSettings.activeProjectKey = 'lexflow_default';
+            } else if (useRemoteSettings && remoteBundle.settings && remoteBundle.settings.activeProjectKey && remoteBundle.settings.activeProjectKey !== 'lexflow_default' && mergedCatalog[remoteBundle.settings.activeProjectKey] && !mergedDeleted[remoteBundle.settings.activeProjectKey]) {
+                chosenSettings.activeProjectKey = remoteBundle.settings.activeProjectKey;
             }
 
             return {
@@ -12898,6 +12965,7 @@ function showContextMenu(x, y) {
                 settings: chosenSettings,
                 catalog: mergedCatalog,
                 projects: mergedProjects,
+                deletedProjects: mergedDeleted,
                 lastFiveSearches: mergedSearches.slice(0, 5)
             };
         }
@@ -13093,6 +13161,15 @@ function showContextMenu(x, y) {
                         });
                     });
 
+                    if (bundle.deletedProjects && typeof bundle.deletedProjects === 'object') {
+                        Object.keys(bundle.deletedProjects).forEach(dk => {
+                            if (dk === 'lexflow_default') return;
+                            try {
+                                lexFlowSqlDb.run(`DELETE FROM lexflow_projects WHERE project_key = ?`, [dk]);
+                                lexFlowSqlDb.run(`DELETE FROM lexflow_clause_notes WHERE project_key = ?`, [dk]);
+                            } catch (e) {}
+                        });
+                    }
                     persistSqlBinaryToStorage();
                 } catch (e) {}
             }
