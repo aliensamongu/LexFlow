@@ -12497,51 +12497,93 @@ function showContextMenu(x, y) {
 	
 	let hasRestoredInitialProfileOnce = false;
         let lastLoadedProjectKey = currentProjectKey;
+        let activeProjectLoadSeq = 0;
 
         function resolveProjectTargetPassageRef(projectData, projectTitle = '') {
-            // 1. Explicit passageRef saved on the project
-            const explicitRef = (projectData && projectData.passageRef) ? String(projectData.passageRef).trim() : '';
-            if (explicitRef) {
-                const p = parseScriptureReference(explicitRef);
-                if (p) return { refStr: explicitRef, parsed: p };
-            }
-
-            // 2. Reference embedded inside the project title, e.g. "Divine Power (2Pet 1:1-4)" or "James 1 Study"
-            if (projectTitle) {
-                const parenMatch = projectTitle.match(/\(([^)]+)\)/);
-                if (parenMatch) {
-                    const pParen = parseScriptureReference(parenMatch[1].trim());
-                    if (pParen) return { refStr: parenMatch[1].trim(), parsed: pParen };
-                }
-                const pTitle = parseScriptureReference(projectTitle.replace(/\b(study|notes|flow|diagram|project)\b/gi, '').trim());
-                if (pTitle) return { refStr: `${pTitle.bookName} ${pTitle.chapter}:${pTitle.startVerse}`, parsed: pTitle };
-            }
-
-            // 3. First modified chapter stored inside the project's thought-flow diagram
+            // Collect modified chapters first so we can verify whether a saved passageRef matches real project edits
+            const modChapKeys = [];
             if (projectData && projectData.modifiedChapters) {
                 for (const cType of [projectData.activeCorpus || currentCorpusType, 'emtv', 'srgnt']) {
                     const cmap = projectData.modifiedChapters[cType];
                     if (cmap && typeof cmap === 'object') {
-                        const keys = Object.keys(cmap).filter(k => cmap[k] && cmap[k].trim().length > 0);
-                        if (keys.length > 0) {
-                            const [bStr, cStr] = keys[0].split('_');
-                            const bNum = parseInt(bStr, 10);
-                            const cNum = parseInt(cStr, 10);
-                            const bObj = bibleBooksList[bNum - 1];
-                            if (bObj && cNum) {
-                                return {
-                                    refStr: `${bObj.name} ${cNum}:1`,
-                                    parsed: { bookObj: bObj, bookNum: bNum, bookName: bObj.name, chapter: cNum, startVerse: 1, endVerse: 1 }
-                                };
+                        Object.keys(cmap).forEach(k => {
+                            if (cmap[k] && cmap[k].trim().length > 0 && !modChapKeys.includes(k)) {
+                                modChapKeys.push(k);
                             }
-                        }
+                        });
                     }
                 }
             }
+            const modChapSet = new Set(modChapKeys);
+
+            // Parse explicit saved passageRef
+            let explicitCandidate = null;
+            const explicitRef = (projectData && projectData.passageRef) ? String(projectData.passageRef).trim() : '';
+            if (explicitRef) {
+                const p = parseScriptureReference(explicitRef);
+                if (p) explicitCandidate = { refStr: explicitRef, parsed: p };
+            }
+
+            // Parse reference embedded inside the project title, e.g. "Divine Power (2Pet 1:1-4)" or "heb1 Study"
+            let titleCandidate = null;
+            if (projectTitle) {
+                const parenMatch = projectTitle.match(/\(([^)]+)\)/);
+                if (parenMatch) {
+                    const pParen = parseScriptureReference(parenMatch[1].trim());
+                    if (pParen) titleCandidate = { refStr: parenMatch[1].trim(), parsed: pParen };
+                }
+                if (!titleCandidate) {
+                    const cleanedTitle = projectTitle
+                        .replace(/\b(study|notes|flow|diagram|project)\b/gi, '')
+                        .replace(/([a-zA-Z])(\d)/g, '$1 $2')
+                        .trim();
+                    const pTitle = parseScriptureReference(cleanedTitle);
+                    if (pTitle) titleCandidate = { refStr: `${pTitle.bookName} ${pTitle.chapter}:${pTitle.startVerse}`, parsed: pTitle };
+                }
+            }
+
+            // Build candidate from modified chapters (prefer non-Genesis-1 if multiple chapters exist)
+            let modCandidate = null;
+            if (modChapKeys.length > 0) {
+                const chosenKey = modChapKeys.find(k => k !== '1_1') || modChapKeys[0];
+                const [bStr, cStr] = chosenKey.split('_');
+                const bNum = parseInt(bStr, 10);
+                const cNum = parseInt(cStr, 10);
+                const bObj = bibleBooksList[bNum - 1];
+                if (bObj && cNum) {
+                    modCandidate = {
+                        refStr: `${bObj.name} ${cNum}:1`,
+                        parsed: { bookObj: bObj, bookNum: bNum, bookName: bObj.name, chapter: cNum, startVerse: 1, endVerse: 1 }
+                    };
+                }
+            }
+
+            // 1. If explicit saved passageRef matches a modified chapter (or no other modified/title target overrides a stray Gen 1), use it
+            if (explicitCandidate) {
+                const expKey = `${explicitCandidate.parsed.bookNum}_${explicitCandidate.parsed.chapter}`;
+                const looksStaleGen1 = expKey === '1_1' && !modChapSet.has('1_1') && (titleCandidate || modCandidate);
+                if (!looksStaleGen1 && (modChapSet.size === 0 || modChapSet.has(expKey) || !titleCandidate)) {
+                    return explicitCandidate;
+                }
+            }
+
+            // 2. Reference embedded inside the project title
+            if (titleCandidate) return titleCandidate;
+
+            // 3. First modified chapter stored inside the project's thought-flow diagram
+            if (modCandidate) return modCandidate;
+
+            // 4. Fallback to explicit saved passageRef if present
+            if (explicitCandidate) return explicitCandidate;
+
             return null;
         }
 
         async function loadSelectedProject(skipInitialBundleRestore = false, isExplicitUserSwitch = false) {
+            const myLoadSeq = ++activeProjectLoadSeq;
+            if (isExplicitUserSwitch && typeof window.lfAllowExplicitNavigation === 'function') {
+                window.lfAllowExplicitNavigation(6000);
+            }
             let bestBundle = null;
             if (!hasRestoredInitialProfileOnce && !skipInitialBundleRestore) {
                 hasRestoredInitialProfileOnce = true;
@@ -12663,11 +12705,30 @@ function showContextMenu(x, y) {
 
             updateCorpusUIButtons();
             await loadScriptureIntoWorkspace(currentCorpusType, { silent: true, skipPassageScroll: true });
+            if (myLoadSeq !== activeProjectLoadSeq) return;
 
             if (resolvedTargetRef && resolvedTargetRef.parsed) {
-                requestAnimationFrame(() => {
+                const doJumpToProjectRef = () => {
+                    if (myLoadSeq !== activeProjectLoadSeq) return;
+                    if (isExplicitUserSwitch && typeof window.lfAllowExplicitNavigation === 'function') {
+                        window.lfAllowExplicitNavigation(4500);
+                    }
                     scrollToPassageInDocument(resolvedTargetRef.parsed, true);
-                });
+                };
+                requestAnimationFrame(doJumpToProjectRef);
+                if (isExplicitUserSwitch) {
+                    setTimeout(doJumpToProjectRef, 80);
+                }
+            }
+
+            if (isExplicitUserSwitch && globalSaveStatus) {
+                const openedLabel = projectTitle || 'Project';
+                globalSaveStatus.textContent = `Opened "${openedLabel}"`;
+                setTimeout(() => {
+                    if (globalSaveStatus && globalSaveStatus.textContent === `Opened "${openedLabel}"`) {
+                        globalSaveStatus.textContent = 'Auto-saved';
+                    }
+                }, 2000);
             }
         }
 
@@ -25037,6 +25098,7 @@ function showContextMenu(x, y) {
         explicitNavAllowedUntil = Date.now() + durationMs;
         if (document.body) document.body.classList.remove('lexflow-editing-active');
     }
+    window.lfAllowExplicitNavigation = allowExplicitNavigation;
 
     function markEditorInteraction() {
         hasUserInteractedWithEditor = true;
