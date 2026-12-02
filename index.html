@@ -7676,6 +7676,55 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             alignParallelScrollToMain(explicitVerseNum);
         }
 
+        function getVerseBlocksFast(bookNum, chapterNum, verseNum, hintBlock = null) {
+            if (!editor || !editor.children || editor.children.length === 0) return [];
+            const bTarget = parseInt(bookNum, 10);
+            const cTarget = parseInt(chapterNum, 10);
+            const vTarget = parseInt(verseNum, 10);
+            const matches = (el) =>
+                el &&
+                el.dataset &&
+                !el.classList.contains('lex-chapter-banner') &&
+                parseInt(el.dataset.bookNum, 10) === bTarget &&
+                parseInt(el.dataset.chapterNum, 10) === cTarget &&
+                parseInt(el.dataset.verseNum, 10) === vTarget;
+
+            const collectContiguous = (seed) => {
+                const out = [seed];
+                let prev = seed.previousElementSibling;
+                while (matches(prev)) { out.unshift(prev); prev = prev.previousElementSibling; }
+                let next = seed.nextElementSibling;
+                while (matches(next)) { out.push(next); next = next.nextElementSibling; }
+                return out;
+            };
+
+            if (matches(hintBlock)) {
+                return collectContiguous(hintBlock);
+            }
+
+            // O(log N) binary search across #flowEditor.children (15 steps for 31,102 verses!)
+            const children = editor.children;
+            const targetOrd = (bTarget * 1000000) + (cTarget * 1000) + vTarget;
+            let lo = 0, hi = children.length - 1;
+            while (lo <= hi) {
+                const mid = (lo + hi) >> 1;
+                const el = children[mid];
+                const eb = parseInt((el.dataset && el.dataset.bookNum) || '0', 10);
+                const ec = parseInt((el.dataset && el.dataset.chapterNum) || '0', 10);
+                const ev = el.classList.contains('lex-chapter-banner')
+                    ? 0
+                    : parseInt((el.dataset && el.dataset.verseNum) || '0', 10);
+                const ord = (eb * 1000000) + (ec * 1000) + ev;
+                if (ord === targetOrd && !el.classList.contains('lex-chapter-banner')) {
+                    return collectContiguous(el);
+                }
+                if (ord < targetOrd) lo = mid + 1;
+                else hi = mid - 1;
+            }
+            return [];
+        }
+        window.getVerseBlocksFast = getVerseBlocksFast;
+
         function alignParallelScrollToMain(explicitVerseNum = null) {
             if (!isParallelViewActive || !editor) return;
             const contentEl = document.getElementById('parallelOriginalContent');
@@ -7697,9 +7746,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             if (!rightVerseEl) return;
 
             // Find all left-pane clause blocks belonging to this same verse so multi-clause verses interpolate smoothly
-            const leftVerseBlocks = Array.from(editor.querySelectorAll(
-                `div[data-book-num="${bookNum}"][data-chapter-num="${chapNum}"][data-verse-num="${verseNum}"]:not(.lex-chapter-banner)`
-            ));
+            const leftVerseBlocks = getVerseBlocksFast(bookNum, chapNum, verseNum, anchorBlk);
             let fraction = 0;
             if (leftVerseBlocks.length > 0) {
                 const firstRect = leftVerseBlocks[0].getBoundingClientRect();
@@ -7751,9 +7798,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             const fraction = Math.min(1, Math.max(0, (rightReadingY - rvRect.top) / Math.max(1, rvRect.height)));
 
             const [bookNum, chapNum] = (currentParallelChapKey || '40_1').split('_');
-            const leftVerseBlocks = Array.from(editor.querySelectorAll(
-                `div[data-book-num="${bookNum}"][data-chapter-num="${chapNum}"][data-verse-num="${verseNum}"]:not(.lex-chapter-banner)`
-            ));
+            const leftVerseBlocks = getVerseBlocksFast(bookNum, chapNum, verseNum, null);
             if (leftVerseBlocks.length === 0) return;
 
             const firstLeftRect = leftVerseBlocks[0].getBoundingClientRect();
@@ -8879,9 +8924,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             const totalWords = Math.max(1, parseInt(tokEl.dataset.totalWords || '1', 10));
             const relPos = totalWords > 1 ? (wordIdx / (totalWords - 1)) : 0.5;
 
-            const verseBlocks = Array.from(editor.querySelectorAll(
-                `div[data-book-num="${bookNum}"][data-chapter-num="${chapterNum}"][data-verse-num="${verseNum}"]:not(.lex-chapter-banner)`
-            ));
+            const verseBlocks = getVerseBlocksFast(bookNum, chapterNum, verseNum, null);
             if (verseBlocks.length === 0) {
                 updateParallelHoverInfoBar('', tokEl);
                 return;
@@ -8998,9 +9041,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             const verseNum = parseInt(block.dataset.verseNum || '1', 10);
 
             // 2. Collect all words across all blocks of this verse in #flowEditor and find the exact word under (e.clientX, e.clientY)
-            const verseBlocks = Array.from(editor.querySelectorAll(
-                `div[data-book-num="${bookNum}"][data-chapter-num="${chapterNum}"][data-verse-num="${verseNum}"]:not(.lex-chapter-banner)`
-            ));
+            const verseBlocks = getVerseBlocksFast(bookNum, chapterNum, verseNum, block);
             if (verseBlocks.length === 0) verseBlocks.push(block);
 
             const wordTokenRegex = /[a-zA-Z0-9’'\u0300-\u036F\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF\uFB1D-\uFB4F-]+/g;
@@ -9252,9 +9293,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             const targetSurf = matchedTok.dataset.surface || '';
             const normTarget = isOt ? normalizeHebrewConsonants(targetSurf) : normalizeGreekWord(targetSurf);
 
-            const verseBlocks = Array.from(editor.querySelectorAll(
-                `div[data-book-num="${bookNum}"][data-chapter-num="${chapterNum}"][data-verse-num="${verseNum}"]:not(.lex-chapter-banner)`
-            ));
+            const verseBlocks = getVerseBlocksFast(bookNum, chapterNum, verseNum, null);
 
             const origCandidates = [];
             for (const blk of verseBlocks) {
@@ -9942,21 +9981,34 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                 }
                 const parallelContentEl = document.getElementById('parallelOriginalContent');
                 if (parallelContentEl) {
+                    let parScrollRaf = 0;
                     parallelContentEl.addEventListener('scroll', () => {
-                        try {
-                            alignMainScrollToParallel();
-                        } catch (err) {}
+                        if (parScrollRaf) return;
+                        parScrollRaf = requestAnimationFrame(() => {
+                            parScrollRaf = 0;
+                            try {
+                                alignMainScrollToParallel();
+                            } catch (err) {}
+                        });
                     }, { passive: true });
                 }
 
-                document.querySelector('main').addEventListener('scroll', () => {
-                    syncOverlayControls();
-                    if (isParallelViewActive && Date.now() >= parallelScrollLockUntil) {
-                        syncParallelOriginalPane(false).catch(() => {});
-                    }
-                    hideContextMenu();
-                    hideSemanticMenu();
-                }, { passive: true });
+                const mainScrollEl = document.querySelector('main');
+                if (mainScrollEl) {
+                    let mainScrollRaf = 0;
+                    mainScrollEl.addEventListener('scroll', () => {
+                        if (mainScrollRaf) return;
+                        mainScrollRaf = requestAnimationFrame(() => {
+                            mainScrollRaf = 0;
+                            if (!isTextFlowHidden) syncOverlayControls();
+                            if (isParallelViewActive && Date.now() >= parallelScrollLockUntil) {
+                                syncParallelOriginalPane(false).catch(() => {});
+                            }
+                            if (contextMenu && contextMenu.style.display === 'block') hideContextMenu();
+                            if (semanticMenu && semanticMenu.style.display === 'block') hideSemanticMenu();
+                        });
+                    }, { passive: true });
+                }
             }
         });
 
@@ -24322,15 +24374,19 @@ function showContextMenu(x, y) {
         }
     }
 
-    let autoSplitUiRaf = 0;
+    let autoSplitUiTimer = 0;
+    let lastAutoSplitCleanTs = 0;
     function scheduleRemoveAutoSplitAndSuggestions() {
-        if (autoSplitUiRaf) return;
-        autoSplitUiRaf = requestAnimationFrame(() => {
-            autoSplitUiRaf = 0;
+        if (autoSplitUiTimer) return;
+        const elapsed = Date.now() - lastAutoSplitCleanTs;
+        const delay = elapsed < 2000 ? (2000 - elapsed) : 140;
+        autoSplitUiTimer = setTimeout(() => {
+            autoSplitUiTimer = 0;
+            lastAutoSplitCleanTs = Date.now();
             removeAutoSplitClasses();
             removeAutoSplitUI();
             removeRelationshipSuggestionPills();
-        });
+        }, delay);
     }
 
     scrubDisabledStorage();
@@ -28569,14 +28625,26 @@ function showContextMenu(x, y) {
             ro.observe(ed);
         }
 
+        const isNoiseTouchMutationTarget = (t) => {
+            if (!t || t.nodeType !== 1) return true;
+            if (t.id === 'englishHoverHighlightBox' || t.id === 'lfQuickToast' || t.id === 'parallelHoverInfoBar') return true;
+            if (t.classList && (t.classList.contains('orig-word-token') || t.classList.contains('lf-cf-inline-badge') || t.classList.contains('lf-tap-pressed'))) return true;
+            if (t.closest && t.closest('#parallelOriginalPane, #lfLongPressLexPopover, #lfTabletActionBar, #lfCursorOverlay, #lfCursorMiniPill')) return true;
+            return false;
+        };
+
         const mainEl = getMainScroller();
         if (mainEl && typeof MutationObserver !== 'undefined') {
             const obs = new MutationObserver((mutations) => {
                 if (pinnedAnchor && Date.now() < pinnedAnchorUntil) restorePinnedAnchor();
-                scheduleRemoveAutoSplitAndSuggestions();
-                if (isFixingLines) return;
+                const meaningful = mutations.filter((m) => !isNoiseTouchMutationTarget(m.target));
+                if (meaningful.length === 0) return;
+                if (meaningful.some((m) => m.addedNodes && m.addedNodes.length > 0)) {
+                    scheduleRemoveAutoSplitAndSuggestions();
+                }
+                if (isFixingLines || document.body.classList.contains('hide-text-flow')) return;
                 const curEd = getEditor();
-                const shouldRun = mutations.some((m) => {
+                const shouldRun = meaningful.some((m) => {
                     const t = m.target;
                     if (!t) return false;
                     if (t.tagName && /^(svg|path|line|polyline|rect|g|canvas)$/i.test(t.tagName)) return true;
@@ -28596,8 +28664,8 @@ function showContextMenu(x, y) {
         if (document.body && typeof MutationObserver !== 'undefined') {
             const uiObs = new MutationObserver((mutations) => {
                 if (pinnedAnchor && Date.now() < pinnedAnchorUntil) restorePinnedAnchor();
-                const hasAdditions = mutations.some((m) => m.addedNodes && m.addedNodes.length > 0);
-                if (hasAdditions) scheduleRemoveAutoSplitAndSuggestions();
+                const hasMeaningfulAdd = mutations.some((m) => m.addedNodes && m.addedNodes.length > 0 && !isNoiseTouchMutationTarget(m.target));
+                if (hasMeaningfulAdd) scheduleRemoveAutoSplitAndSuggestions();
             });
             uiObs.observe(document.body, { childList: true, subtree: true });
         }
@@ -32587,12 +32655,17 @@ function showContextMenu(x, y) {
         }, true);
 
         if (document.body && typeof MutationObserver !== 'undefined') {
+            let lxxConnTimer = 0;
             const obs = new MutationObserver(() => {
-                const ov = document.getElementById('lfOtExpOverlay');
-                if (ov && ov.classList.contains('open')) hydrateOtComparisonModal();
-                injectLxxKudosCredit();
+                if (lxxConnTimer) return;
+                lxxConnTimer = setTimeout(() => {
+                    lxxConnTimer = 0;
+                    const ov = document.getElementById('lfOtExpOverlay');
+                    if (ov && ov.classList.contains('open')) hydrateOtComparisonModal();
+                    injectLxxKudosCredit();
+                }, 260);
             });
-            obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+            obs.observe(document.body, { childList: true, subtree: false });
         }
     }
 
@@ -33844,11 +33917,16 @@ function showContextMenu(x, y) {
         injectCatssKudosCard();
 
         if (document.body && typeof MutationObserver !== 'undefined') {
+            let catssObsTimer = 0;
             const obs = new MutationObserver(() => {
-                injectDrawerCatssControls();
-                injectCatssKudosCard();
+                if (catssObsTimer) return;
+                catssObsTimer = setTimeout(() => {
+                    catssObsTimer = 0;
+                    injectDrawerCatssControls();
+                    injectCatssKudosCard();
+                }, 320);
             });
-            obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+            obs.observe(document.body, { childList: true, subtree: false });
         }
     }
 
@@ -33997,10 +34075,15 @@ function showContextMenu(x, y) {
         }, true);
 
         if (document.body && typeof MutationObserver !== 'undefined') {
+            let natKudosTimer = 0;
             const obs = new MutationObserver(() => {
-                if (!document.getElementById('lfKudosLxxCardNative')) injectNativeKudosCards();
+                if (natKudosTimer || document.getElementById('lfKudosLxxCardNative')) return;
+                natKudosTimer = setTimeout(() => {
+                    natKudosTimer = 0;
+                    if (!document.getElementById('lfKudosLxxCardNative')) injectNativeKudosCards();
+                }, 350);
             });
-            obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+            obs.observe(document.body, { childList: true, subtree: false });
         }
     }
 
@@ -34196,10 +34279,15 @@ function showContextMenu(x, y) {
         }, true);
 
         if (document.body && typeof MutationObserver !== 'undefined') {
+            let mtLinkTimer = 0;
             const obs = new MutationObserver(() => {
-                if (!document.getElementById(LINK_ID)) injectMtLxxToolsLink();
+                if (mtLinkTimer || document.getElementById(LINK_ID)) return;
+                mtLinkTimer = setTimeout(() => {
+                    mtLinkTimer = 0;
+                    if (!document.getElementById(LINK_ID)) injectMtLxxToolsLink();
+                }, 350);
             });
-            obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+            obs.observe(document.body, { childList: true, subtree: false });
         }
     }
 
@@ -36652,7 +36740,15 @@ function showContextMenu(x, y) {
         setTimeout(runDecorators, 300);
 
         if (document.body && typeof MutationObserver !== 'undefined') {
-            const obs = new MutationObserver(() => runDecorators());
+            let lsjDecTimer = 0;
+            const obs = new MutationObserver((muts) => {
+                if (lsjDecTimer) return;
+                if (muts.every((m) => m.target && m.target.closest && m.target.closest('#flowEditor, #parallelOriginalPane, #englishHoverHighlightBox, #lfTabletActionBar'))) return;
+                lsjDecTimer = setTimeout(() => {
+                    lsjDecTimer = 0;
+                    runDecorators();
+                }, 220);
+            });
             obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
         }
     }
@@ -37265,10 +37361,12 @@ function showContextMenu(x, y) {
         }, true);
         if (document.body && typeof MutationObserver !== 'undefined') {
             const obs = new MutationObserver((muts) => {
+                const modal = document.getElementById('otInNtComparisonModal');
+                if (!modal || modal.classList.contains('hidden')) return;
                 if (muts.every((m) => m.target && m.target.closest && m.target.closest(`#${CARD_ID}`))) return;
                 scheduleCheck();
             });
-            obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+            obs.observe(document.body, { childList: true, subtree: true });
         }
     }
 
@@ -37930,8 +38028,8 @@ function showContextMenu(x, y) {
     	<script src="./js/lexflow-phase1.js"></script>
 	<script src="./js/lexflow-phase2-dock.js"></script>
 	<script src="./js/lexflow-phase3-exegesis.js"></script>
-   	<script src="./js/lexflow-phase4-export.js"></script>
-	<script src="./js/lexflow-tablet-mode.js"></script>
+   	<script src="./js/lexflow-phase4-export.js?v=2"></script>
+	<script src="./js/lexflow-tablet-mode.js?v=10"></script>
 	<script src="./js/lexflow-fix.js"></script>
 	<script src="./js/lexflow-church-fathers.js?v=3"></script>
 
