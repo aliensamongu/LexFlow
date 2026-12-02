@@ -1,5 +1,5 @@
 /* ============================================================================
- * LexFlow Native Tablet Engine (v12 — Native Swipe-Down/Up Top Drawer + Zero-Reflow 60fps Touch Engine — js/lexflow-tablet-mode.js)
+ * LexFlow Native Tablet Engine (v13 — Native 2-Finger Pinch-to-Zoom + Swipe-Down/Up Top Drawer + 60fps Touch — js/lexflow-tablet-mode.js)
  * Built for Galaxy Tab / Android Tablets & iPadOS to feel like a native app!
  *
  * Fixes & Native Upgrades in v9:
@@ -40,7 +40,8 @@
 (function () {
     'use strict';
 
-    if (window.__lfTabletModeV12Loaded) return;
+    if (window.__lfTabletModeV13Loaded) return;
+    window.__lfTabletModeV13Loaded = true;
     window.__lfTabletModeV12Loaded = true;
     window.__lfTabletModeV11Loaded = true;
     window.__lfTabletModeV10Loaded = true;
@@ -107,7 +108,14 @@
         cursorBlock: null,
         cursorNode: null,
         cursorOffset: 0,
-        cursorRect: null
+        cursorRect: null,
+        // Native 2-finger text pinch-to-zoom state (per reading pane)
+        zoomMain: Math.max(0.75, Math.min(2.0, parseFloat(localStorage.getItem('lexflow_tablet_zoom_main') || '1') || 1)),
+        zoomParallel: Math.max(0.75, Math.min(2.0, parseFloat(localStorage.getItem('lexflow_tablet_zoom_parallel') || '1') || 1)),
+        zoomLxx: Math.max(0.75, Math.min(2.0, parseFloat(localStorage.getItem('lexflow_tablet_zoom_lxx') || '1') || 1)),
+        pinchActive: false,
+        pinchUntil: 0,
+        lastPinchTarget: 'main'
     };
 
     if (state.isTouch) document.documentElement.classList.add('lf-touch-device');
@@ -1064,6 +1072,78 @@
             justify-content: center;
             flex-shrink: 0;
             margin-top: 1px;
+        }
+
+        /* =====================================================================
+           F. NATIVE 2-FINGER TEXT PINCH-TO-ZOOM (REFLOWS TEXT LIKE KINDLE/LOGOS)
+           ===================================================================== */
+        html.lf-touch-device #flowEditor > p,
+        html.lf-touch-device #flowEditor > div:not(.lex-chapter-banner),
+        html.lf-touch-device #flowEditor > blockquote {
+            font-size: calc(1.15rem * var(--lf-zoom-main, 1)) !important;
+        }
+        html.lf-touch-device #flowEditor > .lex-chapter-banner {
+            font-size: calc(1.05rem * var(--lf-zoom-main, 1)) !important;
+        }
+        html.lf-touch-device body.hide-text-flow #flowEditor > div[data-verse-head="true"]::before {
+            font-size: calc(0.75rem * var(--lf-zoom-main, 1)) !important;
+        }
+
+        html.lf-touch-device #parallelOriginalContent.text-2xl {
+            font-size: calc(1.5rem * var(--lf-zoom-parallel, 1)) !important;
+        }
+        html.lf-touch-device #parallelOriginalContent.text-xl {
+            font-size: calc(1.25rem * var(--lf-zoom-parallel, 1)) !important;
+        }
+        html.lf-touch-device #parallelOriginalContent .parallel-vnum {
+            font-size: calc(0.78rem * var(--lf-zoom-parallel, 1)) !important;
+        }
+
+        html.lf-touch-device #lfLxxDrawer .lf-lxx-grk {
+            font-size: calc(17.5px * var(--lf-zoom-lxx, 1)) !important;
+        }
+        html.lf-touch-device #lfLxxDrawer .lf-lxx-gloss-inline {
+            font-size: calc(10.5px * var(--lf-zoom-lxx, 1)) !important;
+            max-width: calc(112px * var(--lf-zoom-lxx, 1)) !important;
+        }
+        html.lf-touch-device #lfLxxDrawer .lf-lxx-morph-inline {
+            font-size: calc(9px * var(--lf-zoom-lxx, 1)) !important;
+        }
+        html.lf-touch-device #lfLxxDrawer .lf-lxx-vnum {
+            font-size: calc(10.5px * var(--lf-zoom-lxx, 1)) !important;
+        }
+
+        #lfPinchZoomHud {
+            position: fixed;
+            top: calc(64px + env(safe-area-inset-top, 0px));
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 2147483545;
+            display: none;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.94);
+            color: #ffffff;
+            border: 1.5px solid rgba(129, 140, 248, 0.55);
+            box-shadow: 0 10px 26px rgba(15, 23, 42, 0.34);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-size: 12px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        #lfPinchZoomHud.visible { display: inline-flex; }
+        #lfPinchZoomResetBtn {
+            padding: 2px 9px;
+            border-radius: 999px;
+            border: none;
+            background: #4f46e5;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+            touch-action: manipulation;
         }
     `;
     document.head.appendChild(styleEl);
@@ -2203,7 +2283,7 @@
                     if (!parDownTok || (e.pointerType !== 'touch' && e.pointerType !== 'pen')) return;
                     const tok = parDownTok;
                     parDownTok = null;
-                    if (state.longPressActive || Date.now() < state.longPressUntil) return;
+                    if (state.pinchActive || Date.now() < state.pinchUntil || state.longPressActive || Date.now() < state.longPressUntil) return;
                     if (Date.now() - parDownTs > 360) return;
                     if (Math.hypot(e.clientX - parDownX, e.clientY - parDownY) > 10) return;
 
@@ -2235,7 +2315,7 @@
                 parallelContent.addEventListener('click', (e) => {
                     const tok = e.target && e.target.closest && e.target.closest('.orig-word-token');
                     if (!tok) return;
-                    if (Date.now() < parHandledUntil || state.longPressActive || Date.now() < state.longPressUntil) {
+                    if (Date.now() < parHandledUntil || state.pinchActive || Date.now() < state.pinchUntil || state.longPressActive || Date.now() < state.longPressUntil) {
                         e.preventDefault();
                         e.stopImmediatePropagation();
                     }
@@ -2269,7 +2349,7 @@
                 if (!edDownBlk || (e.pointerType !== 'touch' && e.pointerType !== 'pen')) return;
                 const blk = edDownBlk;
                 edDownBlk = null;
-                if (state.longPressActive || Date.now() < state.longPressUntil) return;
+                if (state.pinchActive || Date.now() < state.pinchUntil || state.longPressActive || Date.now() < state.longPressUntil) return;
                 if (Date.now() - edDownTs > 360) return;
                 if (Math.hypot(e.clientX - edDownX, e.clientY - edDownY) > 10) return;
 
@@ -2293,7 +2373,7 @@
                 if (e.target && e.target.closest && e.target.closest('.lf-cf-inline-badge, .ot-in-nt-inline-badge, button, a')) return;
                 const blk = e.target && e.target.closest && e.target.closest('div[data-book-num][data-chapter-num][data-verse-num]:not(.lex-chapter-banner)');
                 if (!blk) return;
-                if (state.longPressActive || Date.now() < state.longPressUntil) { hideAllHandles(); return; }
+                if (state.pinchActive || Date.now() < state.pinchUntil || state.longPressActive || Date.now() < state.longPressUntil) { hideAllHandles(); return; }
                 setActiveBlock(blk);
                 if (isFlowModeOn() && state.handlesEnabled && state.readLock) {
                     dropCursorHandleAtTap(blk, e.clientX, e.clientY);
@@ -2692,6 +2772,7 @@
 
             container.addEventListener('pointerdown', (e) => {
                 if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+                if (state.pinchActive || Date.now() < state.pinchUntil) { cancelTimer(); return; }
                 if (e.target && e.target.closest && e.target.closest('button, a, .lf-cf-inline-badge, .ot-in-nt-inline-badge')) return;
                 startX = e.clientX;
                 startY = e.clientY;
@@ -2702,6 +2783,7 @@
 
                 pressTimer = setTimeout(() => {
                     pressTimer = 0;
+                    if (state.pinchActive || Date.now() < state.pinchUntil) return;
                     didLongPress = true;
                     state.longPressActive = true;
                     state.longPressUntil = Date.now() + 1200;
@@ -2737,7 +2819,10 @@
 
             container.addEventListener('pointermove', (e) => {
                 if (!pressTimer) return;
-                if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) cancelTimer();
+                if (state.pinchActive || Math.hypot(e.clientX - startX, e.clientY - startY) > 10) cancelTimer();
+            }, { passive: true });
+            container.addEventListener('touchstart', (e) => {
+                if (e.touches && e.touches.length >= 2) cancelTimer();
             }, { passive: true });
 
             const onEnd = () => {
@@ -3156,7 +3241,264 @@
     window.lfInstallApp = handleInstallAppClick;
 
     // -------------------------------------------------------------------------
-    // 12. INITIALIZATION
+    // 12. NATIVE 2-FINGER PINCH-TO-ZOOM ENGINE (ZERO 1-FINGER SCROLL OVERHEAD!)
+    //     - Dynamically binds `{ passive: false }` touchmove ONLY during 2-finger pinch
+    //     - Independently scales Main Bible Text, Side-by-Side Original, or Tagged LXX
+    //     - Re-anchors the verse between your fingers so text never jumps on zoom!
+    // -------------------------------------------------------------------------
+    let pinchHudTimer = 0;
+
+    function applyPaneZoomScale(target, scale, persist = false) {
+        const clamped = Math.round(Math.max(0.75, Math.min(2.0, scale)) * 100) / 100;
+        if (target === 'parallel') {
+            state.zoomParallel = clamped;
+            document.documentElement.style.setProperty('--lf-zoom-parallel', String(clamped));
+            if (persist) try { localStorage.setItem('lexflow_tablet_zoom_parallel', String(clamped)); } catch (e) {}
+        } else if (target === 'lxx') {
+            state.zoomLxx = clamped;
+            document.documentElement.style.setProperty('--lf-zoom-lxx', String(clamped));
+            if (persist) try { localStorage.setItem('lexflow_tablet_zoom_lxx', String(clamped)); } catch (e) {}
+        } else {
+            state.zoomMain = clamped;
+            document.documentElement.style.setProperty('--lf-zoom-main', String(clamped));
+            if (persist) try { localStorage.setItem('lexflow_tablet_zoom_main', String(clamped)); } catch (e) {}
+        }
+        return clamped;
+    }
+
+    function ensurePinchZoomHud() {
+        let hud = document.getElementById('lfPinchZoomHud');
+        if (hud) return hud;
+        hud = document.createElement('div');
+        hud.id = 'lfPinchZoomHud';
+        hud.innerHTML = `
+            <span id="lfPinchZoomHudText">Text · 100%</span>
+            <button type="button" id="lfPinchZoomResetBtn" title="Reset text size to 100%">Reset</button>
+        `;
+        document.body.appendChild(hud);
+        hud.querySelector('#lfPinchZoomResetBtn').addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const tgt = state.lastPinchTarget || 'main';
+            const scroller = getPinchScrollerForTarget(tgt);
+            const anchor = findAnchorElementAtY(tgt, window.innerHeight * 0.35);
+            const prevTop = anchor ? anchor.getBoundingClientRect().top : null;
+
+            applyPaneZoomScale(tgt, 1.0, true);
+            if (scroller && anchor && prevTop !== null) {
+                const delta = anchor.getBoundingClientRect().top - prevTop;
+                if (Math.abs(delta) > 0.5) scroller.scrollTop += delta;
+            }
+            if (tgt === 'main' && isFlowModeOn() && typeof window.syncOverlayControls === 'function') {
+                requestAnimationFrame(() => window.syncOverlayControls());
+            }
+            showPinchZoomHud(tgt, 1.0, 1100);
+        });
+        return hud;
+    }
+
+    function showPinchZoomHud(target, scale, autoHideMs = 2200) {
+        const hud = ensurePinchZoomHud();
+        state.lastPinchTarget = target;
+        const pct = Math.round(scale * 100);
+        const label = target === 'parallel' ? 'Original' : (target === 'lxx' ? 'LXX' : 'Text');
+        const txt = hud.querySelector('#lfPinchZoomHudText');
+        const resetBtn = hud.querySelector('#lfPinchZoomResetBtn');
+        if (txt) txt.textContent = `${label} · ${pct}%`;
+        if (resetBtn) resetBtn.style.display = (pct === 100) ? 'none' : 'inline-block';
+        hud.classList.add('visible');
+
+        clearTimeout(pinchHudTimer);
+        if (autoHideMs > 0) {
+            pinchHudTimer = setTimeout(() => {
+                hud.classList.remove('visible');
+            }, autoHideMs);
+        }
+    }
+
+    function getPinchScrollerForTarget(target) {
+        if (target === 'parallel') return document.getElementById('parallelOriginalContent');
+        if (target === 'lxx') return document.querySelector('#lfLxxDrawer .lf-lxx-body');
+        return document.querySelector('main');
+    }
+
+    function findAnchorElementAtY(target, clientY) {
+        if (target === 'parallel') {
+            const content = document.getElementById('parallelOriginalContent');
+            if (!content) return null;
+            const blocks = content.querySelectorAll('.parallel-verse-block');
+            for (let i = 0; i < blocks.length; i++) {
+                const r = blocks[i].getBoundingClientRect();
+                if (r.bottom >= clientY) return blocks[i];
+            }
+            return blocks[0] || null;
+        }
+        if (target === 'lxx') {
+            const body = document.querySelector('#lfLxxDrawer .lf-lxx-body');
+            if (!body) return null;
+            const rows = body.querySelectorAll('.lf-lxx-verse-row');
+            for (let i = 0; i < rows.length; i++) {
+                const r = rows[i].getBoundingClientRect();
+                if (r.bottom >= clientY) return rows[i];
+            }
+            return rows[0] || null;
+        }
+        // Main Bible text: O(log N) binary search across #flowEditor.children!
+        const ed = document.getElementById('flowEditor');
+        if (!ed || !ed.children.length) return null;
+        const children = ed.children;
+        let lo = 0, hi = children.length - 1, idx = 0;
+        while (lo <= hi) {
+            const mid = (lo + hi) >> 1;
+            if (children[mid].getBoundingClientRect().bottom < clientY) {
+                lo = mid + 1;
+            } else {
+                idx = mid;
+                hi = mid - 1;
+            }
+        }
+        return children[idx] || null;
+    }
+
+    function detectPinchTarget(t0, t1) {
+        const checkEl = (el) => {
+            if (!el || !el.closest) return null;
+            if (el.closest('#lfLxxDrawer')) return 'lxx';
+            if (el.closest('#parallelOriginalPane')) return 'parallel';
+            if (el.closest('#flowEditor, main')) return 'main';
+            return null;
+        };
+        const a = checkEl(t0.target);
+        if (a) return a;
+        const b = checkEl(t1.target);
+        if (b) return b;
+        const midEl = document.elementFromPoint((t0.clientX + t1.clientX) / 2, (t0.clientY + t1.clientY) / 2);
+        return checkEl(midEl);
+    }
+
+    function installNativePinchZoomEngine() {
+        // Restore any saved zoom scales immediately on startup
+        applyPaneZoomScale('main', state.zoomMain, false);
+        applyPaneZoomScale('parallel', state.zoomParallel, false);
+        applyPaneZoomScale('lxx', state.zoomLxx, false);
+
+        if (!state.isTouch) return;
+
+        let pinchTarget = null;
+        let pinchScroller = null;
+        let pinchAnchorEl = null;
+        let pinchAnchorStartTop = 0;
+        let pinchStartDist = 0;
+        let pinchStartScale = 1;
+        let pinchRaf = 0;
+        let pendingScale = 1;
+
+        const onPinchMove = (e) => {
+            if (!state.pinchActive || !e.touches || e.touches.length < 2) return;
+            e.preventDefault();
+            const t0 = e.touches[0], t1 = e.touches[1];
+            const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+            if (!pinchStartDist || dist < 10) return;
+
+            const rawScale = pinchStartScale * (dist / pinchStartDist);
+            pendingScale = Math.round(Math.max(0.75, Math.min(2.0, rawScale)) * 100) / 100;
+
+            if (!pinchRaf) {
+                pinchRaf = requestAnimationFrame(() => {
+                    pinchRaf = 0;
+                    if (!state.pinchActive || !pinchTarget) return;
+                    const applied = applyPaneZoomScale(pinchTarget, pendingScale, false);
+                    if (pinchScroller && pinchAnchorEl && pinchAnchorEl.isConnected) {
+                        const delta = pinchAnchorEl.getBoundingClientRect().top - pinchAnchorStartTop;
+                        if (Math.abs(delta) > 0.5) {
+                            pinchScroller.scrollTop += delta;
+                        }
+                    }
+                    showPinchZoomHud(pinchTarget, applied, 0);
+                });
+            }
+        };
+
+        const endPinch = (e) => {
+            if (!state.pinchActive) return;
+            if (e && e.touches && e.touches.length >= 2) return;
+
+            window.removeEventListener('touchmove', onPinchMove, { capture: true });
+            window.removeEventListener('touchend', endPinch, { capture: true });
+            window.removeEventListener('touchcancel', endPinch, { capture: true });
+
+            if (pinchRaf) { cancelAnimationFrame(pinchRaf); pinchRaf = 0; }
+
+            const finalTarget = pinchTarget;
+            const finalScale = finalTarget === 'parallel'
+                ? state.zoomParallel
+                : (finalTarget === 'lxx' ? state.zoomLxx : state.zoomMain);
+
+            if (finalTarget) {
+                applyPaneZoomScale(finalTarget, finalScale, true);
+                showPinchZoomHud(finalTarget, finalScale, 2200);
+                if (finalTarget === 'main' && isFlowModeOn() && typeof window.syncOverlayControls === 'function') {
+                    requestAnimationFrame(() => window.syncOverlayControls());
+                }
+            }
+
+            state.pinchActive = false;
+            state.pinchUntil = Date.now() + 450;
+            pinchTarget = null;
+            pinchScroller = null;
+            pinchAnchorEl = null;
+        };
+
+        // Single passive touchstart listener: ZERO cost during normal 1-finger scrolling!
+        document.addEventListener('touchstart', (e) => {
+            if (!e.touches || e.touches.length !== 2) return;
+            const t0 = e.touches[0], t1 = e.touches[1];
+            const target = detectPinchTarget(t0, t1);
+            if (!target) return;
+
+            const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+            if (dist < 16) return;
+
+            state.pinchActive = true;
+            state.pinchUntil = Date.now() + 800;
+            pinchTarget = target;
+            pinchScroller = getPinchScrollerForTarget(target);
+            pinchStartDist = dist;
+            pinchStartScale = target === 'parallel'
+                ? state.zoomParallel
+                : (target === 'lxx' ? state.zoomLxx : state.zoomMain);
+
+            const midY = (t0.clientY + t1.clientY) / 2;
+            pinchAnchorEl = findAnchorElementAtY(target, midY);
+            pinchAnchorStartTop = pinchAnchorEl ? pinchAnchorEl.getBoundingClientRect().top : midY;
+
+            // Hide popovers/highlight box cleanly while resizing text
+            hideLongPressPopover();
+            hideAllHandles();
+            const hoverBox = document.getElementById('englishHoverHighlightBox');
+            if (hoverBox) hoverBox.style.display = 'none';
+
+            showPinchZoomHud(target, pinchStartScale, 0);
+
+            window.addEventListener('touchmove', onPinchMove, { passive: false, capture: true });
+            window.addEventListener('touchend', endPinch, { passive: true, capture: true });
+            window.addEventListener('touchcancel', endPinch, { passive: true, capture: true });
+        }, { passive: true, capture: true });
+
+        window.lfResetTabletZoom = (target = 'all') => {
+            if (target === 'all') {
+                applyPaneZoomScale('main', 1, true);
+                applyPaneZoomScale('parallel', 1, true);
+                applyPaneZoomScale('lxx', 1, true);
+            } else {
+                applyPaneZoomScale(target, 1, true);
+            }
+            showToast('Text zoom reset to 100%');
+        };
+    }
+
+    // -------------------------------------------------------------------------
+    // 13. INITIALIZATION
     // -------------------------------------------------------------------------
     function initTabletEngine() {
         syncOrientationClass();
@@ -3173,6 +3515,7 @@
         setBottomBarCollapsed(state.bottomBarCollapsed);
         installModeAndResearchSync();
         installLongPressHandler();
+        installNativePinchZoomEngine();
 
         if (!enhanceStudyDockForTouch()) {
             let tries = 0;
