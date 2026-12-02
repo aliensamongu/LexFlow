@@ -1,5 +1,5 @@
 /* ============================================================================
- * LexFlow Native Tablet Engine (v10 — 0ms PointerUp Tap + Zero-Lag GPU — js/lexflow-tablet-mode.js)
+ * LexFlow Native Tablet Engine (v11 — Always-Visible Sign-In/Sync + Tools + More Bar — 0ms PointerUp Tap + Zero-Lag GPU — js/lexflow-tablet-mode.js)
  * Built for Galaxy Tab / Android Tablets & iPadOS to feel like a native app!
  *
  * Fixes & Native Upgrades in v9:
@@ -40,7 +40,8 @@
 (function () {
     'use strict';
 
-    if (window.__lfTabletModeV10Loaded) return;
+    if (window.__lfTabletModeV11Loaded) return;
+    window.__lfTabletModeV11Loaded = true;
     window.__lfTabletModeV10Loaded = true;
     window.__lfTabletModeV9Loaded = true;
     window.__lfTabletModeLoaded = true;
@@ -763,13 +764,31 @@
         /* =====================================================================
            E. COMPACT TOP BAR, FLOATING TABLET QUICK BAR & NATIVE LONG-PRESS MENU
            ===================================================================== */
-        #lfTopMoreBtn, #lfBottomBarCollapseBtn, #lfBottomBarExpandChip { display: none; }
-        html.lf-touch-device #lfTopMoreBtn { display: inline-flex; align-items: center; gap: 4px; }
+        #lfTopMoreBtn, #lfTabletAccountBtn, #lfBottomBarCollapseBtn, #lfBottomBarExpandChip { display: none; }
+        html.lf-touch-device #lfTopMoreBtn,
+        html.lf-touch-device #lfTabletAccountBtn,
+        html.lf-touch-device #sidebarToggleBtn {
+            display: inline-flex !important;
+            align-items: center;
+            gap: 5px;
+        }
+        html.lf-touch-device #lfTabletAccountBtn {
+            margin-left: auto !important;
+        }
+        html.lf-touch-device #topAccountStatusLabel {
+            display: inline !important;
+        }
 
-        html.lf-touch-device:not(.lf-top-expanded) header > div > .glass-control { display: none !important; }
-        html.lf-touch-device:not(.lf-top-expanded) header > div:first-child > button:not(#sidebarToggleBtn):not(#lfTopMoreBtn) { display: none !important; }
+        /* Only collapse the secondary search/translation bar & extra buttons — NEVER hide Tools, Sign In/Sync, or More! */
+        html.lf-touch-device:not(.lf-top-expanded) header > div:not(:first-child) > .glass-control { display: none !important; }
+        html.lf-touch-device:not(.lf-top-expanded) header > div:first-child > button:not(#sidebarToggleBtn):not(#lfTopMoreBtn):not(#lfTabletAccountBtn) { display: none !important; }
         html.lf-touch-device:not(.lf-top-expanded) header { padding: 6px 10px !important; gap: 6px !important; }
-        html.lf-touch-device:not(.lf-top-expanded) header > div:first-child { width: auto !important; flex: 1 1 auto !important; justify-content: flex-start !important; }
+        html.lf-touch-device:not(.lf-top-expanded) header > div:first-child { width: 100% !important; flex: 1 1 100% !important; justify-content: flex-start !important; }
+
+        /* Prevent "Auto-saved" badge from colliding with "Tagged LXX" on portrait tablet sub-bar */
+        @media (max-width: 900px) {
+            html.lf-touch-device #saveStatus { display: none !important; }
+        }
 
         #lfTabletActionBar {
             position: fixed;
@@ -2694,21 +2713,74 @@
         }
     }
 
+    function syncTabletAccountPillLabel() {
+        const pill = document.getElementById('lfTabletAccountBtn');
+        if (!pill) return;
+        let signedInName = '';
+        try {
+            const rawAcct = localStorage.getItem('lexflow_sql_account_v1');
+            if (rawAcct) {
+                const parsed = JSON.parse(rawAcct);
+                if (parsed && parsed.email) signedInName = String(parsed.email).split('@')[0];
+            }
+        } catch (e) {}
+        if (!signedInName) {
+            const topLbl = document.getElementById('topAccountStatusLabel');
+            const txt = topLbl ? (topLbl.textContent || '').trim() : '';
+            if (txt && !/settings|sign\s*in/i.test(txt)) signedInName = txt;
+        }
+        if (signedInName) {
+            const shortName = signedInName.length > 14 ? signedInName.slice(0, 13) + '…' : signedInName;
+            pill.innerHTML = `<i class="fa-solid fa-cloud-arrow-up text-[11px] text-emerald-600 dark:text-emerald-400"></i><span>${shortName}</span>`;
+            pill.title = `Signed in as ${signedInName} — Tap for Cloud Sync & Settings`;
+        } else {
+            pill.innerHTML = `<i class="fa-solid fa-right-to-bracket text-[11px] text-indigo-500"></i><span>Sign In / Sync</span>`;
+            pill.title = 'Sign in to sync your projects, notes & themes across devices';
+        }
+    }
+
     function injectCompactTopMenuToggle() {
         if (!state.isTouch) return;
         const header = document.querySelector('header');
         const leftGroup = header && header.firstElementChild;
-        if (!leftGroup || document.getElementById('lfTopMoreBtn')) return;
+        if (!leftGroup) return;
 
-        const moreBtn = document.createElement('button');
-        moreBtn.type = 'button';
-        moreBtn.id = 'lfTopMoreBtn';
-        moreBtn.className = 'glass-control px-2.5 py-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer';
-        moreBtn.title = 'Expand or collapse extra header controls';
-        moreBtn.innerHTML = `<i class="fa-solid fa-chevron-down text-[10px]"></i><span>More</span>`;
-        moreBtn.addEventListener('click', (e) => { e.stopPropagation(); setTopBarExpanded(!state.topBarExpanded); });
-        leftGroup.appendChild(moreBtn);
-        setTopBarExpanded(false);
+        if (!document.getElementById('lfTabletAccountBtn')) {
+            const acctBtn = document.createElement('button');
+            acctBtn.type = 'button';
+            acctBtn.id = 'lfTabletAccountBtn';
+            acctBtn.className = 'glass-control px-2.5 py-1.5 text-xs font-bold text-gray-800 dark:text-gray-100 cursor-pointer';
+            acctBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (typeof window.openSettingsModal === 'function') {
+                    window.openSettingsModal();
+                } else {
+                    const topSet = document.getElementById('topSettingsBtn');
+                    if (topSet) topSet.click();
+                }
+            });
+            leftGroup.appendChild(acctBtn);
+            syncTabletAccountPillLabel();
+
+            // Keep tablet Sign In / Sync pill automatically updated whenever account state changes
+            const topLbl = document.getElementById('topAccountStatusLabel');
+            if (topLbl && typeof MutationObserver !== 'undefined') {
+                new MutationObserver(syncTabletAccountPillLabel).observe(topLbl, { childList: true, characterData: true, subtree: true });
+            }
+            setTimeout(syncTabletAccountPillLabel, 1200);
+        }
+
+        if (!document.getElementById('lfTopMoreBtn')) {
+            const moreBtn = document.createElement('button');
+            moreBtn.type = 'button';
+            moreBtn.id = 'lfTopMoreBtn';
+            moreBtn.className = 'glass-control px-2.5 py-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer';
+            moreBtn.title = 'Show or hide Passage Jump, Translation, Search & Extra Tools';
+            moreBtn.innerHTML = `<i class="fa-solid fa-chevron-down text-[10px]"></i><span>More</span>`;
+            moreBtn.addEventListener('click', (e) => { e.stopPropagation(); setTopBarExpanded(!state.topBarExpanded); });
+            leftGroup.appendChild(moreBtn);
+            setTopBarExpanded(false);
+        }
     }
 
     function injectTurboToggleButton() {
