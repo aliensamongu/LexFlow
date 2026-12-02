@@ -1,5 +1,5 @@
 /* ============================================================================
- * LexFlow Native Tablet Engine (v11 — Always-Visible Sign-In/Sync + Tools + More Bar — 0ms PointerUp Tap + Zero-Lag GPU — js/lexflow-tablet-mode.js)
+ * LexFlow Native Tablet Engine (v12 — Native Swipe-Down/Up Top Drawer + Zero-Reflow 60fps Touch Engine — js/lexflow-tablet-mode.js)
  * Built for Galaxy Tab / Android Tablets & iPadOS to feel like a native app!
  *
  * Fixes & Native Upgrades in v9:
@@ -40,7 +40,8 @@
 (function () {
     'use strict';
 
-    if (window.__lfTabletModeV11Loaded) return;
+    if (window.__lfTabletModeV12Loaded) return;
+    window.__lfTabletModeV12Loaded = true;
     window.__lfTabletModeV11Loaded = true;
     window.__lfTabletModeV10Loaded = true;
     window.__lfTabletModeV9Loaded = true;
@@ -149,13 +150,18 @@
             box-shadow: 0 3px 14px rgba(0, 0, 0, 0.45) !important;
         }
         html.lf-tablet-turbo .glass-subpanel,
-        html.lf-tablet-turbo .glass-control {
+        html.lf-tablet-turbo .glass-control:not(.lf-turbo-on) {
             background: rgba(248, 250, 252, 0.98) !important;
             transition: none !important;
         }
         html.dark.lf-tablet-turbo .glass-subpanel,
-        html.dark.lf-tablet-turbo .glass-control {
+        html.dark.lf-tablet-turbo .glass-control:not(.lf-turbo-on) {
             background: rgba(39, 39, 42, 0.98) !important;
+        }
+        #lfTabletTurboBtn.lf-turbo-on {
+            background: #059669 !important;
+            color: #ffffff !important;
+            border-color: #047857 !important;
         }
 
         /* Fast row virtualization ONLY on verse rows — NEVER contain:layout on main/#wordProcessorPane! */
@@ -225,12 +231,7 @@
             transition: none !important;
         }
         #englishHoverHighlightBox {
-            will-change: transform, width, height;
             transition: none !important;
-        }
-        html.lf-touch-device #parallelOriginalPane,
-        html.lf-touch-device #lfStudyDock {
-            will-change: transform;
         }
 
         html.lf-touch-device input[type="text"],
@@ -492,7 +493,7 @@
                 line-height: 1.2 !important;
                 min-height: 34px;
             }
-            header > div > .glass-control {
+            header > div:not(:first-child) > div.glass-control {
                 display: flex !important;
                 flex-wrap: wrap !important;
                 align-items: center !important;
@@ -501,10 +502,15 @@
                 max-width: 100% !important;
                 padding: 6px 10px !important;
             }
-            header > div > .glass-control > * { margin-left: 0 !important; flex-shrink: 0 !important; }
+            header > div:first-child > button.glass-control {
+                width: auto !important;
+                display: inline-flex !important;
+                flex: 0 0 auto !important;
+            }
+            header > div:not(:first-child) > div.glass-control > * { margin-left: 0 !important; flex-shrink: 0 !important; }
             header #passageRefInput { flex: 1 1 150px !important; min-width: 130px !important; width: auto !important; }
-            header #otVersionSelect { flex: 1 1 200px !important; max-width: 100% !important; min-width: 170px !important; }
-            header > div > .glass-control > div.w-px, header .lf-kbd { display: none !important; }
+            header #otVersionSelect { flex: 1 1 180px !important; max-width: 100% !important; min-width: 155px !important; }
+            header > div:not(:first-child) > div.glass-control > div.w-px, header .lf-kbd { display: none !important; }
         }
 
         html.lf-touch-device header { padding: 8px 10px !important; gap: 8px !important; }
@@ -762,15 +768,18 @@
         #lfIndentBadge.visible { display: block; }
 
         /* =====================================================================
-           E. COMPACT TOP BAR, FLOATING TABLET QUICK BAR & NATIVE LONG-PRESS MENU
+           E. NATIVE SWIPE-DOWN / SWIPE-UP TOP DRAWER (ZERO REFLOW!) + QUICK BAR
            ===================================================================== */
-        #lfTopMoreBtn, #lfTabletAccountBtn, #lfBottomBarCollapseBtn, #lfBottomBarExpandChip { display: none; }
+        #lfTopMoreBtn, #lfTabletAccountBtn, #lfHeaderSwipeGrip, #lfHeaderBackdrop,
+        #lfBottomBarCollapseBtn, #lfBottomBarExpandChip { display: none; }
+
         html.lf-touch-device #lfTopMoreBtn,
         html.lf-touch-device #lfTabletAccountBtn,
         html.lf-touch-device #sidebarToggleBtn {
             display: inline-flex !important;
             align-items: center;
             gap: 5px;
+            width: auto !important;
         }
         html.lf-touch-device #lfTabletAccountBtn {
             margin-left: auto !important;
@@ -779,11 +788,88 @@
             display: inline !important;
         }
 
-        /* Only collapse the secondary search/translation bar & extra buttons — NEVER hide Tools, Sign In/Sync, or More! */
-        html.lf-touch-device:not(.lf-top-expanded) header > div:not(:first-child) > .glass-control { display: none !important; }
+        /* Compact single-row header by default with bottom pull-down grab pill */
+        html.lf-touch-device header {
+            position: relative !important;
+            padding: 6px 10px 14px 10px !important;
+            gap: 6px !important;
+            touch-action: pan-x !important;
+        }
+        html.lf-touch-device:not(.lf-top-expanded) header > div:not(:first-child) > div.glass-control { display: none !important; }
         html.lf-touch-device:not(.lf-top-expanded) header > div:first-child > button:not(#sidebarToggleBtn):not(#lfTopMoreBtn):not(#lfTabletAccountBtn) { display: none !important; }
-        html.lf-touch-device:not(.lf-top-expanded) header { padding: 6px 10px !important; gap: 6px !important; }
-        html.lf-touch-device:not(.lf-top-expanded) header > div:first-child { width: 100% !important; flex: 1 1 100% !important; justify-content: flex-start !important; }
+        html.lf-touch-device:not(.lf-top-expanded) header > div:first-child {
+            width: 100% !important;
+            flex: 1 1 100% !important;
+            justify-content: flex-start !important;
+        }
+
+        /* Pull-down / Swipe-up native grab pill along the bottom edge of <header> */
+        html.lf-touch-device #lfHeaderSwipeGrip {
+            display: flex !important;
+            align-items: center;
+            justify-content: center;
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 16px;
+            cursor: ns-resize;
+            touch-action: none !important;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #lfHeaderSwipePill {
+            width: 44px;
+            height: 4px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.72);
+            transition: background-color 0.15s ease, width 0.15s ease;
+        }
+        html.lf-top-expanded #lfHeaderSwipePill {
+            width: 56px;
+            background: rgba(79, 70, 229, 0.72);
+        }
+
+        /* Expanded Top Drawer floats OVER the page (position: fixed -> ZERO reflow of 31,000 verses!) */
+        html.lf-touch-device.lf-top-expanded #lfHeaderBackdrop {
+            display: block !important;
+            position: fixed;
+            inset: 0;
+            z-index: 492;
+            background: rgba(15, 23, 42, 0.36);
+            touch-action: none;
+        }
+        html.lf-touch-device.lf-top-expanded header {
+            position: fixed !important;
+            top: calc(6px + env(safe-area-inset-top, 0px)) !important;
+            left: 8px !important;
+            right: 8px !important;
+            margin: 0 !important;
+            z-index: 495 !important;
+            padding: 10px 12px 22px 12px !important;
+            max-height: 78dvh !important;
+            overflow-y: auto !important;
+            box-shadow: 0 18px 44px rgba(15, 23, 42, 0.32) !important;
+            border-radius: 18px !important;
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }
+        html.lf-touch-device.lf-top-expanded header.lf-header-dragging {
+            transition: none !important;
+        }
+        html.lf-touch-device.lf-top-expanded header > div:first-child {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            gap: 6px !important;
+            width: 100% !important;
+        }
+        /* Hide duplicate top-bar Sign In inside the search box since #lfTabletAccountBtn is already on row 1 */
+        html.lf-touch-device.lf-top-expanded #topSettingsBtn {
+            display: none !important;
+        }
+        /* Keep spacer so <main> doesn't jump up when <header> lifts to position: fixed! */
+        #lfHeaderSpacer { display: none; flex-shrink: 0; }
+        html.lf-touch-device.lf-top-expanded #lfHeaderSpacer { display: block; }
 
         /* Prevent "Auto-saved" badge from colliding with "Tagged LXX" on portrait tablet sub-bar */
         @media (max-width: 900px) {
@@ -1154,11 +1240,11 @@
         const verseNum = parseInt(block.dataset.verseNum || '1', 10);
         const tapKey = `${bookNum}_${chapNum}_${verseNum}_${hit.start}_${hit.word}`;
 
-        // 1. Paint crisp highlight box on the tapped word in < 0.3ms (zero verse-wide layout scan!)
+        // 1. Paint crisp highlight box IMMEDIATELY in this frame (zero verse-wide layout scan!)
         paintSingleWordHighlightBox(hit.rect);
         updateTabletBarUI();
 
-        // 2. If Side-by-Side Original is open, jump straight to matching the Greek/Hebrew word in O(1)!
+        // 2. Defer Side-by-Side match to next frame so visual tap response stays at 0ms / 60fps!
         const parallelPane = document.getElementById('parallelOriginalPane');
         const isParallelOpen = parallelPane && !parallelPane.classList.contains('hidden');
         if (isParallelOpen) {
@@ -1166,30 +1252,26 @@
             const isOrigScript = /[Ͱ-Ͽἀ-῿֐-׿יִ-ﭏ]/.test(hit.word);
             const isSrgntLeft = (typeof currentCorpusType !== 'undefined' && currentCorpusType === 'srgnt') || isOrigScript;
 
-            try {
-                isWordHoverPinned = false;
-                if (isSrgntLeft && typeof window.highlightMatchingRightPaneEnglishFromLeftOriginal === 'function') {
-                    Promise.resolve(window.highlightMatchingRightPaneEnglishFromLeftOriginal(hit.word, bookNum, chapNum, verseNum, relPos)).then(() => {
+            requestAnimationFrame(() => {
+                if (state.lastTappedEngKey !== tapKey) return;
+                try {
+                    isWordHoverPinned = false;
+                    const onMatched = () => {
                         try { isWordHoverPinned = true; } catch (e) {}
                         if (typeof window.updateFreezeBadgeUI === 'function') window.updateFreezeBadgeUI();
                         const activeOrig = document.querySelector('#parallelOriginalContent .orig-word-active');
                         injectQuickLexButtonIntoParallelBar(activeOrig, hit.word, bookNum);
-                    });
-                } else if (typeof window.highlightMatchingOriginalWords === 'function') {
-                    Promise.resolve(window.highlightMatchingOriginalWords(bookNum, chapNum, verseNum, hit.word, relPos)).then(() => {
-                        try { isWordHoverPinned = true; } catch (e) {}
-                        if (typeof window.updateFreezeBadgeUI === 'function') window.updateFreezeBadgeUI();
-                        const activeOrig = document.querySelector('#parallelOriginalContent .orig-word-active');
-                        injectQuickLexButtonIntoParallelBar(activeOrig, hit.word, bookNum);
-                    });
-                } else if (typeof window.handleEditorWordHoverMove === 'function') {
-                    window.handleEditorWordHoverMove({ target: block, clientX, clientY });
-                    isWordHoverPinned = true;
-                    if (typeof window.updateFreezeBadgeUI === 'function') window.updateFreezeBadgeUI();
-                    const activeOrig = document.querySelector('#parallelOriginalContent .orig-word-active');
-                    injectQuickLexButtonIntoParallelBar(activeOrig, hit.word, bookNum);
-                }
-            } catch (err) {}
+                    };
+                    if (isSrgntLeft && typeof window.highlightMatchingRightPaneEnglishFromLeftOriginal === 'function') {
+                        Promise.resolve(window.highlightMatchingRightPaneEnglishFromLeftOriginal(hit.word, bookNum, chapNum, verseNum, relPos)).then(onMatched);
+                    } else if (typeof window.highlightMatchingOriginalWords === 'function') {
+                        Promise.resolve(window.highlightMatchingOriginalWords(bookNum, chapNum, verseNum, hit.word, relPos)).then(onMatched);
+                    } else if (typeof window.handleEditorWordHoverMove === 'function') {
+                        window.handleEditorWordHoverMove({ target: block, clientX, clientY });
+                        onMatched();
+                    }
+                } catch (err) {}
+            });
         }
 
         state.lastTappedEngKey = tapKey;
@@ -1797,8 +1879,7 @@
         try { localStorage.setItem('lexflow_tablet_perf_mode', String(state.perfMode)); } catch (e) {}
         const btn = document.getElementById('lfTabletTurboBtn');
         if (btn) {
-            btn.classList.toggle('!bg-emerald-600', state.perfMode);
-            btn.classList.toggle('!text-white', state.perfMode);
+            btn.classList.toggle('lf-turbo-on', state.perfMode);
             btn.innerHTML = `<i class="fa-solid fa-gauge-high text-[11px]"></i><span>${state.perfMode ? 'Turbo: On' : 'Turbo: Off'}</span>`;
         }
         if (state.perfMode) installAsyncLexiconAccelerator();
@@ -2097,14 +2178,13 @@
             parallelPane.addEventListener('pointerdown', claimParallelScroll, { passive: true });
 
             if (parallelContent) {
-                parallelContent.addEventListener('touchmove', (e) => {
+                // Zero layout reads inside touchmove! Native CSS overscroll-behavior-y:contain + touch-action:pan-y
+                // keeps scrolling 100% on the GPU compositor thread at 60-120fps.
+                parallelContent.addEventListener('touchstart', () => {
                     try {
                         isUserHoveringParallelPane = true;
                         parallelScrollLockUntil = Date.now() + 2600;
                     } catch (err) {}
-                    if (parallelContent.scrollHeight > parallelContent.clientHeight + 2) {
-                        e.stopPropagation();
-                    }
                 }, { passive: true });
 
                 // Zero-delay pointerup tap on Greek/Hebrew tokens (fires 0ms on lift instead of waiting for click!)
@@ -2703,12 +2783,24 @@
     }
 
     function setTopBarExpanded(expanded) {
-        state.topBarExpanded = !!expanded;
-        document.documentElement.classList.toggle('lf-top-expanded', state.topBarExpanded);
+        const next = !!expanded;
+        const header = document.querySelector('header');
+        const spacer = document.getElementById('lfHeaderSpacer');
+        if (header) {
+            header.style.transform = '';
+            header.classList.remove('lf-header-dragging');
+            if (next && !state.topBarExpanded && spacer) {
+                // Lock spacer to collapsed header height so <main> has ZERO vertical jump or reflow!
+                const h = Math.round(header.getBoundingClientRect().height);
+                spacer.style.height = `${Math.max(46, h + 14)}px`;
+            }
+        }
+        state.topBarExpanded = next;
+        document.documentElement.classList.toggle('lf-top-expanded', next);
         const btn = document.getElementById('lfTopMoreBtn');
         if (btn) {
-            btn.innerHTML = state.topBarExpanded
-                ? `<i class="fa-solid fa-chevron-up text-[10px]"></i><span>Less</span>`
+            btn.innerHTML = next
+                ? `<i class="fa-solid fa-chevron-up text-[10px]"></i><span>Close</span>`
                 : `<i class="fa-solid fa-chevron-down text-[10px]"></i><span>More</span>`;
         }
     }
@@ -2775,12 +2867,106 @@
             moreBtn.type = 'button';
             moreBtn.id = 'lfTopMoreBtn';
             moreBtn.className = 'glass-control px-2.5 py-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer';
-            moreBtn.title = 'Show or hide Passage Jump, Translation, Search & Extra Tools';
+            moreBtn.title = 'Swipe down or tap to open Passage Jump, Translation & Tools drawer';
             moreBtn.innerHTML = `<i class="fa-solid fa-chevron-down text-[10px]"></i><span>More</span>`;
             moreBtn.addEventListener('click', (e) => { e.stopPropagation(); setTopBarExpanded(!state.topBarExpanded); });
             leftGroup.appendChild(moreBtn);
-            setTopBarExpanded(false);
         }
+
+        // Insert invisible spacer right after <header> so lifting <header> to position:fixed causes ZERO reflow!
+        if (!document.getElementById('lfHeaderSpacer') && header.parentNode) {
+            const sp = document.createElement('div');
+            sp.id = 'lfHeaderSpacer';
+            header.parentNode.insertBefore(sp, header.nextSibling);
+        }
+
+        // Tap-anywhere-outside backdrop to dismiss the pull-down header drawer immediately
+        if (!document.getElementById('lfHeaderBackdrop')) {
+            const bd = document.createElement('div');
+            bd.id = 'lfHeaderBackdrop';
+            bd.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setTopBarExpanded(false);
+            });
+            document.body.appendChild(bd);
+        }
+
+        // Native pull-down / swipe-up grip pill at the bottom edge of <header>
+        if (!document.getElementById('lfHeaderSwipeGrip')) {
+            const grip = document.createElement('div');
+            grip.id = 'lfHeaderSwipeGrip';
+            grip.title = 'Swipe down to open menu, swipe up to close';
+            grip.innerHTML = '<div id="lfHeaderSwipePill"></div>';
+            header.appendChild(grip);
+
+            grip.addEventListener('click', (e) => {
+                e.stopPropagation();
+                setTopBarExpanded(!state.topBarExpanded);
+            });
+
+            // Smooth swipe-down / swipe-up gesture across BOTH the grip pill AND the whole header!
+            let swiping = false, startY = 0, startX = 0, lastDy = 0, moved = false;
+
+            const onSwipeStart = (e) => {
+                if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+                if (e.target && e.target.closest && e.target.closest('input, select, textarea')) return;
+                swiping = true;
+                startY = e.clientY;
+                startX = e.clientX;
+                lastDy = 0;
+                moved = false;
+            };
+
+            const onSwipeMove = (e) => {
+                if (!swiping) return;
+                const dy = e.clientY - startY;
+                const dx = e.clientX - startX;
+                if (!moved && Math.abs(dy) < 10) return;
+                if (!moved && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                    swiping = false;
+                    return;
+                }
+                moved = true;
+                lastDy = dy;
+
+                if (state.topBarExpanded && dy < 0) {
+                    // Live finger-follow upward drag to close the drawer like a native iOS/Android sheet!
+                    header.classList.add('lf-header-dragging');
+                    header.style.transform = `translate3d(0, ${Math.max(-220, dy)}px, 0)`;
+                }
+            };
+
+            const onSwipeEnd = () => {
+                if (!swiping) return;
+                swiping = false;
+                header.classList.remove('lf-header-dragging');
+                header.style.transform = '';
+                if (!moved) return;
+
+                if (!state.topBarExpanded && lastDy > 26) {
+                    setTopBarExpanded(true);
+                } else if (state.topBarExpanded && lastDy < -28) {
+                    setTopBarExpanded(false);
+                }
+            };
+
+            header.addEventListener('pointerdown', onSwipeStart, { passive: true });
+            header.addEventListener('pointermove', onSwipeMove, { passive: true });
+            header.addEventListener('pointerup', onSwipeEnd, { passive: true });
+            header.addEventListener('pointercancel', onSwipeEnd, { passive: true });
+
+            // Auto-close the pull-down header drawer right after tapping an action inside it
+            header.addEventListener('click', (e) => {
+                if (!state.topBarExpanded) return;
+                const btn = e.target && e.target.closest && e.target.closest('button');
+                if (!btn) return;
+                if (btn.id === 'lfTopMoreBtn' || btn.id === 'lfTabletTurboBtn' || btn.id === 'lfCfTagsPill' || btn.id === 'toggleOtInNtBadgesBtn') return;
+                setTimeout(() => setTopBarExpanded(false), 90);
+            });
+        }
+
+        setTopBarExpanded(false);
     }
 
     function injectTurboToggleButton() {
@@ -2792,7 +2978,7 @@
         btn.type = 'button';
         btn.id = 'lfTabletTurboBtn';
         btn.className = 'glass-control px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer';
-        if (state.perfMode) btn.classList.add('!bg-emerald-600', '!text-white');
+        if (state.perfMode) btn.classList.add('lf-turbo-on');
         btn.title = 'Toggle Tablet Turbo Performance Mode';
         btn.innerHTML = `<i class="fa-solid fa-gauge-high text-[11px]"></i><span>${state.perfMode ? 'Turbo: On' : 'Turbo: Off'}</span>`;
         btn.addEventListener('click', togglePerfMode);
@@ -2837,9 +3023,13 @@
             setTimeout(ensureParallelVisibleAndScrollable, 50);
         }, true);
 
-        // Keep handles hidden whenever Flow Mode is turned off
+        // Keep handles hidden whenever Flow Mode is turned off (ONLY fire when hide-text-flow actually changes!)
+        let lastFlowHiddenState = document.body.classList.contains('hide-text-flow');
         new MutationObserver(() => {
-            if (!isFlowModeOn()) {
+            const nowHidden = document.body.classList.contains('hide-text-flow');
+            if (nowHidden === lastFlowHiddenState) return;
+            lastFlowHiddenState = nowHidden;
+            if (nowHidden) {
                 state.handlesEnabled = false;
                 hideAllHandles();
             }
