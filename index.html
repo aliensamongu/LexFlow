@@ -2999,7 +2999,7 @@
 
     <!-- SCRIPT ENGINE -->
     <script>
-        let currentProjectKey = localStorage.getItem('lexflow_activeProjectKey') || 'lexflow_default';
+        let currentProjectKey = 'lexflow_default';
         let isFocusModeActive = false;
         let rightClickedBlock = null;
         let activeNoteBlock = null;
@@ -12528,7 +12528,7 @@ function showContextMenu(x, y) {
             return bundle;
         }
 
-        function applyPersonalSettingsFromBundle(bundle, reloadWorkspace = false) {
+        function applyPersonalSettingsFromBundle(bundle, reloadWorkspace = false, preserveCurrentPassage = false) {
             if (!bundle || !bundle.settings) return;
             const s = bundle.settings;
 
@@ -12612,7 +12612,7 @@ function showContextMenu(x, y) {
                 try { localStorage.setItem('lexflow_last_five_searches_v1', JSON.stringify(bundle.lastFiveSearches.slice(0, 5))); } catch (e) {}
                 if (typeof updateLastFiveSearchesTabBadge === 'function') updateLastFiveSearchesTabBadge();
             }
-            if (s.activeProjectKey && mergedCatalog[s.activeProjectKey] && !mergedDeleted[s.activeProjectKey]) {
+            if (!preserveCurrentPassage && s.activeProjectKey && mergedCatalog[s.activeProjectKey] && !mergedDeleted[s.activeProjectKey]) {
                 currentProjectKey = s.activeProjectKey;
                 try { localStorage.setItem('lexflow_activeProjectKey', currentProjectKey); } catch (e) {}
             } else if (!mergedCatalog[currentProjectKey] || mergedDeleted[currentProjectKey]) {
@@ -12786,7 +12786,12 @@ function showContextMenu(x, y) {
                 if (candidates.length > 0) {
                     candidates.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
                     bestBundle = candidates[0];
-                    applyPersonalSettingsFromBundle(bestBundle, false);
+                    applyPersonalSettingsFromBundle(bestBundle, false, true);
+                }
+                if (!isExplicitUserSwitch) {
+                    currentProjectKey = 'lexflow_default';
+                    lastLoadedProjectKey = 'lexflow_default';
+                    if (projectSelect) projectSelect.value = 'lexflow_default';
                 }
             }
 
@@ -12978,6 +12983,13 @@ function showContextMenu(x, y) {
             if (myLoadSeq !== activeProjectLoadSeq) return;
             hasHydratedActiveProject = true;
 
+            if (!isExplicitUserSwitch && currentProjectKey === 'lexflow_default') {
+                resolvedTargetRef = {
+                    refStr: '',
+                    parsed: { bookObj: bibleBooksList[0], bookNum: 1, bookName: 'Genesis', chapter: 1, startVerse: 1, endVerse: 1 }
+                };
+                if (passageInput) passageInput.value = '';
+            }
             if (resolvedTargetRef && resolvedTargetRef.parsed) {
                 let userScrolledAway = false;
                 const cancelFollowUpJumps = () => { userScrolledAway = true; };
@@ -13807,7 +13819,7 @@ function showContextMenu(x, y) {
                             // On a fresh sign-in (or when remote was modified more recently), merge remote settings & projects into local!
                             const preferRemote = isFreshSignIn || ((remoteBundle.explicitModifiedAt || rows[0].updated_at || 0) > (localBundle.explicitModifiedAt || 0));
                             const mergedBundle = mergeRemoteAndLocalBundles(remoteBundle, localBundle, preferRemote);
-                            applyPersonalSettingsFromBundle(mergedBundle, true);
+                            applyPersonalSettingsFromBundle(mergedBundle, false, true);
                             syncBundleToSqlTables(mergedBundle);
                             localBundle = mergedBundle;
                         }
@@ -13847,7 +13859,7 @@ function showContextMenu(x, y) {
                                 : rows[0].payload;
                             const preferRemote = isFreshSignIn || ((remoteBundle.explicitModifiedAt || rows[0].updated_at || 0) > (localBundle.explicitModifiedAt || 0));
                             const mergedBundle = mergeRemoteAndLocalBundles(remoteBundle, localBundle, preferRemote);
-                            applyPersonalSettingsFromBundle(mergedBundle, true);
+                            applyPersonalSettingsFromBundle(mergedBundle, false, true);
                             syncBundleToSqlTables(mergedBundle);
                             localBundle = mergedBundle;
                         }
@@ -24122,7 +24134,8 @@ function showContextMenu(x, y) {
             (ed && el.contains(ed)) ||
             isDirectVerseBlock(el, ed) ||
             el.classList.contains('lex-chapter-banner') ||
-            el.classList.contains('ot-in-nt-inline-badge')
+            el.classList.contains('ot-in-nt-inline-badge') ||
+            el.classList.contains('lf-cf-inline-badge')
         ) {
             return false;
         }
@@ -37574,7 +37587,7 @@ function showContextMenu(x, y) {
         if (!ed || clientX < 0 || clientY < 0) return null;
         const elAtPt = document.elementFromPoint(clientX, clientY);
         if (!elAtPt || !ed.contains(elAtPt)) return null;
-        if (elAtPt.closest('button, a, input, select, .lex-chapter-banner, .ot-in-nt-inline-badge, .flow-meta-group, .clause-semantic-anchor')) {
+        if (elAtPt.closest('button, a, input, select, .lex-chapter-banner, .ot-in-nt-inline-badge, .lf-cf-inline-badge, .flow-meta-group, .clause-semantic-anchor')) {
             return null;
         }
 
@@ -37707,7 +37720,7 @@ function showContextMenu(x, y) {
         const ed = getThoughtEditor();
         if (!ed) return;
         const insideEd = ed.contains(e.target);
-        const onWidget = e.target && e.target.closest && e.target.closest('button, a, input, select, .ot-in-nt-inline-badge, .lex-chapter-banner');
+        const onWidget = e.target && e.target.closest && e.target.closest('button, a, input, select, .ot-in-nt-inline-badge, .lf-cf-inline-badge, .lex-chapter-banner');
 
         if (insideEd && !onWidget) {
             editorIntent = true;
@@ -37832,9 +37845,9 @@ function showContextMenu(x, y) {
 	<script src="./js/lexflow-phase2-dock.js"></script>
 	<script src="./js/lexflow-phase3-exegesis.js"></script>
    	<script src="./js/lexflow-phase4-export.js"></script>
-	<script src="./js/lexflow-church-fathers.js"></script>
 	<script src="./js/lexflow-tablet-mode.js"></script>
 	<script src="./js/lexflow-fix.js"></script>
+	<script src="./js/lexflow-church-fathers.js?v=3"></script>
 
 </body>
 </html>
