@@ -14,6 +14,7 @@
         bigIdea: '',
         includeVerseNums: true,
         includeSemanticLabels: true,
+        labelPosition: 'right',     // 'right' (after clause text) | 'left' (before clause text)
         includeClauseNotes: true,
         includeFlowDiagram: true,
         includeOutline: true,
@@ -109,11 +110,12 @@
             display: inline-block;
             font-size: 10.5px;
             font-weight: 700;
-            padding: 1px 6px;
+            padding: 1px 7px;
             border-radius: 999px;
-            margin-right: 5px;
             vertical-align: middle;
         }
+        .lf-ol-tag-right { margin-left: 8px; margin-right: 0; }
+        .lf-ol-tag-left { margin-right: 6px; margin-left: 0; }
         .lf-exp-card-btn {
             display: flex;
             flex-direction: column;
@@ -259,13 +261,15 @@
             if (rel && typeof semanticPresetMap !== 'undefined' && semanticPresetMap[rel]) {
                 relColor = semanticPresetMap[rel].dot || relColor;
             }
+            const cleanClone = b.cloneNode(true);
+            cleanClone.querySelectorAll('.lf-cf-inline-badge, .ot-in-nt-inline-badge, [data-lexflow-suggestion-hidden="1"]').forEach((n) => n.remove());
             return {
                 bookName: b.dataset.bookName || '',
                 chapter: b.dataset.chapterNum || '',
                 verse: b.dataset.verseNum || '',
                 level: parseIndentLevel(b),
-                text: (b.textContent || '').replace(/\s+/g, ' ').trim(),
-                html: b.innerHTML,
+                text: (cleanClone.textContent || '').replace(/\s+/g, ' ').trim(),
+                html: cleanClone.innerHTML,
                 relation: rel,
                 relationColor: relColor,
                 attachDown: b.classList.contains('attach-down'),
@@ -337,11 +341,15 @@
                 ? `<span style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:#b45309;margin-right:5px;">(${escapeHtml(c.chapter)}:${escapeHtml(c.verse)})</span>`
                 : '';
 
+            const isRight = state.labelPosition !== 'left';
+            const relMargin = isRight ? 'margin-left:8px;' : 'margin-right:6px;';
             const relBadge = (state.includeSemanticLabels && c.relation)
-                ? `<span class="lf-ol-tag" style="background:${c.relationColor}22;color:${c.relationColor};border:1px solid ${c.relationColor}66;">${escapeHtml(c.relation)}</span>`
+                ? `<span class="lf-ol-tag ${isRight ? 'lf-ol-tag-right' : 'lf-ol-tag-left'}" style="display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;vertical-align:middle;${relMargin}background:${c.relationColor}22;color:${c.relationColor};border:1px solid ${c.relationColor}66;">${escapeHtml(c.relation)}</span>`
                 : '';
 
-            html += `<div class="lf-ol-row lf-ol-lvl-${lvl}"><span style="font-weight:800;margin-right:6px;color:#4f46e5;">${marker}</span>${relBadge}${verseBadge}${escapeHtml(c.text)}</div>`;
+            html += isRight
+                ? `<div class="lf-ol-row lf-ol-lvl-${lvl}"><span style="font-weight:800;margin-right:6px;color:#4f46e5;">${marker}</span>${verseBadge}${escapeHtml(c.text)}${relBadge}</div>`
+                : `<div class="lf-ol-row lf-ol-lvl-${lvl}"><span style="font-weight:800;margin-right:6px;color:#4f46e5;">${marker}</span>${relBadge}${verseBadge}${escapeHtml(c.text)}</div>`;
 
             if (state.includeClauseNotes && c.notesHtml) {
                 html += `<div class="lf-ol-note"><strong>Note (v${escapeHtml(c.verse)}):</strong> ${c.notesHtml}</div>`;
@@ -384,11 +392,14 @@
                     ? `<sup style="font-family:monospace;font-weight:700;color:#b45309;margin-right:4px;">${escapeHtml(c.verse)}</sup>`
                     : '';
                 if (vSpan) lastV = vKey;
+                const isRight = state.labelPosition !== 'left';
                 const relSpan = (state.includeSemanticLabels && c.relation)
-                    ? `<span style="display:inline-block;font-size:8.5pt;font-weight:700;padding:1px 7px;border-radius:10px;margin-right:6px;background:${c.relationColor}22;color:${c.relationColor};border:1px solid ${c.relationColor}88;">${escapeHtml(c.relation)}</span>`
+                    ? `<span style="display:inline-block;font-size:8.5pt;font-weight:700;padding:1px 7px;border-radius:10px;vertical-align:middle;${isRight ? 'margin-left:8px;' : 'margin-right:6px;'}background:${c.relationColor}22;color:${c.relationColor};border:1px solid ${c.relationColor}88;">${escapeHtml(c.relation)}</span>`
                     : '';
                 const attachPrefix = c.attachDown ? `<span style="color:#6366f1;font-weight:700;margin-right:4px;">↓</span>` : '';
-                return `<div style="margin-left:${indentPx}px;${borderLeft}padding-top:4px;padding-bottom:4px;font-family:Georgia,'Times New Roman',serif;font-size:12pt;line-height:1.7;">${attachPrefix}${relSpan}${vSpan}${c.html}</div>`;
+                return isRight
+                    ? `<div style="margin-left:${indentPx}px;${borderLeft}padding-top:4px;padding-bottom:4px;font-family:Georgia,'Times New Roman',serif;font-size:12pt;line-height:1.7;">${attachPrefix}${vSpan}${c.html}${relSpan}</div>`
+                    : `<div style="margin-left:${indentPx}px;${borderLeft}padding-top:4px;padding-bottom:4px;font-family:Georgia,'Times New Roman',serif;font-size:12pt;line-height:1.7;">${attachPrefix}${relSpan}${vSpan}${c.html}</div>`;
             }).join('');
 
             sections.push(`
@@ -455,12 +466,15 @@
         if (state.includeFlowDiagram && clauses.length) {
             lines.push('## Thought Flow Diagram');
             lines.push('');
+            const isRight = state.labelPosition !== 'left';
             clauses.forEach((c) => {
                 const pad = '  '.repeat(c.level);
-                const rel = (state.includeSemanticLabels && c.relation) ? `**[${c.relation}]** ` : '';
+                const relText = (state.includeSemanticLabels && c.relation) ? `**[${c.relation}]**` : '';
                 const vTag = (state.includeVerseNums && c.verse) ? `\`v${c.verse}\` ` : '';
                 const arr = c.attachDown ? '↓ ' : '';
-                lines.push(`${pad}- ${arr}${rel}${vTag}${c.text}`);
+                lines.push(isRight
+                    ? `${pad}- ${arr}${vTag}${c.text}${relText ? ' ' + relText : ''}`
+                    : `${pad}- ${arr}${relText ? relText + ' ' : ''}${vTag}${c.text}`);
             });
             lines.push('');
         }
@@ -469,14 +483,17 @@
             lines.push('## Teaching / Sermon Outline');
             lines.push('');
             const counters = [0, 0, 0, 0, 0, 0, 0];
+            const isRight = state.labelPosition !== 'left';
             clauses.forEach((c) => {
                 const lvl = Math.min(3, c.level);
                 const pad = '  '.repeat(lvl);
                 const marker = getOutlineMarker(lvl, counters);
-                const rel = (state.includeSemanticLabels && c.relation) ? `*(${c.relation})* ` : '';
+                const relText = (state.includeSemanticLabels && c.relation) ? `*(${c.relation})*` : '';
                 const vTag = (state.includeVerseNums && c.verse) ? `(${c.chapter}:${c.verse}) ` : '';
                 const boldWrap = lvl === 0 ? `**${c.text}**` : c.text;
-                lines.push(`${pad}- **${marker}** ${rel}${vTag}${boldWrap}`);
+                lines.push(isRight
+                    ? `${pad}- **${marker}** ${vTag}${boldWrap}${relText ? ' ' + relText : ''}`
+                    : `${pad}- **${marker}** ${relText ? relText + ' ' : ''}${vTag}${boldWrap}`);
                 if (state.includeClauseNotes && c.notesHtml) {
                     const plainNote = stripHtmlToPlain(c.notesHtml);
                     if (plainNote) lines.push(`${pad}  > *Note:* ${plainNote}`);
@@ -733,6 +750,10 @@ xmlns="http://www.w3.org/TR/REC-html40">
                                 <input type="checkbox" id="lfChkSemLabels" checked class="accent-indigo-600">
                                 <span>Semantic Labels</span>
                             </label>
+                            <select id="lfLabelPosSelect" class="glass-control px-2 py-0.5 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 outline-none cursor-pointer" title="Choose where semantic label pills appear in your outline and exports">
+                                <option value="right" selected>Labels: Right of Text</option>
+                                <option value="left">Labels: Before Text</option>
+                            </select>
                             <label class="inline-flex items-center gap-1.5 font-semibold text-gray-700 dark:text-gray-200 cursor-pointer">
                                 <input type="checkbox" id="lfChkClauseNotes" checked class="accent-indigo-600">
                                 <span>Inline Clause Notes</span>
@@ -899,6 +920,14 @@ xmlns="http://www.w3.org/TR/REC-html40">
         bindChk('lfChkVerseNums', 'includeVerseNums', true);
         bindChk('lfChkSemLabels', 'includeSemanticLabels', true);
         bindChk('lfChkClauseNotes', 'includeClauseNotes', true);
+        const labelPosSel = document.getElementById('lfLabelPosSelect');
+        if (labelPosSel) {
+            labelPosSel.value = state.labelPosition;
+            labelPosSel.addEventListener('change', () => {
+                state.labelPosition = labelPosSel.value === 'left' ? 'left' : 'right';
+                refreshOutlinePreview(true);
+            });
+        }
         bindChk('lfIncFlowChk', 'includeFlowDiagram', false);
         bindChk('lfIncOutlineChk', 'includeOutline', false);
         bindChk('lfIncNotesChk', 'includeClauseNotes', false);
