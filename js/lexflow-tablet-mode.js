@@ -1,10 +1,51 @@
-/* === LEXFLOW PHASE 5 MODULE (v8): SAMSUNG TABLET TAP ENGINE + PORTRAIT SPLIT-SCREEN + LONG-PRESS LEXICON MENU === */
+/* ============================================================================
+ * LexFlow Native Tablet Engine (v9 — js/lexflow-tablet-mode.js)
+ * Built for Galaxy Tab / Android Tablets & iPadOS to feel like a native app!
+ *
+ * Fixes & Native Upgrades in v9:
+ * 1. REMOVED `contain: layout` from `<main>` and `#wordProcessorPane` (which
+ *    trapped `position: fixed` portrait sheets off-screen AND broke `position:
+ *    sticky` in landscape!). Side-by-Side Original now appears immediately in
+ *    Portrait Research Mode (resizable Bottom Sheet OR 1-tap Right 50/50 Split)
+ *    AND Landscape Mode!
+ * 2. FIXED Side-by-Side Original scrolling in BOTH Landscape & Portrait:
+ *    - Enforces native momentum scroll (`touch-action: pan-y`, `flex: 1 1 0%`,
+ *      `min-height: 0`, `-webkit-overflow-scrolling: touch`) on `#parallelOriginalContent`.
+ *    - Sets `isUserHoveringParallelPane` + `parallelScrollLockUntil` on touch
+ *      inside `#parallelOriginalPane` so `<main>` never snaps the Greek/Hebrew
+ *      pane back while you scroll it!
+ *    - Wraps `fitParallelPaneToViewport` so inline desktop heights never fight
+ *      the Portrait Bottom Sheet.
+ * 3. TRUE NATIVE TAP & LONG-PRESS WORD ENGINE (ZERO FLOW INTERFERENCE!):
+ *    - Single-Tap any English word (Read/Research): highlights ONLY that exact
+ *      word, lights up the matching Greek/Hebrew word in Side-by-Side (if open),
+ *      and updates the bottom inspector/bar — NEVER opens Break Line handles and
+ *      NEVER turns Flow mode on!
+ *    - Single-Tap any Greek/Hebrew word: 1st tap highlights it + its matching
+ *      English word + shows parsing & 1-tap `Lexicon →` button; 2nd tap opens
+ *      Thayer's / BDB directly.
+ *    - Long-Press (400ms hold, subtle haptic pulse) on ANY English, Greek, or
+ *      Hebrew word: highlights that exact word, blocks browser callout/whole-verse
+ *      selection, and opens a crisp native Word Action Sheet (Testament-smart
+ *      Thayer's/Abbott-Smith or BDB/Gesenius, Study Dock, Side-by-Side Match,
+ *      Clause Note — plus Break Line ONLY when Flow Mode is explicitly ON).
+ * 4. STRICT FLOW-MODE ISOLATION:
+ *    - Draggable Teardrop Cursor & Left-Edge Indent handles ONLY activate when
+ *      Flow Mode is explicitly ON (`!body.hide-text-flow`) and `Handles: On`.
+ * 5. 60FPS TURBO GPU ENGINE:
+ *    - Zero `backdrop-filter` overhead on tablets, `content-visibility: auto`
+ *      on verse rows only, 0ms tactile tap states, throttled overlay sync.
+ * ============================================================================ */
+
 (function () {
-    if (window.__lfTabletModeLoaded) return;
+    'use strict';
+
+    if (window.__lfTabletModeV9Loaded) return;
+    window.__lfTabletModeV9Loaded = true;
     window.__lfTabletModeLoaded = true;
 
     // -------------------------------------------------------------------------
-    // 1. BULLETPROOF TABLET DETECTION (Works even if Samsung "Desktop Site" or S-Pen is ON!)
+    // 1. BULLETPROOF TABLET / TOUCH DETECTION (Works with Desktop Site & S-Pen)
     // -------------------------------------------------------------------------
     const ua = navigator.userAgent || '';
     const isAndroid = /Android|SamsungBrowser|SM-T|SM-X|SM-P/i.test(ua);
@@ -14,7 +55,6 @@
     const hasTouchHardware = (navigator.maxTouchPoints || 0) > 0 || ('ontouchstart' in window);
     const isTouchDevice = anyCoarse || isAndroid || isIOS || hasTouchHardware;
 
-    // Capture native PWA install event immediately (before DOMContentLoaded)
     let deferredInstallPrompt = null;
     const isStandaloneApp = () => Boolean(
         (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
@@ -32,7 +72,6 @@
     });
 
     const savedPerfPref = localStorage.getItem('lexflow_tablet_perf_mode');
-    const savedHandlesPref = localStorage.getItem('lexflow_tablet_handles_on');
 
     const state = {
         isTouch: isTouchDevice,
@@ -40,10 +79,12 @@
         isIPad,
         isIOS,
         perfMode: savedPerfPref !== null ? (savedPerfPref === 'true') : isTouchDevice,
-        handlesEnabled: savedHandlesPref !== null ? (savedHandlesPref === 'true') : isTouchDevice,
+        // Handles OFF by default until user explicitly enters Flow Mode!
+        handlesEnabled: false,
         readLock: isTouchDevice,
         activeBlock: null,
         selectedWord: '',
+        selectedBlock: null,
         sheetHeightPct: parseInt(localStorage.getItem('lexflow_tablet_sheet_h') || '50', 10) || 50,
         sheetExpanded: false,
         portraitSplitMode: localStorage.getItem('lexflow_portrait_split_mode') === 'right' ? 'right' : 'bottom',
@@ -51,13 +92,15 @@
         lxxSheetPct: parseInt(localStorage.getItem('lexflow_lxx_sheet_h') || '48', 10) || 48,
         lastTouchTs: 0,
         lastTappedOrigTok: null,
+        lastTappedEngKey: '',
         longPressActive: false,
         longPressUntil: 0,
         lastLongPressWord: '',
         lastLongPressBlock: null,
+        lastLongPressIsOrig: false,
+        lastLongPressOrigTok: null,
         topBarExpanded: false,
         bottomBarCollapsed: localStorage.getItem('lexflow_tablet_bar_collapsed') === 'true',
-        // Active draggable cursor state
         cursorBlock: null,
         cursorNode: null,
         cursorOffset: 0,
@@ -69,14 +112,24 @@
     if (state.isIOS) document.documentElement.classList.add('lf-ios-device');
     if (state.perfMode) document.documentElement.classList.add('lf-tablet-turbo');
 
+    function isPortraitLayout() {
+        const w = window.innerWidth || 1024;
+        const h = window.innerHeight || 768;
+        return w < 1024 || (h > w && w <= 1280);
+    }
+
+    function isFlowModeOn() {
+        return !document.body.classList.contains('hide-text-flow');
+    }
+
     // -------------------------------------------------------------------------
-    // 2. STYLES: TURBO GPU + ZERO-REFLOW + WRAPPING HEADER + DRAGGABLE HANDLES
+    // 2. STYLES: 60FPS GPU + ZERO CONTAIN TRAP + SCROLLABLE SPLIT + NATIVE POPOVER
     // -------------------------------------------------------------------------
     const styleEl = document.createElement('style');
-    styleEl.id = 'lfTabletEngineStyles';
+    styleEl.id = 'lfTabletEngineStylesV9';
     styleEl.textContent = `
         /* =====================================================================
-           A. TURBO GPU & ZERO-REFLOW ENGINE (Fixes Samsung Android Lag)
+           A. 60FPS TURBO GPU (Zero Backdrop-Filter Lag, NO contain:layout Trap!)
            ===================================================================== */
         html.lf-tablet-turbo *,
         html.lf-tablet-turbo *::before,
@@ -87,18 +140,23 @@
         html.lf-tablet-turbo .glass-panel {
             background: rgba(255, 255, 255, 0.98) !important;
             box-shadow: 0 3px 12px rgba(15, 23, 42, 0.08) !important;
+            transition: none !important;
         }
         html.dark.lf-tablet-turbo .glass-panel {
             background: rgba(24, 24, 27, 0.98) !important;
             box-shadow: 0 3px 14px rgba(0, 0, 0, 0.45) !important;
         }
+        html.lf-tablet-turbo .glass-subpanel,
         html.lf-tablet-turbo .glass-control {
             background: rgba(248, 250, 252, 0.98) !important;
+            transition: none !important;
         }
+        html.dark.lf-tablet-turbo .glass-subpanel,
         html.dark.lf-tablet-turbo .glass-control {
             background: rgba(39, 39, 42, 0.98) !important;
         }
 
+        /* Fast row virtualization ONLY on verse rows — NEVER contain:layout on main/#wordProcessorPane! */
         html.lf-tablet-turbo #flowEditor > div,
         html.lf-tablet-turbo #parallelOriginalContent > div {
             content-visibility: auto;
@@ -112,18 +170,11 @@
             contain-intrinsic-size: auto 90px;
         }
 
-        html.lf-tablet-turbo main,
-        html.lf-tablet-turbo #wordProcessorPane,
-        html.lf-tablet-turbo #lfStudyDock,
-        html.lf-tablet-turbo #parallelOriginalPane {
-            contain: layout style;
-            -webkit-overflow-scrolling: touch;
-            overscroll-behavior: contain;
-        }
-
-        html.lf-touch-device body.lf-dock-open #wordProcessorPane {
-            padding-left: 1rem !important;
-            padding-right: 1rem !important;
+        html.lf-touch-device main,
+        html.lf-touch-device #lfStudyDock,
+        html.lf-touch-device #parallelOriginalContent {
+            -webkit-overflow-scrolling: touch !important;
+            overscroll-behavior-y: contain;
         }
 
         html.lf-touch-device,
@@ -132,20 +183,39 @@
             max-height: 100dvh !important;
             padding-top: env(safe-area-inset-top, 0px);
             padding-bottom: env(safe-area-inset-bottom, 0px);
-            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
+
+        /* Allow smooth vertical touch-scrolling everywhere in reading panes */
+        html.lf-touch-device main,
+        html.lf-touch-device #flowEditor,
+        html.lf-touch-device #parallelOriginalContent {
+            touch-action: pan-y !important;
+        }
+
+        /* Prevent accidental whole-verse callouts in Read Lock mode on tablets */
+        html.lf-touch-device #flowEditor[contenteditable="false"] {
+            -webkit-touch-callout: none !important;
+            user-select: none !important;
+            -webkit-user-select: none !important;
+        }
+
         html.lf-touch-device button,
         html.lf-touch-device a,
         html.lf-touch-device select,
         html.lf-touch-device input,
-        html.lf-touch-device [role="button"] {
+        html.lf-touch-device [role="button"],
+        html.lf-touch-device .orig-word-token,
+        html.lf-touch-device .lf-lxx-word {
             touch-action: manipulation !important;
-            -webkit-tap-highlight-color: rgba(79, 70, 229, 0.18);
+            user-select: none;
+            -webkit-user-select: none;
         }
-        html.lf-touch-device button:active {
-            opacity: 0.78;
-            transform: scale(0.97);
-            transition: transform 0.04s ease, opacity 0.04s ease !important;
+
+        .lf-tap-pressed {
+            opacity: 0.72 !important;
+            transform: scale(0.96) !important;
+            transition: none !important;
         }
 
         html.lf-touch-device input[type="text"],
@@ -153,6 +223,8 @@
         html.lf-touch-device select,
         html.lf-touch-device textarea {
             font-size: 15px !important;
+            user-select: text !important;
+            -webkit-user-select: text !important;
         }
         html.lf-ios-device input[type="text"],
         html.lf-ios-device input[type="search"],
@@ -161,8 +233,225 @@
             font-size: 16px !important;
         }
 
+        /* Bigger, comfortable touch targets for original-language tokens */
+        html.lf-touch-device .orig-word-token,
+        html.lf-touch-device .lf-lxx-word {
+            padding: 2px 5px !important;
+            margin: 1px 2px !important;
+            border-radius: 6px !important;
+            touch-action: pan-y manipulation !important;
+        }
+
         /* =====================================================================
-           B. CLEAN WRAPPING HEADER & SUB-BAR (Zero Clipped Buttons!)
+           B. BULLETPROOF SCROLLABLE SIDE-BY-SIDE ORIGINAL (PORTRAIT & LANDSCAPE)
+           ===================================================================== */
+        #parallelOriginalPane:not(.hidden) {
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
+        }
+        #parallelOriginalPane:not(.hidden) #parallelOriginalContent {
+            flex: 1 1 0% !important;
+            min-height: 0 !important;
+            height: 0 !important;
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+            -webkit-overflow-scrolling: touch !important;
+            touch-action: pan-y !important;
+            overscroll-behavior-y: contain !important;
+            padding-bottom: 24px !important;
+        }
+
+        #lfParallelPortraitBar,
+        #lfLxxPortraitBar {
+            display: none;
+        }
+        .lf-split-mode-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 800;
+            border: 1px solid rgba(99, 102, 241, 0.45);
+            background: rgba(238, 242, 255, 0.96);
+            color: #3730a3;
+            cursor: pointer;
+            white-space: nowrap;
+            touch-action: manipulation;
+        }
+        html.dark .lf-split-mode-pill {
+            background: rgba(49, 46, 129, 0.72);
+            color: #c7d2fe;
+            border-color: rgba(129, 140, 248, 0.55);
+        }
+
+        /* Portrait Mode (< 1024px OR portrait orientation up to 1280px) */
+        html.lf-is-portrait.lf-portrait-split-bottom #parallelOriginalPane:not(.hidden) {
+            position: fixed !important;
+            left: 8px !important;
+            right: 8px !important;
+            bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+            top: auto !important;
+            width: auto !important;
+            max-width: none !important;
+            height: var(--lf-parallel-sheet-h, 46dvh) !important;
+            max-height: 82dvh !important;
+            min-height: 200px !important;
+            z-index: 475 !important;
+            margin: 0 !important;
+            padding: 0 12px 10px 12px !important;
+            border-radius: 18px !important;
+            border: 1.5px solid rgba(59, 130, 246, 0.55) !important;
+            background: rgba(255, 255, 255, 0.99) !important;
+            box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.28) !important;
+        }
+        html.dark.lf-is-portrait.lf-portrait-split-bottom #parallelOriginalPane:not(.hidden) {
+            background: rgba(17, 24, 39, 0.99) !important;
+            border-color: rgba(96, 165, 250, 0.55) !important;
+        }
+        html.lf-is-portrait.lf-portrait-split-bottom body.lf-parallel-open main {
+            padding-bottom: calc(var(--lf-parallel-sheet-h, 46dvh) + 32px) !important;
+        }
+        html.lf-is-portrait.lf-portrait-split-bottom #parallelOriginalPane:not(.hidden) #lfParallelPortraitBar {
+            display: flex !important;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 9px 4px 7px;
+            margin-bottom: 4px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+            cursor: row-resize;
+            touch-action: none;
+            flex-shrink: 0;
+        }
+        html.lf-is-portrait.lf-portrait-split-bottom body.lf-parallel-open #lfTabletActionBar,
+        html.lf-is-portrait.lf-portrait-split-bottom body.lf-lxx-split-open #lfTabletActionBar {
+            display: none !important;
+        }
+
+        /* Portrait RIGHT HALF (50/50 side-by-side when user taps [◧ Right]) */
+        html.lf-is-portrait.lf-portrait-split-right body.lf-parallel-open #wordProcessorPane {
+            padding: 10px 8px !important;
+        }
+        html.lf-is-portrait.lf-portrait-split-right body.lf-parallel-open #workspaceDualGrid {
+            display: grid !important;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+            gap: 10px !important;
+            align-items: start !important;
+        }
+        html.lf-is-portrait.lf-portrait-split-right #parallelOriginalPane:not(.hidden) {
+            position: sticky !important;
+            top: 66px !important;
+            height: calc(100dvh - 145px) !important;
+            max-height: calc(100dvh - 145px) !important;
+            padding: 10px !important;
+            font-size: 0.94rem !important;
+            min-width: 0 !important;
+            border-radius: 14px !important;
+        }
+        html.lf-is-portrait.lf-portrait-split-right #parallelOriginalPane:not(.hidden) #lfParallelPortraitBar {
+            display: flex !important;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 0 0 6px 0;
+            margin-bottom: 4px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+            flex-shrink: 0;
+        }
+        html.lf-is-portrait.lf-portrait-split-right #parallelOriginalPane #lfParallelDragPill {
+            display: none !important;
+        }
+
+        /* Landscape on Tablet: ensure clean sticky 2-column split with reliable scroll height */
+        html.lf-touch-device:not(.lf-is-portrait) body.lf-parallel-open #workspaceDualGrid {
+            display: grid !important;
+            grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr) !important;
+            gap: 16px !important;
+            align-items: start !important;
+        }
+        html.lf-touch-device:not(.lf-is-portrait) #parallelOriginalPane:not(.hidden) {
+            position: sticky !important;
+            top: 64px !important;
+            height: calc(100dvh - 150px) !important;
+            max-height: calc(100dvh - 150px) !important;
+        }
+
+        /* Portrait LXX Drawer (#lfLxxDrawer) */
+        html.lf-is-portrait.lf-portrait-split-bottom #lfLxxDrawer.open {
+            position: fixed !important;
+            left: 8px !important;
+            right: 8px !important;
+            bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+            top: auto !important;
+            width: auto !important;
+            max-width: none !important;
+            height: var(--lf-lxx-sheet-h, 48dvh) !important;
+            max-height: 84dvh !important;
+            border-radius: 18px !important;
+            z-index: 478 !important;
+            box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.30) !important;
+        }
+        html.lf-is-portrait.lf-portrait-split-bottom #lfLxxDrawer.open .lf-lxx-resize-handle {
+            display: none !important;
+        }
+        html.lf-is-portrait.lf-portrait-split-bottom #lfLxxDrawer.open #lfLxxPortraitBar {
+            display: flex !important;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 7px 12px 5px;
+            background: #f0fdfa;
+            border-bottom: 1px solid #ccfbf1;
+            cursor: row-resize;
+            touch-action: none;
+            flex-shrink: 0;
+        }
+        html.dark.lf-is-portrait.lf-portrait-split-bottom #lfLxxDrawer.open #lfLxxPortraitBar {
+            background: #18181b;
+            border-bottom-color: #27272a;
+        }
+        html.lf-is-portrait.lf-portrait-split-bottom body.lf-lxx-split-open main {
+            width: 100% !important;
+            max-width: 100% !important;
+            padding-bottom: calc(var(--lf-lxx-sheet-h, 48dvh) + 28px) !important;
+        }
+        html.lf-is-portrait.lf-portrait-split-right #lfLxxDrawer.open {
+            position: fixed !important;
+            top: 66px !important;
+            right: 6px !important;
+            bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+            left: auto !important;
+            width: 48vw !important;
+            min-width: 240px !important;
+            max-width: 62vw !important;
+            height: auto !important;
+            border-radius: 16px !important;
+            z-index: 478 !important;
+        }
+        html.lf-is-portrait.lf-portrait-split-right #lfLxxDrawer.open #lfLxxPortraitBar {
+            display: flex !important;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 5px 10px;
+            background: #f0fdfa;
+            border-bottom: 1px solid #ccfbf1;
+            flex-shrink: 0;
+        }
+        html.lf-is-portrait.lf-portrait-split-right #lfLxxDrawer.open #lfLxxDragPill {
+            display: none !important;
+        }
+        html.lf-is-portrait.lf-portrait-split-right body.lf-lxx-split-open main {
+            width: calc(52vw - 14px) !important;
+            max-width: calc(52vw - 14px) !important;
+            box-sizing: border-box !important;
+        }
+
+        /* =====================================================================
+           C. CLEAN WRAPPING HEADER, SIDEBAR OVERLAY & STUDY DOCK SHEET
            ===================================================================== */
         @media (max-width: 1220px) {
             header {
@@ -182,13 +471,8 @@
                 max-width: 100% !important;
                 margin: 0 !important;
             }
-            header > div > * {
-                margin-left: 0 !important;
-                flex-shrink: 0 !important;
-            }
-            header button,
-            header .lf-mode-pill,
-            header select {
+            header > div > * { margin-left: 0 !important; flex-shrink: 0 !important; }
+            header button, header .lf-mode-pill, header select {
                 white-space: nowrap !important;
                 line-height: 1.2 !important;
                 min-height: 34px;
@@ -202,47 +486,20 @@
                 max-width: 100% !important;
                 padding: 6px 10px !important;
             }
-            header > div > .glass-control > * {
-                margin-left: 0 !important;
-                flex-shrink: 0 !important;
-            }
-            header #passageRefInput {
-                flex: 1 1 150px !important;
-                min-width: 130px !important;
-                width: auto !important;
-            }
-            header #otVersionSelect {
-                flex: 1 1 200px !important;
-                max-width: 100% !important;
-                min-width: 170px !important;
-            }
-            header > div > .glass-control > div.w-px {
-                display: none !important;
-            }
-            header .lf-kbd {
-                display: none !important;
-            }
+            header > div > .glass-control > * { margin-left: 0 !important; flex-shrink: 0 !important; }
+            header #passageRefInput { flex: 1 1 150px !important; min-width: 130px !important; width: auto !important; }
+            header #otVersionSelect { flex: 1 1 200px !important; max-width: 100% !important; min-width: 170px !important; }
+            header > div > .glass-control > div.w-px, header .lf-kbd { display: none !important; }
         }
 
-        html.lf-touch-device header {
-            padding: 8px 10px !important;
-            gap: 8px !important;
-        }
+        html.lf-touch-device header { padding: 8px 10px !important; gap: 8px !important; }
         html.lf-touch-device header button,
         html.lf-touch-device header .lf-mode-pill,
-        html.lf-touch-device header select {
-            white-space: nowrap !important;
-            min-height: 36px;
-        }
-        html.lf-touch-device .lf-kbd {
-            display: none !important;
-        }
+        html.lf-touch-device header select { white-space: nowrap !important; min-height: 36px; }
+        html.lf-touch-device .lf-kbd { display: none !important; }
 
         @media (max-width: 1180px) {
-            #wordProcessorPane {
-                padding-left: 1.25rem !important;
-                padding-right: 1rem !important;
-            }
+            #wordProcessorPane { padding-left: 1.1rem !important; padding-right: 1rem !important; }
             #wordProcessorPane .sticky {
                 flex-wrap: wrap !important;
                 height: auto !important;
@@ -250,33 +507,14 @@
                 column-gap: 8px !important;
                 padding: 8px 12px !important;
             }
-            #wordProcessorPane .sticky > * {
-                flex-wrap: wrap !important;
-                gap: 6px !important;
-                max-width: 100% !important;
-            }
+            #wordProcessorPane .sticky > * { flex-wrap: wrap !important; gap: 6px !important; max-width: 100% !important; }
             #wordProcessorPane .sticky button,
             #wordProcessorPane .sticky select,
-            #wordProcessorPane .sticky span {
-                white-space: nowrap !important;
-                max-width: 100% !important;
-            }
+            #wordProcessorPane .sticky span { white-space: nowrap !important; max-width: 100% !important; }
         }
 
-        #flowEditor > div.lf-tablet-active-block {
-            background: rgba(99, 102, 241, 0.08) !important;
-            border-radius: 8px;
-        }
-        html.dark #flowEditor > div.lf-tablet-active-block {
-            background: rgba(129, 140, 248, 0.14) !important;
-        }
-        html.lf-touch-device #flowEditor {
-            padding-bottom: 130px !important;
-        }
+        html.lf-touch-device #flowEditor { padding-bottom: 140px !important; }
 
-        /* =====================================================================
-           C. ZERO-REFLOW OVERLAY SIDEBAR & STUDY DOCK ON TABLETS
-           ===================================================================== */
         html.lf-touch-device aside:not(#lfStudyDock) {
             position: fixed !important;
             top: 8px !important;
@@ -353,9 +591,7 @@
                 background: rgba(248, 250, 252, 0.96);
                 flex-shrink: 0;
             }
-            html.dark #lfSheetDragBar {
-                background: rgba(24, 24, 27, 0.96);
-            }
+            html.dark #lfSheetDragBar { background: rgba(24, 24, 27, 0.96); }
             #lfSheetDragPill {
                 width: 48px;
                 height: 5px;
@@ -364,11 +600,35 @@
             }
         }
 
-        /* =====================================================================
-           D. DRAGGABLE CURSOR HANDLE (LINE BREAKS) & INDENT HANDLE (SLIDING INDENT)
-           ===================================================================== */
+        html.lf-is-portrait.lf-portrait-split-right #lfStudyDock.open {
+            position: fixed !important;
+            top: 66px !important;
+            right: 6px !important;
+            bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+            left: auto !important;
+            width: 48vw !important;
+            min-width: 260px !important;
+            max-width: 66vw !important;
+            height: auto !important;
+            border-radius: 16px !important;
+            z-index: 480 !important;
+        }
+        html.lf-is-portrait.lf-portrait-split-right body.lf-dock-open main {
+            width: calc(52vw - 14px) !important;
+            max-width: calc(52vw - 14px) !important;
+            box-sizing: border-box !important;
+        }
 
-        /* 1. Draggable Teardrop Cursor Handle */
+        /* =====================================================================
+           D. DRAGGABLE FLOW HANDLES (ONLY VISIBLE IN FLOW MODE!)
+           ===================================================================== */
+        body.hide-text-flow #lfCursorOverlay,
+        body.hide-text-flow #lfCursorMiniPill,
+        body.hide-text-flow #lfIndentHandle,
+        body.hide-text-flow #lfIndentBadge {
+            display: none !important;
+        }
+
         #lfCursorOverlay {
             position: fixed;
             left: 0;
@@ -379,8 +639,6 @@
             will-change: transform;
         }
         #lfCursorOverlay.visible { display: block; }
-
-        /* Crisp vertical cursor bar */
         #lfCursorBar {
             position: absolute;
             left: -1.5px;
@@ -395,8 +653,6 @@
             background: #818cf8;
             box-shadow: 0 0 0 1.5px rgba(15, 23, 42, 0.85);
         }
-
-        /* Finger/S-Pen draggable teardrop knob below the text line (so finger never covers words!) */
         #lfCursorKnob {
             position: absolute;
             left: -19px;
@@ -411,10 +667,6 @@
             justify-content: center;
             padding-top: 2px;
         }
-        #lfCursorKnob:active,
-        #lfCursorKnob.dragging {
-            cursor: grabbing;
-        }
         #lfCursorDrop {
             width: 22px;
             height: 22px;
@@ -423,14 +675,9 @@
             border-radius: 0 50% 50% 50%;
             transform: rotate(45deg);
             box-shadow: 0 4px 12px rgba(79, 70, 229, 0.45);
-            transition: transform 0.08s ease;
         }
-        #lfCursorKnob.dragging #lfCursorDrop {
-            transform: rotate(45deg) scale(1.18);
-            background: linear-gradient(135deg, #6366f1, #0ea5e9);
-        }
+        #lfCursorKnob.dragging #lfCursorDrop { transform: rotate(45deg) scale(1.18); }
 
-        /* Mini floating pill right above the cursor line: [✂ Break] [↰ Join] [✕] */
         #lfCursorMiniPill {
             position: fixed;
             z-index: 458;
@@ -446,7 +693,6 @@
             white-space: nowrap;
         }
         #lfCursorMiniPill.visible { display: flex; }
-
         .lf-mini-pill-btn {
             display: inline-flex;
             align-items: center;
@@ -461,16 +707,9 @@
             color: #ffffff;
             background: #4f46e5;
         }
-        .lf-mini-pill-btn.lf-btn-join {
-            background: #0d9488;
-        }
-        .lf-mini-pill-btn.lf-btn-dismiss {
-            padding: 5px 8px;
-            background: rgba(255, 255, 255, 0.14);
-            color: #cbd5e1;
-        }
+        .lf-mini-pill-btn.lf-btn-join { background: #0d9488; }
+        .lf-mini-pill-btn.lf-btn-dismiss { padding: 5px 8px; background: rgba(255, 255, 255, 0.14); color: #cbd5e1; }
 
-        /* 2. Left-Edge Draggable Indent Grip Handle */
         #lfIndentHandle {
             position: fixed;
             z-index: 456;
@@ -487,14 +726,10 @@
             cursor: ew-resize;
             touch-action: none;
             user-select: none;
-            -webkit-user-select: none;
             font-size: 11px;
         }
         #lfIndentHandle.visible { display: flex; }
-        #lfIndentHandle.dragging {
-            transform: scale(1.14);
-            background: linear-gradient(180deg, #059669, #0d9488);
-        }
+        #lfIndentHandle.dragging { transform: scale(1.14); background: linear-gradient(180deg, #059669, #0d9488); }
 
         #lfIndentBadge {
             position: fixed;
@@ -512,8 +747,16 @@
         #lfIndentBadge.visible { display: block; }
 
         /* =====================================================================
-           E. FLOATING TABLET TOUCH ACTION BAR
+           E. COMPACT TOP BAR, FLOATING TABLET QUICK BAR & NATIVE LONG-PRESS MENU
            ===================================================================== */
+        #lfTopMoreBtn, #lfBottomBarCollapseBtn, #lfBottomBarExpandChip { display: none; }
+        html.lf-touch-device #lfTopMoreBtn { display: inline-flex; align-items: center; gap: 4px; }
+
+        html.lf-touch-device:not(.lf-top-expanded) header > div > .glass-control { display: none !important; }
+        html.lf-touch-device:not(.lf-top-expanded) header > div:first-child > button:not(#sidebarToggleBtn):not(#lfTopMoreBtn) { display: none !important; }
+        html.lf-touch-device:not(.lf-top-expanded) header { padding: 6px 10px !important; gap: 6px !important; }
+        html.lf-touch-device:not(.lf-top-expanded) header > div:first-child { width: auto !important; flex: 1 1 auto !important; justify-content: flex-start !important; }
+
         #lfTabletActionBar {
             position: fixed;
             left: 50%;
@@ -534,411 +777,13 @@
             color: #ffffff;
         }
         #lfTabletActionBar::-webkit-scrollbar { display: none; }
-        html.lf-touch-device #lfTabletActionBar.visible {
-            display: flex;
-        }
+        html.lf-touch-device #lfTabletActionBar.visible { display: flex; }
         @media (max-width: 899px) {
-            body.lf-dock-open #lfTabletActionBar {
-                display: none !important;
-            }
+            body.lf-dock-open #lfTabletActionBar { display: none !important; }
         }
-
-        .lf-tab-act-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 8px 11px;
-            border-radius: 11px;
-            font-size: 12px;
-            font-weight: 700;
-            color: #f8fafc;
-            background: rgba(255, 255, 255, 0.12);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            white-space: nowrap;
-            flex-shrink: 0;
-            cursor: pointer;
-            touch-action: manipulation;
-        }
-        .lf-tab-act-btn.lf-act-primary {
-            background: #4f46e5;
-            border-color: #6366f1;
-        }
-        .lf-tab-act-btn.lf-act-teal {
-            background: #0d9488;
-            border-color: #14b8a6;
-        }
-        .lf-tab-act-btn.lf-act-edit-on {
-            background: #059669;
-            border-color: #10b981;
-        }
-        .lf-tab-act-btn.lf-act-amber {
-            background: rgba(245, 158, 11, 0.25);
-            border-color: rgba(251, 191, 36, 0.45);
-            color: #fef3c7;
-        }
-
-        /* =====================================================================
-           F. NATIVE-APP TAP RESPONSIVENESS (Samsung Android & Touch Devices)
-           ===================================================================== */
-        html.lf-touch-device * {
-            -webkit-tap-highlight-color: transparent;
-        }
-        html.lf-tablet-turbo .glass-panel,
-        html.lf-tablet-turbo .glass-subpanel,
-        html.lf-tablet-turbo .glass-control {
-            transition: none !important;
-        }
-        html.lf-touch-device button,
-        html.lf-touch-device [role="button"],
-        html.lf-touch-device .orig-word-token,
-        html.lf-touch-device .lf-lxx-word,
-        html.lf-touch-device .lf-dock-tab-btn,
-        html.lf-touch-device .lf-dock-sub-btn,
-        html.lf-touch-device .lf-tab-act-btn {
-            touch-action: manipulation !important;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-        /* Instant 0ms tactile press state triggered on pointerdown */
-        .lf-tap-pressed {
-            opacity: 0.72 !important;
-            transform: scale(0.96) !important;
-            transition: none !important;
-        }
-        /* Bigger, comfortable touch targets for original-language words on tablets */
-        html.lf-touch-device .orig-word-token,
-        html.lf-touch-device .lf-lxx-word {
-            padding: 2px 5px !important;
-            margin: 1px 2px !important;
-            border-radius: 6px !important;
-        }
-
-        /* =====================================================================
-           G. PORTRAIT SPLIT-SCREEN ENGINE (Bottom Half Default + 1-Tap Right Half!)
-           Works for Side-by-Side Original (#parallelOriginalPane), Tagged LXX (#lfLxxDrawer),
-           and Study Dock (#lfStudyDock) whenever viewport is Portrait / < 1024px!
-           ===================================================================== */
-        #lfParallelPortraitBar,
-        #lfLxxPortraitBar {
-            display: none;
-        }
-        .lf-split-mode-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            padding: 3px 9px;
-            border-radius: 999px;
-            font-size: 11px;
-            font-weight: 800;
-            border: 1px solid rgba(99, 102, 241, 0.45);
-            background: rgba(238, 242, 255, 0.95);
-            color: #3730a3;
-            cursor: pointer;
-            white-space: nowrap;
-            touch-action: manipulation;
-        }
-        html.dark .lf-split-mode-pill {
-            background: rgba(49, 46, 129, 0.65);
-            color: #c7d2fe;
-            border-color: rgba(129, 140, 248, 0.55);
-        }
-
-        /* Active whenever viewport is narrow/portrait (< 1024px) */
-        @media (max-width: 1023px) {
-            /* --- 1. SIDE-BY-SIDE ORIGINAL (#parallelOriginalPane) --- */
-            /* 1A. Portrait BOTTOM HALF (Default) */
-            html.lf-portrait-split-bottom #parallelOriginalPane:not(.hidden) {
-                position: fixed !important;
-                left: 8px !important;
-                right: 8px !important;
-                bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
-                top: auto !important;
-                width: auto !important;
-                height: var(--lf-parallel-sheet-h, 46dvh) !important;
-                max-height: 82dvh !important;
-                z-index: 475 !important;
-                margin: 0 !important;
-                padding: 0 12px 12px 12px !important;
-                border-radius: 18px !important;
-                border: 1.5px solid rgba(59, 130, 246, 0.55) !important;
-                background: rgba(255, 255, 255, 0.99) !important;
-                box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.28) !important;
-                overflow: hidden !important;
-            }
-            html.dark.lf-portrait-split-bottom #parallelOriginalPane:not(.hidden) {
-                background: rgba(17, 24, 39, 0.99) !important;
-                border-color: rgba(96, 165, 250, 0.55) !important;
-            }
-            html.lf-portrait-split-bottom body.lf-parallel-open main {
-                padding-bottom: calc(var(--lf-parallel-sheet-h, 46dvh) + 28px) !important;
-            }
-            html.lf-portrait-split-bottom #parallelOriginalPane:not(.hidden) #lfParallelPortraitBar {
-                display: flex !important;
-                align-items: center;
-                justify-content: space-between;
-                gap: 8px;
-                padding: 8px 4px 6px;
-                margin-bottom: 6px;
-                border-bottom: 1px solid rgba(148, 163, 184, 0.25);
-                cursor: row-resize;
-                touch-action: none;
-                flex-shrink: 0;
-            }
-            /* Hide bottom action bar while bottom split sheet is open so it never overlaps */
-            html.lf-portrait-split-bottom body.lf-parallel-open #lfTabletActionBar,
-            html.lf-portrait-split-bottom body.lf-lxx-split-open #lfTabletActionBar {
-                display: none !important;
-            }
-
-            /* 1B. Portrait RIGHT HALF (User toggled to Right!) */
-            html.lf-portrait-split-right body.lf-parallel-open #wordProcessorPane {
-                padding: 10px 8px !important;
-            }
-            html.lf-portrait-split-right #workspaceDualGrid.grid {
-                display: grid !important;
-                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
-                gap: 10px !important;
-                align-items: start !important;
-            }
-            html.lf-portrait-split-right #parallelOriginalPane:not(.hidden) {
-                position: sticky !important;
-                top: 76px !important;
-                max-height: calc(100dvh - 150px) !important;
-                padding: 10px !important;
-                font-size: 0.92rem !important;
-                min-width: 0 !important;
-                overflow: hidden !important;
-            }
-            html.lf-portrait-split-right #parallelOriginalPane:not(.hidden) #lfParallelPortraitBar {
-                display: flex !important;
-                align-items: center;
-                justify-content: space-between;
-                gap: 6px;
-                padding: 0 0 6px 0;
-                margin-bottom: 6px;
-                border-bottom: 1px solid rgba(148, 163, 184, 0.25);
-                flex-shrink: 0;
-            }
-            html.lf-portrait-split-right #parallelOriginalPane #lfParallelDragPill {
-                display: none !important;
-            }
-
-            /* --- 2. TAGGED SEPTUAGINT (#lfLxxDrawer) --- */
-            /* 2A. Portrait BOTTOM HALF (Default) */
-            html.lf-portrait-split-bottom #lfLxxDrawer.open {
-                position: fixed !important;
-                left: 8px !important;
-                right: 8px !important;
-                bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
-                top: auto !important;
-                width: auto !important;
-                max-width: none !important;
-                height: var(--lf-lxx-sheet-h, 48dvh) !important;
-                max-height: 84dvh !important;
-                border-radius: 18px !important;
-                z-index: 478 !important;
-                box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.30) !important;
-            }
-            html.lf-portrait-split-bottom #lfLxxDrawer.open .lf-lxx-resize-handle {
-                display: none !important;
-            }
-            html.lf-portrait-split-bottom #lfLxxDrawer.open #lfLxxPortraitBar {
-                display: flex !important;
-                align-items: center;
-                justify-content: space-between;
-                gap: 8px;
-                padding: 7px 12px 5px;
-                background: #f0fdfa;
-                border-bottom: 1px solid #ccfbf1;
-                cursor: row-resize;
-                touch-action: none;
-                flex-shrink: 0;
-            }
-            html.dark.lf-portrait-split-bottom #lfLxxDrawer.open #lfLxxPortraitBar {
-                background: #18181b;
-                border-bottom-color: #27272a;
-            }
-            html.lf-portrait-split-bottom body.lf-lxx-split-open main {
-                width: 100% !important;
-                max-width: 100% !important;
-                padding-bottom: calc(var(--lf-lxx-sheet-h, 48dvh) + 28px) !important;
-            }
-
-            /* 2B. Portrait RIGHT HALF (User toggled to Right!) */
-            html.lf-portrait-split-right #lfLxxDrawer.open {
-                position: fixed !important;
-                top: 66px !important;
-                right: 6px !important;
-                bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
-                left: auto !important;
-                width: 48vw !important;
-                min-width: 240px !important;
-                max-width: 62vw !important;
-                height: auto !important;
-                border-radius: 16px !important;
-                z-index: 478 !important;
-            }
-            html.lf-portrait-split-right #lfLxxDrawer.open #lfLxxPortraitBar {
-                display: flex !important;
-                align-items: center;
-                justify-content: space-between;
-                gap: 6px;
-                padding: 5px 10px;
-                background: #f0fdfa;
-                border-bottom: 1px solid #ccfbf1;
-                flex-shrink: 0;
-            }
-            html.lf-portrait-split-right #lfLxxDrawer.open #lfLxxDragPill {
-                display: none !important;
-            }
-            html.lf-portrait-split-right body.lf-lxx-split-open main {
-                width: calc(52vw - 14px) !important;
-                max-width: calc(52vw - 14px) !important;
-                box-sizing: border-box !important;
-            }
-
-            /* --- 3. STUDY DOCK (#lfStudyDock) RIGHT-HALF OPTION IN PORTRAIT --- */
-            html.lf-portrait-split-right #lfStudyDock.open {
-                position: fixed !important;
-                top: 66px !important;
-                right: 6px !important;
-                bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
-                left: auto !important;
-                width: 48vw !important;
-                min-width: 260px !important;
-                max-width: 66vw !important;
-                height: auto !important;
-                border-radius: 16px !important;
-                z-index: 480 !important;
-            }
-            html.lf-portrait-split-right body.lf-dock-open main {
-                width: calc(52vw - 14px) !important;
-                max-width: calc(52vw - 14px) !important;
-                box-sizing: border-box !important;
-            }
-            html.lf-portrait-split-right #lfStudyDock.open #lfSheetDragPill {
-                display: none !important;
-            }
-        }
-
-
-        /* =====================================================================
-           H. ONE-TAP PWA INSTALL MODAL (Android Native Prompt + iOS Home Screen Guide)
-           ===================================================================== */
-        #lfInstallGuideOverlay {
-            position: fixed;
-            inset: 0;
-            z-index: 2147483550;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
-            background: rgba(15, 23, 42, 0.62);
-        }
-        #lfInstallGuideOverlay.open {
-            display: flex;
-        }
-        #lfInstallGuideCard {
-            width: 100%;
-            max-width: 420px;
-            border-radius: 20px;
-            background: #ffffff;
-            color: #0f172a;
-            border: 1.5px solid rgba(99, 102, 241, 0.35);
-            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.38);
-            overflow: hidden;
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-        }
-        html.dark #lfInstallGuideCard {
-            background: #18181b;
-            color: #f4f4f5;
-            border-color: rgba(129, 140, 248, 0.45);
-        }
-        .lf-inst-step {
-            display: flex;
-            align-items: flex-start;
-            gap: 10px;
-            padding: 10px 12px;
-            border-radius: 12px;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            font-size: 13px;
-            line-height: 1.45;
-        }
-        html.dark .lf-inst-step {
-            background: #27272a;
-            border-color: #3f3f46;
-        }
-        .lf-inst-num {
-            width: 24px;
-            height: 24px;
-            border-radius: 999px;
-            background: #4f46e5;
-            color: #ffffff;
-            font-size: 12px;
-            font-weight: 800;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            margin-top: 1px;
-        }
-
-
-        /* =====================================================================
-           I. COMPACT TOP BAR (Read / Flow / Research + Expandable Menu) &
-              COLLAPSIBLE BOTTOM BAR + RELIABLE PORTRAIT SIDE-BY-SIDE
-           ===================================================================== */
-        #lfTopMoreBtn {
-            display: none;
-        }
-        #lfBottomBarCollapseBtn,
-        #lfBottomBarExpandChip {
-            display: none;
-        }
-
-        html.lf-touch-device #lfTopMoreBtn {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-        }
-
-        /* When on touch device and NOT expanded, hide secondary/cluttered header controls */
-        html.lf-touch-device:not(.lf-top-expanded) header > div > .glass-control {
-            display: none !important;
-        }
-        html.lf-touch-device:not(.lf-top-expanded) header > div:first-child > button:not(#sidebarToggleBtn):not(#lfTopMoreBtn) {
-            display: none !important;
-        }
-        html.lf-touch-device:not(.lf-top-expanded) header {
-            padding: 6px 10px !important;
-            gap: 6px !important;
-        }
-        html.lf-touch-device:not(.lf-top-expanded) header > div:first-child {
-            width: auto !important;
-            flex: 1 1 auto !important;
-            justify-content: flex-start !important;
-        }
-
-        /* Make Read / Flow / Research mode pills immediately clickable & crisp */
-        .lf-mode-pill,
-        [data-mode="read"],
-        [data-mode="flow"],
-        [data-mode="research"] {
-            touch-action: manipulation !important;
-            cursor: pointer !important;
-        }
-
-        /* Collapsible bottom tablet bar */
-        html.lf-touch-device #lfBottomBarCollapseBtn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
+        html.lf-touch-device #lfBottomBarCollapseBtn { display: inline-flex; align-items: center; justify-content: center; }
         html.lf-touch-device.lf-bottom-bar-collapsed #lfTabletActionBar,
-        html.lf-touch-device.lf-bottom-bar-collapsed #lfTabletActionBar.visible {
-            display: none !important;
-        }
+        html.lf-touch-device.lf-bottom-bar-collapsed #lfTabletActionBar.visible { display: none !important; }
         html.lf-touch-device.lf-bottom-bar-collapsed #lfBottomBarExpandChip {
             position: fixed;
             right: 12px;
@@ -959,79 +804,46 @@
             touch-action: manipulation;
         }
 
-        /* Portrait Side-by-Side guarantee across portrait orientations & touch/tablet viewports */
-        @media (max-width: 1280px) and (orientation: portrait), (max-width: 920px) {
-            html.lf-portrait-split-bottom body.lf-parallel-open #parallelOriginalPane:not(.hidden),
-            html.lf-portrait-split-bottom #parallelOriginalPane:not(.hidden) {
-                display: flex !important;
-                flex-direction: column !important;
-                position: fixed !important;
-                left: 8px !important;
-                right: 8px !important;
-                bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
-                top: auto !important;
-                width: auto !important;
-                max-width: none !important;
-                height: var(--lf-parallel-sheet-h, 46dvh) !important;
-                max-height: 82dvh !important;
-                z-index: 475 !important;
-                margin: 0 !important;
-                padding: 0 12px 12px 12px !important;
-                border-radius: 18px !important;
-                border: 1.5px solid rgba(59, 130, 246, 0.55) !important;
-                background: rgba(255, 255, 255, 0.99) !important;
-                box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.28) !important;
-                overflow: hidden !important;
-            }
-            html.dark.lf-portrait-split-bottom #parallelOriginalPane:not(.hidden) {
-                background: rgba(17, 24, 39, 0.99) !important;
-                border-color: rgba(96, 165, 250, 0.55) !important;
-            }
-            html.lf-portrait-split-bottom body.lf-parallel-open main {
-                padding-bottom: calc(var(--lf-parallel-sheet-h, 46dvh) + 28px) !important;
-            }
-            html.lf-portrait-split-bottom #parallelOriginalPane:not(.hidden) #lfParallelPortraitBar {
-                display: flex !important;
-                align-items: center;
-                justify-content: space-between;
-                gap: 8px;
-                padding: 8px 4px 6px;
-                margin-bottom: 6px;
-                border-bottom: 1px solid rgba(148, 163, 184, 0.25);
-                cursor: row-resize;
-                touch-action: none;
-                flex-shrink: 0;
-            }
-        }
+        /* Hide Flow-only buttons in the bottom bar when Flow Mode is OFF */
+        body.hide-text-flow .lf-flow-only-act { display: none !important; }
 
-
-        /* =====================================================================
-           J. LONG-PRESS LEXICON PICKER (No Whole-Verse Highlight, No Text Flow
-              Flip, No Break Line Menu on Long Press)
-           ===================================================================== */
-        html.lf-touch-device #flowEditor > div.lf-tablet-active-block {
-            background: transparent !important;
-            box-shadow: none !important;
+        .lf-tab-act-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 11px;
+            border-radius: 11px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #f8fafc;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            white-space: nowrap;
+            flex-shrink: 0;
+            cursor: pointer;
+            touch-action: manipulation;
         }
-        html.lf-touch-device.lf-long-pressing #flowEditor,
-        html.lf-touch-device.lf-long-pressing #flowEditor * {
-            -webkit-touch-callout: none !important;
-        }
+        .lf-tab-act-btn.lf-act-primary { background: #4f46e5; border-color: #6366f1; }
+        .lf-tab-act-btn.lf-act-teal { background: #0d9488; border-color: #14b8a6; }
+        .lf-tab-act-btn.lf-act-edit-on { background: #059669; border-color: #10b981; }
+        .lf-tab-act-btn.lf-act-amber { background: rgba(245, 158, 11, 0.25); border-color: rgba(251, 191, 36, 0.45); color: #fef3c7; }
+        .lf-tab-sep { width: 1px; height: 22px; background: rgba(255, 255, 255, 0.2); flex-shrink: 0; }
 
+        /* Native Long-Press Word Action Sheet */
         #lfLongPressLexPopover {
             position: fixed;
             z-index: 2147483540;
             display: none;
             flex-direction: column;
             gap: 8px;
-            min-width: 220px;
-            max-width: min(320px, calc(100vw - 24px));
-            padding: 12px;
-            border-radius: 16px;
+            min-width: 240px;
+            max-width: min(330px, calc(100vw - 24px));
+            padding: 13px;
+            border-radius: 18px;
             background: #ffffff;
             color: #0f172a;
             border: 1.5px solid rgba(99, 102, 241, 0.45);
-            box-shadow: 0 18px 40px rgba(15, 23, 42, 0.32);
+            box-shadow: 0 20px 48px rgba(15, 23, 42, 0.34);
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
         }
         html.dark #lfLongPressLexPopover {
@@ -1039,39 +851,40 @@
             color: #f4f4f5;
             border-color: rgba(129, 140, 248, 0.55);
         }
-        #lfLongPressLexPopover.open {
-            display: flex;
-        }
+        #lfLongPressLexPopover.open { display: flex; }
         .lf-lp-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
-            font-size: 12px;
-            font-weight: 800;
+            padding-bottom: 6px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.22);
         }
         .lf-lp-word {
+            font-size: 14px;
+            font-weight: 800;
             color: #4f46e5;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
         }
-        html.dark .lf-lp-word {
-            color: #a5b4fc;
+        html.dark .lf-lp-word { color: #a5b4fc; }
+        .lf-lp-ref {
+            font-size: 11px;
+            font-weight: 600;
+            color: #64748b;
+            white-space: nowrap;
         }
-        .lf-lp-actions {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
+        html.dark .lf-lp-ref { color: #94a3b8; }
+        .lf-lp-actions { display: flex; flex-direction: column; gap: 6px; }
         .lf-lp-btn {
             display: flex;
             align-items: center;
             justify-content: space-between;
             width: 100%;
-            padding: 9px 12px;
-            border-radius: 11px;
-            border: 1px solid rgba(148, 163, 184, 0.3);
+            padding: 10px 12px;
+            border-radius: 12px;
+            border: 1px solid rgba(148, 163, 184, 0.28);
             background: #f8fafc;
             color: #0f172a;
             font-size: 12.5px;
@@ -1079,27 +892,59 @@
             cursor: pointer;
             touch-action: manipulation;
         }
-        html.dark .lf-lp-btn {
-            background: #27272a;
-            color: #f4f4f5;
-            border-color: #3f3f46;
-        }
-        .lf-lp-btn.lf-lp-primary {
-            background: #4f46e5;
-            border-color: #4f46e5;
-            color: #ffffff;
-        }
-        .lf-lp-btn.lf-lp-teal {
-            background: #0d9488;
-            border-color: #0d9488;
-            color: #ffffff;
-        }
+        html.dark .lf-lp-btn { background: #27272a; color: #f4f4f5; border-color: #3f3f46; }
+        .lf-lp-btn.lf-lp-primary { background: #4f46e5; border-color: #4f46e5; color: #ffffff; }
+        .lf-lp-btn.lf-lp-teal { background: #0d9488; border-color: #0d9488; color: #ffffff; }
 
-        .lf-tab-sep {
-            width: 1px;
-            height: 22px;
-            background: rgba(255, 255, 255, 0.2);
+        /* Native PWA Install Modal */
+        #lfInstallGuideOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 2147483550;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            background: rgba(15, 23, 42, 0.62);
+        }
+        #lfInstallGuideOverlay.open { display: flex; }
+        #lfInstallGuideCard {
+            width: 100%;
+            max-width: 420px;
+            border-radius: 20px;
+            background: #ffffff;
+            color: #0f172a;
+            border: 1.5px solid rgba(99, 102, 241, 0.35);
+            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.38);
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        html.dark #lfInstallGuideCard { background: #18181b; color: #f4f4f5; border-color: rgba(129, 140, 248, 0.45); }
+        .lf-inst-step {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            font-size: 13px;
+            line-height: 1.45;
+        }
+        html.dark .lf-inst-step { background: #27272a; border-color: #3f3f46; }
+        .lf-inst-num {
+            width: 24px;
+            height: 24px;
+            border-radius: 999px;
+            background: #4f46e5;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             flex-shrink: 0;
+            margin-top: 1px;
         }
     `;
     document.head.appendChild(styleEl);
@@ -1109,21 +954,187 @@
         if (!el) {
             el = document.createElement('div');
             el.id = 'lfQuickToast';
-            el.style.cssText = 'position:fixed;bottom:78px;left:50%;transform:translateX(-50%);z-index:950;padding:8px 16px;border-radius:999px;font-size:12px;font-weight:700;background:#1e293b;color:#fff;box-shadow:0 8px 20px rgba(0,0,0,0.28);transition:opacity 0.18s;';
+            el.style.cssText = 'position:fixed;bottom:78px;left:50%;transform:translateX(-50%);z-index:950;padding:8px 16px;border-radius:999px;font-size:12px;font-weight:700;background:#1e293b;color:#fff;box-shadow:0 8px 20px rgba(0,0,0,0.28);transition:opacity 0.18s;pointer-events:none;';
             document.body.appendChild(el);
         }
         el.textContent = msg;
-        el.classList.add('show');
         el.style.opacity = '1';
         clearTimeout(el.__t);
-        el.__t = setTimeout(() => {
-            el.classList.remove('show');
-            el.style.opacity = '0';
-        }, 2200);
+        el.__t = setTimeout(() => { el.style.opacity = '0'; }, 2100);
+    }
+
+    function syncOrientationClass() {
+        const portrait = isPortraitLayout();
+        document.documentElement.classList.toggle('lf-is-portrait', portrait);
+        const pane = document.getElementById('parallelOriginalPane');
+        if (pane && !pane.classList.contains('hidden')) {
+            document.body.classList.add('lf-parallel-open');
+            if (portrait && state.portraitSplitMode === 'bottom') {
+                pane.style.top = '';
+                pane.style.height = '';
+                pane.style.maxHeight = '';
+            }
+        }
     }
 
     // -------------------------------------------------------------------------
-    // 3. DRAGGABLE CURSOR HANDLE (LINE BREAKS) + DRAGGABLE LEFT INDENT HANDLE
+    // 3. WORD EXTRACTION & SINGLE-WORD HIGHLIGHT ENGINE (ZERO FLOW INTERFERENCE)
+    // -------------------------------------------------------------------------
+    function cleanWord(raw) {
+        return String(raw || '').trim().replace(/^[^A-Za-z\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF]+|[^A-Za-z\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF]+$/g, '');
+    }
+
+    function getWordHitAtPoint(clientX, clientY, block) {
+        if (!block) return null;
+        try {
+            let node = null;
+            let offset = 0;
+            if (document.caretRangeFromPoint) {
+                const r = document.caretRangeFromPoint(clientX, clientY);
+                if (r && r.startContainer) { node = r.startContainer; offset = r.startOffset; }
+            } else if (document.caretPositionFromPoint) {
+                const p = document.caretPositionFromPoint(clientX, clientY);
+                if (p && p.offsetNode) { node = p.offsetNode; offset = p.offset; }
+            }
+            if (!node || node.nodeType !== Node.TEXT_NODE || !block.contains(node)) return null;
+            if (node.parentElement && node.parentElement.closest('.lf-cf-inline-badge, .ot-in-nt-inline-badge, .verse-num, sup, button')) {
+                return null;
+            }
+            const txt = node.nodeValue || '';
+            const isSep = (ch) => /[\s,.;:!?“”"'()\[\]—–··]/.test(ch);
+            let start = Math.min(offset, txt.length);
+            if (start > 0 && (start === txt.length || isSep(txt[start])) && !isSep(txt[start - 1])) {
+                start--;
+            }
+            let end = start;
+            while (start > 0 && !isSep(txt[start - 1])) start--;
+            while (end < txt.length && !isSep(txt[end])) end++;
+            const word = cleanWord(txt.slice(start, end));
+            if (!word) return null;
+
+            const wr = document.createRange();
+            wr.setStart(node, start);
+            wr.setEnd(node, end);
+            const rects = wr.getClientRects();
+            const rect = rects && rects.length ? rects[0] : wr.getBoundingClientRect();
+            return { word, node, start, end, rect, block };
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function paintSingleWordHighlightBox(rect) {
+        const hoverBox = document.getElementById('englishHoverHighlightBox');
+        const wrapperEl = document.getElementById('editorWrapper');
+        if (!hoverBox || !wrapperEl || !rect || rect.width <= 0) return;
+        const wRect = wrapperEl.getBoundingClientRect();
+        hoverBox.style.display = 'block';
+        hoverBox.style.left = `${(rect.left - wRect.left) - 2}px`;
+        hoverBox.style.top = `${(rect.top - wRect.top) - 1}px`;
+        hoverBox.style.width = `${rect.width + 4}px`;
+        hoverBox.style.height = `${rect.height + 2}px`;
+    }
+
+    function clearTappedWordHighlight() {
+        const hoverBox = document.getElementById('englishHoverHighlightBox');
+        if (hoverBox) hoverBox.style.display = 'none';
+        state.selectedWord = '';
+        state.lastTappedEngKey = '';
+        state.lastTappedOrigTok = null;
+        try { isWordHoverPinned = false; } catch (e) {}
+        if (typeof window.updateFreezeBadgeUI === 'function') {
+            try { window.updateFreezeBadgeUI(); } catch (e) {}
+        }
+        const contentEl = document.getElementById('parallelOriginalContent');
+        if (contentEl) {
+            contentEl.querySelectorAll('.orig-word-active').forEach((el) => el.classList.remove('orig-word-active'));
+        }
+        updateTabletBarUI();
+    }
+
+    function injectQuickLexButtonIntoParallelBar(tokEl, fallbackWord, fallbackBookNum) {
+        const bar = document.getElementById('parallelHoverInfoBar');
+        if (!bar) return;
+        const old = bar.querySelector('#lfTouchQuickLexBtn');
+        if (old) old.remove();
+
+        const qBtn = document.createElement('button');
+        qBtn.type = 'button';
+        qBtn.id = 'lfTouchQuickLexBtn';
+        qBtn.className = 'px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shrink-0 cursor-pointer ml-auto';
+        qBtn.textContent = 'Lexicon →';
+        qBtn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (tokEl && typeof window.handleOriginalTokenClick === 'function') {
+                window.handleOriginalTokenClick(tokEl);
+            } else {
+                openLexiconForWord(fallbackWord, fallbackBookNum, state.selectedBlock || state.activeBlock);
+            }
+        });
+        bar.appendChild(qBtn);
+    }
+
+    function handleSingleTapOnEditorWord(block, clientX, clientY) {
+        const hit = getWordHitAtPoint(clientX, clientY, block);
+        if (!hit) {
+            clearTappedWordHighlight();
+            return;
+        }
+
+        setActiveBlock(block);
+        state.selectedWord = hit.word;
+        state.selectedBlock = block;
+        updateTabletBarUI();
+
+        const bookNum = parseInt(block.dataset.bookNum || '43', 10);
+        const chapNum = parseInt(block.dataset.chapterNum || '1', 10);
+        const verseNum = parseInt(block.dataset.verseNum || '1', 10);
+        const tapKey = `${bookNum}_${chapNum}_${verseNum}_${hit.start}_${hit.word}`;
+
+        // Paint crisp blue box around the tapped word immediately!
+        paintSingleWordHighlightBox(hit.rect);
+
+        // If Side-by-Side Original is open, highlight the matching Greek/Hebrew word AND lock it cleanly!
+        const parallelPane = document.getElementById('parallelOriginalPane');
+        const isParallelOpen = parallelPane && !parallelPane.classList.contains('hidden');
+        if (isParallelOpen && typeof window.handleEditorWordHoverMove === 'function') {
+            try {
+                // Temporarily unlock so handleEditorWordHoverMove highlights the NEW tapped word cleanly
+                isWordHoverPinned = false;
+                window.handleEditorWordHoverMove({
+                    target: block,
+                    clientX,
+                    clientY
+                });
+                isWordHoverPinned = true;
+                if (typeof window.updateFreezeBadgeUI === 'function') window.updateFreezeBadgeUI();
+                const activeOrig = document.querySelector('#parallelOriginalContent .orig-word-active');
+                injectQuickLexButtonIntoParallelBar(activeOrig, hit.word, bookNum);
+            } catch (err) {}
+        }
+
+        state.lastTappedEngKey = tapKey;
+    }
+
+    function openLexiconForWord(word, bookNum, clauseBlock, preferredLex = 'auto') {
+        hideLongPressPopover();
+        hideAllHandles();
+        const clean = cleanWord(word);
+        const isHeb = preferredLex === 'bdb' || preferredLex === 'gesenius' ||
+            (preferredLex === 'auto' && (/[\u0590-\u05FF]/.test(clean) || (!/[\u0370-\u03FF\u1F00-\u1FFF]/.test(clean) && bookNum <= 39)));
+
+        if (isHeb) {
+            if (typeof window.openBdbModal === 'function') window.openBdbModal(clean, clauseBlock);
+            else if (typeof window.lfOpenStudyDock === 'function') window.lfOpenStudyDock('lexicon', 'hebrew');
+        } else {
+            if (typeof window.openThayersModal === 'function') window.openThayersModal(clean, clauseBlock);
+            else if (typeof window.lfOpenStudyDock === 'function') window.lfOpenStudyDock('lexicon', 'greek');
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. DRAGGABLE FLOW HANDLES (STRICTLY FLOW MODE ONLY!)
     // -------------------------------------------------------------------------
     function getRawCaretFromPoint(x, y) {
         if (document.caretRangeFromPoint) {
@@ -1142,7 +1153,7 @@
             acceptNode(node) {
                 if (!node.nodeValue || !node.nodeValue.length) return NodeFilter.FILTER_REJECT;
                 const p = node.parentElement;
-                if (p && p.closest('.verse-num, sup, button')) return NodeFilter.FILTER_REJECT;
+                if (p && p.closest('.verse-num, sup, button, .lf-cf-inline-badge, .ot-in-nt-inline-badge')) return NodeFilter.FILTER_REJECT;
                 return NodeFilter.FILTER_ACCEPT;
             }
         });
@@ -1159,23 +1170,17 @@
         r.setStart(textNode, clamped);
         r.setEnd(textNode, clamped);
         let rect = r.getBoundingClientRect();
-
-        // WebKit/Blink sometimes returns 0x0 for collapsed range at start/end of text node; peek 1 char
         if (!rect || (rect.height === 0 && rect.width === 0)) {
             if (clamped < len) {
                 r.setStart(textNode, clamped);
                 r.setEnd(textNode, clamped + 1);
-                const charRect = r.getBoundingClientRect();
-                if (charRect && charRect.height > 0) {
-                    return { left: charRect.left, top: charRect.top, height: charRect.height, bottom: charRect.bottom };
-                }
+                const cr = r.getBoundingClientRect();
+                if (cr && cr.height > 0) return { left: cr.left, top: cr.top, height: cr.height, bottom: cr.bottom };
             } else if (clamped > 0) {
                 r.setStart(textNode, clamped - 1);
                 r.setEnd(textNode, clamped);
-                const charRect = r.getBoundingClientRect();
-                if (charRect && charRect.height > 0) {
-                    return { left: charRect.right, top: charRect.top, height: charRect.height, bottom: charRect.bottom };
-                }
+                const cr = r.getBoundingClientRect();
+                if (cr && cr.height > 0) return { left: cr.right, top: cr.top, height: cr.height, bottom: cr.bottom };
             }
             return null;
         }
@@ -1186,33 +1191,23 @@
         const txt = textNode.nodeValue || '';
         const len = txt.length;
         if (!len) return 0;
-
         let idx = Math.max(0, Math.min(len, rawOffset));
-
-        // If cursor is inside whitespace, move right to start of next word (or end)
         if (idx < len && /\s/.test(txt[idx])) {
             let right = idx;
             while (right < len && /\s/.test(txt[right])) right++;
             return right;
         }
-
-        // Find start & end of the tapped word
         let wordStart = idx;
         while (wordStart > 0 && !/\s/.test(txt[wordStart - 1])) wordStart--;
-
         let wordEnd = idx;
         while (wordEnd < len && !/\s/.test(txt[wordEnd])) wordEnd++;
-        // Advance past trailing spaces so a break starts cleanly on the next word
         let nextWordStart = wordEnd;
         while (nextWordStart < len && /\s/.test(txt[nextWordStart])) nextWordStart++;
 
         const rStart = measureCaretRect(textNode, wordStart);
         const rEnd = measureCaretRect(textNode, nextWordStart);
-
         if (rStart && rEnd && typeof targetX === 'number') {
-            return Math.abs(targetX - rStart.left) <= Math.abs(targetX - rEnd.left)
-                ? wordStart
-                : nextWordStart;
+            return Math.abs(targetX - rStart.left) <= Math.abs(targetX - rEnd.left) ? wordStart : nextWordStart;
         }
         return (idx - wordStart <= wordEnd - idx) ? wordStart : nextWordStart;
     }
@@ -1221,33 +1216,26 @@
         if (!block) return null;
         const bRect = block.getBoundingClientRect();
         if (bRect.height === 0) return null;
-
         const clampedX = Math.max(bRect.left + 6, Math.min(bRect.right - 6, clientX));
         const clampedY = Math.max(bRect.top + 6, Math.min(bRect.bottom - 6, clientY));
 
         let hit = getRawCaretFromPoint(clampedX, clampedY);
+        const isInvalid = (h) => !h || h.node.nodeType !== Node.TEXT_NODE || !block.contains(h.node) ||
+            (h.node.parentElement && h.node.parentElement.closest('.verse-num, sup, .lf-cf-inline-badge, .ot-in-nt-inline-badge'));
 
-        // If raw hit landed outside a valid text node in this block, probe gently inward
-        if (!hit || hit.node.nodeType !== Node.TEXT_NODE || !block.contains(hit.node) || (hit.node.parentElement && hit.node.parentElement.closest('.verse-num, sup'))) {
+        if (isInvalid(hit)) {
             const probes = [-18, 18, -42, 42];
             for (let i = 0; i < probes.length; i++) {
                 const px = Math.max(bRect.left + 6, Math.min(bRect.right - 6, clampedX + probes[i]));
                 const testHit = getRawCaretFromPoint(px, clampedY);
-                if (testHit && testHit.node.nodeType === Node.TEXT_NODE && block.contains(testHit.node) && !(testHit.node.parentElement && testHit.node.parentElement.closest('.verse-num, sup'))) {
-                    hit = testHit;
-                    break;
-                }
+                if (!isInvalid(testHit)) { hit = testHit; break; }
             }
         }
-
-        if (!hit || hit.node.nodeType !== Node.TEXT_NODE || !block.contains(hit.node)) {
-            return null;
-        }
+        if (isInvalid(hit)) return null;
 
         const snappedOffset = snapOffsetToWordBoundary(hit.node, hit.offset, clampedX);
         const rect = measureCaretRect(hit.node, snappedOffset);
         if (!rect) return null;
-
         return { node: hit.node, offset: snappedOffset, rect };
     }
 
@@ -1272,50 +1260,35 @@
             afterR.setStart(state.cursorNode, state.cursorOffset);
             afterR.setEnd(state.cursorBlock, state.cursorBlock.childNodes.length);
             return beforeR.toString().trim().length > 0 && afterR.toString().trim().length > 0;
-        } catch (e) {
-            return false;
-        }
-    }
-
-    function trimLeadingWhitespaceInFragment(frag) {
-        const walker = document.createTreeWalker(frag, NodeFilter.SHOW_TEXT);
-        let n;
-        while ((n = walker.nextNode())) {
-            const trimmed = n.nodeValue.replace(/^\s+/, '');
-            n.nodeValue = trimmed;
-            if (trimmed.length > 0) break;
-        }
-    }
-
-    function trimTrailingWhitespaceInElement(el) {
-        const nodes = getTextNodesInBlock(el);
-        for (let i = nodes.length - 1; i >= 0; i--) {
-            const trimmed = nodes[i].nodeValue.replace(/\s+$/, '');
-            nodes[i].nodeValue = trimmed;
-            if (trimmed.length > 0) break;
-        }
+        } catch (e) { return false; }
     }
 
     function executeBreakAtHandle() {
+        if (!isFlowModeOn()) return;
         const block = state.cursorBlock;
         if (!block || !canSplitAtCurrentCursor()) {
             showToast('Drag the blue handle between two words to break the line.');
             return;
         }
-
-        // Reveal Thought Flow lines automatically if currently hidden
-        if (document.body.classList.contains('hide-text-flow') && typeof window.toggleTextFlowVisibility === 'function') {
-            window.toggleTextFlowVisibility(true, true);
-        }
-
         try {
             const splitRange = document.createRange();
             splitRange.setStart(state.cursorNode, state.cursorOffset);
             splitRange.setEnd(block, block.childNodes.length);
             const tailFrag = splitRange.extractContents();
 
-            trimLeadingWhitespaceInFragment(tailFrag);
-            trimTrailingWhitespaceInElement(block);
+            const walker = document.createTreeWalker(tailFrag, NodeFilter.SHOW_TEXT);
+            let n;
+            while ((n = walker.nextNode())) {
+                const tr = n.nodeValue.replace(/^\s+/, '');
+                n.nodeValue = tr;
+                if (tr.length > 0) break;
+            }
+            const nodes = getTextNodesInBlock(block);
+            for (let i = nodes.length - 1; i >= 0; i--) {
+                const tr = nodes[i].nodeValue.replace(/\s+$/, '');
+                nodes[i].nodeValue = tr;
+                if (tr.length > 0) break;
+            }
 
             const newDiv = document.createElement('div');
             newDiv.dataset.bookNum = block.dataset.bookNum || '';
@@ -1332,20 +1305,15 @@
             block.dataset.splitVerse = 'true';
             block.dataset.edited = 'true';
 
-            // Keep same indent level as the parent clause; user can immediately slide left-edge handle to indent!
             const curLvl = parseIndentLevel(block);
             if (curLvl > 0) {
                 newDiv.style.marginLeft = `${curLvl * 2.25}rem`;
                 newDiv.classList.add('has-indent');
             }
-
             newDiv.appendChild(tailFrag);
             block.parentNode.insertBefore(newDiv, block.nextSibling);
 
-            // Switch active focus to the brand-new clause so its Indent Handle appears right away!
             setActiveBlock(newDiv);
-
-            // Place cursor handle at the start/first gap of the new clause (or hide cursor & keep Indent Handle ready)
             hideCursorHandleOnly();
             positionIndentHandleForBlock(newDiv);
 
@@ -1353,32 +1321,24 @@
             if (typeof window.syncOverlayControls === 'function') window.syncOverlayControls();
             if (typeof window.saveActiveProjectData === 'function') window.saveActiveProjectData(false);
 
-            showToast('Line broken! Drag the left blue grip to indent.');
+            showToast('Line broken! Drag the left grip to indent.');
         } catch (err) {
-            console.error(err);
-            showToast('Could not split at that spot — try dragging the handle slightly.');
+            showToast('Could not split there — drag the handle slightly.');
         }
     }
 
     function executeMergeBlockUp(targetBlock) {
+        if (!isFlowModeOn()) return;
         const block = targetBlock || state.cursorBlock || state.activeBlock;
         if (!canMergeBlockUp(block)) {
-            showToast('Only split clauses of the same verse can be merged upward.');
+            showToast('Only split clauses of the same verse can be joined upward.');
             return;
         }
         const prev = block.previousElementSibling;
-
-        // Add a clean space between the two pieces
-        const prevTxt = (prev.textContent || '');
-        if (prevTxt.length && !/\s$/.test(prevTxt)) {
-            prev.appendChild(document.createTextNode(' '));
-        }
-        while (block.firstChild) {
-            prev.appendChild(block.firstChild);
-        }
-        if (block.dataset.splitVerseEnd === 'true') {
-            prev.dataset.splitVerseEnd = 'true';
-        }
+        const prevTxt = prev.textContent || '';
+        if (prevTxt.length && !/\s$/.test(prevTxt)) prev.appendChild(document.createTextNode(' '));
+        while (block.firstChild) prev.appendChild(block.firstChild);
+        if (block.dataset.splitVerseEnd === 'true') prev.dataset.splitVerseEnd = 'true';
         prev.dataset.edited = 'true';
         block.remove();
 
@@ -1389,44 +1349,29 @@
         if (typeof window.refreshDocumentBlockAttributes === 'function') window.refreshDocumentBlockAttributes();
         if (typeof window.syncOverlayControls === 'function') window.syncOverlayControls();
         if (typeof window.saveActiveProjectData === 'function') window.saveActiveProjectData(false);
-
-        showToast('Merged clause back with line above.');
+        showToast('Joined clause with line above.');
     }
 
     function buildHandlesDOM() {
         if (document.getElementById('lfCursorOverlay')) return;
 
-        // 1. Draggable Teardrop Cursor Overlay
         const overlay = document.createElement('div');
         overlay.id = 'lfCursorOverlay';
-        overlay.innerHTML = `
-            <div id="lfCursorBar"></div>
-            <div id="lfCursorKnob" title="Drag left or right across words to move cursor">
-                <div id="lfCursorDrop"></div>
-            </div>
-        `;
+        overlay.innerHTML = `<div id="lfCursorBar"></div><div id="lfCursorKnob" title="Drag across words to move break point"><div id="lfCursorDrop"></div></div>`;
         document.body.appendChild(overlay);
 
-        // 2. Floating Action Pill above Cursor ([✂ Break] [↰ Join] [✕])
         const pill = document.createElement('div');
         pill.id = 'lfCursorMiniPill';
         pill.innerHTML = `
-            <button type="button" id="lfMiniBreakBtn" class="lf-mini-pill-btn">
-                <i class="fa-solid fa-scissors text-[10px]"></i><span>Break Line</span>
-            </button>
-            <button type="button" id="lfMiniJoinBtn" class="lf-mini-pill-btn lf-btn-join hidden">
-                <i class="fa-solid fa-arrow-turn-up text-[10px]"></i><span>Join Up</span>
-            </button>
-            <button type="button" id="lfMiniDismissBtn" class="lf-mini-pill-btn lf-btn-dismiss" title="Hide handle">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
+            <button type="button" id="lfMiniBreakBtn" class="lf-mini-pill-btn"><i class="fa-solid fa-scissors text-[10px]"></i><span>Break Line</span></button>
+            <button type="button" id="lfMiniJoinBtn" class="lf-mini-pill-btn lf-btn-join hidden"><i class="fa-solid fa-arrow-turn-up text-[10px]"></i><span>Join Up</span></button>
+            <button type="button" id="lfMiniDismissBtn" class="lf-mini-pill-btn lf-btn-dismiss" title="Hide handle"><i class="fa-solid fa-xmark"></i></button>
         `;
         document.body.appendChild(pill);
 
-        // 3. Left-Edge Draggable Indent Handle + Live Level Badge
         const indentHandle = document.createElement('div');
         indentHandle.id = 'lfIndentHandle';
-        indentHandle.title = 'Drag left or right to indent or outdent this clause';
+        indentHandle.title = 'Drag left or right to indent or outdent';
         indentHandle.innerHTML = `<i class="fa-solid fa-arrows-left-right"></i>`;
         document.body.appendChild(indentHandle);
 
@@ -1434,30 +1379,15 @@
         indentBadge.id = 'lfIndentBadge';
         document.body.appendChild(indentBadge);
 
-        // Wire Mini Pill Buttons
-        document.getElementById('lfMiniBreakBtn').addEventListener('click', (e) => {
-            e.stopPropagation();
-            executeBreakAtHandle();
-        });
-        document.getElementById('lfMiniJoinBtn').addEventListener('click', (e) => {
-            e.stopPropagation();
-            executeMergeBlockUp(state.cursorBlock || state.activeBlock);
-        });
-        document.getElementById('lfMiniDismissBtn').addEventListener('click', (e) => {
-            e.stopPropagation();
-            hideAllHandles();
-        });
+        document.getElementById('lfMiniBreakBtn').addEventListener('click', (e) => { e.stopPropagation(); executeBreakAtHandle(); });
+        document.getElementById('lfMiniJoinBtn').addEventListener('click', (e) => { e.stopPropagation(); executeMergeBlockUp(state.cursorBlock || state.activeBlock); });
+        document.getElementById('lfMiniDismissBtn').addEventListener('click', (e) => { e.stopPropagation(); hideAllHandles(); });
 
-        // Wire Dragging on the Teardrop Cursor Knob (Finger & S-Pen smooth Pointer Capture)
         const knob = document.getElementById('lfCursorKnob');
-        let draggingCursor = false;
-        let fingerYOffset = 28;
-        let rafPending = false;
-        let lastMoveX = 0;
-        let lastMoveY = 0;
+        let draggingCursor = false, fingerYOffset = 28, rafPending = false, lastMoveX = 0, lastMoveY = 0;
 
         knob.addEventListener('pointerdown', (e) => {
-            if (!state.cursorBlock) return;
+            if (!state.cursorBlock || !isFlowModeOn()) return;
             e.preventDefault();
             e.stopPropagation();
             draggingCursor = true;
@@ -1466,7 +1396,6 @@
             fingerYOffset = Math.max(18, Math.min(48, e.clientY - caretMidY));
             try { knob.setPointerCapture(e.pointerId); } catch (err) {}
         });
-
         knob.addEventListener('pointermove', (e) => {
             if (!draggingCursor || !state.cursorBlock) return;
             e.preventDefault();
@@ -1487,24 +1416,14 @@
                 });
             }
         });
-
-        const endCursorDrag = () => {
-            if (!draggingCursor) return;
-            draggingCursor = false;
-            knob.classList.remove('dragging');
-        };
+        const endCursorDrag = () => { draggingCursor = false; knob.classList.remove('dragging'); };
         knob.addEventListener('pointerup', endCursorDrag);
         knob.addEventListener('pointercancel', endCursorDrag);
 
-        // Wire Dragging on the Left-Edge Indent Grip Handle
-        let draggingIndent = false;
-        let indentStartX = 0;
-        let indentStartLevel = 0;
-        let lastAppliedLevel = 0;
-
+        let draggingIndent = false, indentStartX = 0, indentStartLevel = 0, lastAppliedLevel = 0;
         indentHandle.addEventListener('pointerdown', (e) => {
             const blk = state.activeBlock;
-            if (!blk) return;
+            if (!blk || !isFlowModeOn()) return;
             e.preventDefault();
             e.stopPropagation();
             draggingIndent = true;
@@ -1512,34 +1431,25 @@
             indentStartLevel = parseIndentLevel(blk);
             lastAppliedLevel = indentStartLevel;
             indentHandle.classList.add('dragging');
-            if (document.body.classList.contains('hide-text-flow') && typeof window.toggleTextFlowVisibility === 'function') {
-                window.toggleTextFlowVisibility(true, true);
-            }
             try { indentHandle.setPointerCapture(e.pointerId); } catch (err) {}
             showIndentLevelBadge(blk, indentStartLevel);
         });
-
         indentHandle.addEventListener('pointermove', (e) => {
             if (!draggingIndent || !state.activeBlock) return;
             e.preventDefault();
             const dx = e.clientX - indentStartX;
-            const stepDelta = Math.round(dx / 30);
-            const nextLvl = Math.max(0, Math.min(6, indentStartLevel + stepDelta));
+            const nextLvl = Math.max(0, Math.min(6, indentStartLevel + Math.round(dx / 30)));
             if (nextLvl !== lastAppliedLevel) {
                 lastAppliedLevel = nextLvl;
                 applyIndentLevelDirectly(state.activeBlock, nextLvl, false);
                 positionIndentHandleForBlock(state.activeBlock);
                 if (state.cursorBlock === state.activeBlock && state.cursorNode) {
                     const freshRect = measureCaretRect(state.cursorNode, state.cursorOffset);
-                    if (freshRect) {
-                        state.cursorRect = freshRect;
-                        renderCursorHandleVisuals();
-                    }
+                    if (freshRect) { state.cursorRect = freshRect; renderCursorHandleVisuals(); }
                 }
                 showIndentLevelBadge(state.activeBlock, nextLvl);
             }
         });
-
         const endIndentDrag = () => {
             if (!draggingIndent) return;
             draggingIndent = false;
@@ -1554,7 +1464,6 @@
         indentHandle.addEventListener('pointerup', endIndentDrag);
         indentHandle.addEventListener('pointercancel', endIndentDrag);
 
-        // Reposition handles smoothly while scrolling the Bible pane
         let scrollRaf = false;
         const onScrollSync = () => {
             if (scrollRaf) return;
@@ -1564,9 +1473,9 @@
                 repositionVisibleHandles();
             });
         };
-        const pane = document.getElementById('wordProcessorPane');
-        if (pane) pane.addEventListener('scroll', onScrollSync, { passive: true });
-        window.addEventListener('resize', onScrollSync, { passive: true });
+        const mainEl = document.querySelector('main');
+        if (mainEl) mainEl.addEventListener('scroll', onScrollSync, { passive: true });
+        window.addEventListener('resize', () => { syncOrientationClass(); onScrollSync(); }, { passive: true });
     }
 
     function showIndentLevelBadge(blk, lvl) {
@@ -1597,6 +1506,7 @@
     }
 
     function renderCursorHandleVisuals() {
+        if (!isFlowModeOn()) { hideAllHandles(); return; }
         const overlay = document.getElementById('lfCursorOverlay');
         const bar = document.getElementById('lfCursorBar');
         const knob = document.getElementById('lfCursorKnob');
@@ -1606,36 +1516,26 @@
         if (!overlay || !bar || !knob || !pill || !state.cursorRect) return;
 
         const r = state.cursorRect;
-        const pane = document.getElementById('wordProcessorPane');
-        const paneRect = pane ? pane.getBoundingClientRect() : { top: 50, bottom: window.innerHeight - 60 };
-
-        // Hide cleanly if scrolled outside visible reading area
-        if (r.bottom < paneRect.top + 30 || r.top > paneRect.bottom - 10) {
+        const mainEl = document.querySelector('main');
+        const mRect = mainEl ? mainEl.getBoundingClientRect() : { top: 50, bottom: window.innerHeight - 60 };
+        if (r.bottom < mRect.top + 30 || r.top > mRect.bottom - 10) {
             overlay.classList.remove('visible');
             pill.classList.remove('visible');
             return;
         }
-
         const h = Math.max(18, Math.min(34, r.height || 24));
         overlay.style.transform = `translate3d(${Math.round(r.left)}px, ${Math.round(r.top)}px, 0)`;
         bar.style.height = `${Math.round(h)}px`;
         knob.style.top = `${Math.round(h)}px`;
         overlay.classList.add('visible');
 
-        const splittable = canSplitAtCurrentCursor();
-        const joinable = canMergeBlockUp(state.cursorBlock);
-
-        if (breakBtn) {
-            breakBtn.style.opacity = splittable ? '1' : '0.45';
-        }
-        if (joinBtn) {
-            joinBtn.classList.toggle('hidden', !joinable);
-        }
+        if (breakBtn) breakBtn.style.opacity = canSplitAtCurrentCursor() ? '1' : '0.45';
+        if (joinBtn) joinBtn.classList.toggle('hidden', !canMergeBlockUp(state.cursorBlock));
 
         pill.classList.add('visible');
         const pillW = pill.offsetWidth || 135;
         const pillLeft = Math.max(10, Math.min(window.innerWidth - pillW - 10, r.left - pillW / 2));
-        const pillTop = (r.top - 44 > paneRect.top + 8) ? (r.top - 42) : (r.bottom + 36);
+        const pillTop = (r.top - 44 > mRect.top + 8) ? (r.top - 42) : (r.bottom + 36);
         pill.style.left = `${Math.round(pillLeft)}px`;
         pill.style.top = `${Math.round(pillTop)}px`;
     }
@@ -1643,42 +1543,31 @@
     function positionIndentHandleForBlock(blk) {
         const handle = document.getElementById('lfIndentHandle');
         if (!handle) return;
-        if (!blk || !state.handlesEnabled || !document.body.contains(blk)) {
+        if (!blk || !isFlowModeOn() || !state.handlesEnabled || !document.body.contains(blk)) {
             handle.classList.remove('visible');
             return;
         }
-        const pane = document.getElementById('wordProcessorPane');
-        const paneRect = pane ? pane.getBoundingClientRect() : { top: 50, bottom: window.innerHeight - 60 };
+        const mainEl = document.querySelector('main');
+        const mRect = mainEl ? mainEl.getBoundingClientRect() : { top: 50, bottom: window.innerHeight - 60 };
         const r = blk.getBoundingClientRect();
-
-        if (r.bottom < paneRect.top + 30 || r.top > paneRect.bottom - 10) {
+        if (r.bottom < mRect.top + 30 || r.top > mRect.bottom - 10) {
             handle.classList.remove('visible');
             return;
         }
-
-        const leftX = Math.max(4, r.left - 34);
-        const topY = r.top + Math.min(4, Math.max(0, (r.height - 32) / 2));
-        handle.style.left = `${Math.round(leftX)}px`;
-        handle.style.top = `${Math.round(topY)}px`;
+        handle.style.left = `${Math.round(Math.max(4, r.left - 34))}px`;
+        handle.style.top = `${Math.round(r.top + Math.min(4, Math.max(0, (r.height - 32) / 2)))}px`;
         handle.classList.add('visible');
     }
 
     function repositionVisibleHandles() {
-        if (!state.handlesEnabled) {
-            hideAllHandles();
-            return;
-        }
+        if (!isFlowModeOn() || !state.handlesEnabled) { hideAllHandles(); return; }
         if (state.activeBlock && document.body.contains(state.activeBlock)) {
             positionIndentHandleForBlock(state.activeBlock);
         }
         if (state.cursorBlock && state.cursorNode && document.body.contains(state.cursorNode)) {
             const fresh = measureCaretRect(state.cursorNode, state.cursorOffset);
-            if (fresh) {
-                state.cursorRect = fresh;
-                renderCursorHandleVisuals();
-            } else {
-                hideCursorHandleOnly();
-            }
+            if (fresh) { state.cursorRect = fresh; renderCursorHandleVisuals(); }
+            else hideCursorHandleOnly();
         }
     }
 
@@ -1698,7 +1587,7 @@
     }
 
     function dropCursorHandleAtTap(block, clientX, clientY) {
-        if (!state.handlesEnabled || !block) return;
+        if (!isFlowModeOn() || !state.handlesEnabled || !block) return;
         const snap = resolveWordSnapInBlock(block, clientX, clientY);
         if (!snap) return;
         state.cursorBlock = block;
@@ -1710,7 +1599,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // 4. ASYNC LEXICON ACCELERATOR (Eliminates Samsung Freeze!)
+    // 5. ASYNC LEXICON ACCELERATOR & READ LOCK
     // -------------------------------------------------------------------------
     function installAsyncLexiconAccelerator() {
         if (!state.perfMode && !state.isTouch) return;
@@ -1731,7 +1620,7 @@
                     try { origThayers.apply(this, args); } finally {
                         if (container) delete container.dataset.lfBusy;
                     }
-                }, 40);
+                }, 35);
             };
             wrapped.__lfAccelerated = true;
             window.executeThayersSearch = wrapped;
@@ -1753,7 +1642,7 @@
                     try { origBdb.apply(this, args); } finally {
                         if (container) delete container.dataset.lfBusy;
                     }
-                }, 40);
+                }, 35);
             };
             wrapped.__lfAccelerated = true;
             window.executeBdbSearch = wrapped;
@@ -1770,7 +1659,7 @@
                     clearTimeout(t);
                     t = setTimeout(() => {
                         if (typeof window[fnName] === 'function') window[fnName]();
-                    }, 220);
+                    }, 200);
                 });
             }
         };
@@ -1782,16 +1671,11 @@
                 const sidebar = document.getElementById('toolsSidebar');
                 if (!sidebar || sidebar.classList.contains('sidebar-collapsed') || sidebar.classList.contains('hidden')) return;
                 if (e.target.closest('#toolsSidebar') || e.target.closest('#sidebarToggleBtn')) return;
-                if (typeof window.toggleToolsSidebar === 'function') {
-                    window.toggleToolsSidebar();
-                }
+                if (typeof window.toggleToolsSidebar === 'function') window.toggleToolsSidebar();
             }, true);
         }
     }
 
-    // -------------------------------------------------------------------------
-    // 5. SMART READING LOCK & WORKSPACE HELPERS
-    // -------------------------------------------------------------------------
     function applyEditorReadLock(lockOn, announce = false) {
         state.readLock = !!lockOn;
         const ed = document.getElementById('flowEditor');
@@ -1807,21 +1691,24 @@
         updateTabletBarUI();
         if (announce) {
             showToast(state.readLock
-                ? 'Read Lock ON: Tap any verse for drag handles (no keyboard)'
+                ? 'Read Lock ON: Tap any word to highlight, hold for Lexicon'
                 : 'Keyboard Edit ON: Type directly inside clauses');
         }
     }
 
     function toggleHandlesMode() {
+        if (!isFlowModeOn()) {
+            showToast('Switch to Flow mode first to use Break & Indent handles.');
+            return;
+        }
         state.handlesEnabled = !state.handlesEnabled;
-        try { localStorage.setItem('lexflow_tablet_handles_on', String(state.handlesEnabled)); } catch (e) {}
         if (!state.handlesEnabled) {
             hideAllHandles();
-            showToast('Drag Handles OFF: Clean tap reading');
+            showToast('Flow Handles OFF: Tap words cleanly');
         } else {
             if (!state.readLock) applyEditorReadLock(true, false);
             if (state.activeBlock) positionIndentHandleForBlock(state.activeBlock);
-            showToast('Drag Handles ON: Tap any word to drop the cursor handle');
+            showToast('Flow Handles ON: Tap any word to drop the break cursor');
         }
         updateTabletBarUI();
     }
@@ -1837,17 +1724,11 @@
             btn.innerHTML = `<i class="fa-solid fa-gauge-high text-[11px]"></i><span>${state.perfMode ? 'Turbo: On' : 'Turbo: Off'}</span>`;
         }
         if (state.perfMode) installAsyncLexiconAccelerator();
-        showToast(state.perfMode
-            ? 'Turbo Mode ON: Zero-blur fast touch mode'
-            : 'Turbo Mode OFF: Full desktop glass blur restored');
+        showToast(state.perfMode ? 'Turbo Mode ON: 60fps fast touch mode' : 'Turbo Mode OFF: Glass blur restored');
     }
 
     function setActiveBlock(blk) {
-        if (state.activeBlock && state.activeBlock !== blk) {
-            state.activeBlock.classList.remove('lf-tablet-active-block');
-        }
         state.activeBlock = blk;
-        if (blk && !state.isTouch) blk.classList.add('lf-tablet-active-block');
         try { window.lastSelectedBlock = blk; } catch (err) {}
     }
 
@@ -1862,63 +1743,46 @@
     }
 
     function adjustActiveBlockIndent(delta) {
-        const blk = state.activeBlock || (typeof lastSelectedBlock !== 'undefined' ? lastSelectedBlock : null);
-        if (!blk || !blk.dataset || !blk.dataset.bookNum) {
-            showToast('Tap a verse or clause first to indent or outdent it.');
+        if (!isFlowModeOn()) {
+            showToast('Switch to Flow mode to indent clauses.');
             return;
         }
-        if (document.body.classList.contains('hide-text-flow') && typeof window.toggleTextFlowVisibility === 'function') {
-            window.toggleTextFlowVisibility(true, true);
+        const blk = state.activeBlock || (typeof lastSelectedBlock !== 'undefined' ? lastSelectedBlock : null);
+        if (!blk || !blk.dataset || !blk.dataset.bookNum) {
+            showToast('Tap a clause first to indent or outdent.');
+            return;
         }
-        const cur = parseIndentLevel(blk);
-        const next = Math.max(0, Math.min(6, cur + delta));
+        const next = Math.max(0, Math.min(6, parseIndentLevel(blk) + delta));
         applyIndentLevelDirectly(blk, next, true);
         repositionVisibleHandles();
     }
 
     function getActiveBookNum() {
-        const blk = state.activeBlock ||
-                    (typeof lastSelectedBlock !== 'undefined' ? lastSelectedBlock : null) ||
-                    (typeof findTopVisibleVerseBlock === 'function' ? findTopVisibleVerseBlock() : null);
+        const blk = state.selectedBlock || state.activeBlock ||
+            (typeof lastSelectedBlock !== 'undefined' ? lastSelectedBlock : null) ||
+            (typeof findTopVisibleVerseBlock === 'function' ? findTopVisibleVerseBlock() : null);
         return (blk && blk.dataset && blk.dataset.bookNum) ? parseInt(blk.dataset.bookNum, 10) : 43;
-    }
-
-    function cleanWord(raw) {
-        return String(raw || '').trim().replace(/^[^A-Za-z\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF]+|[^A-Za-z\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF]+$/g, '');
     }
 
     function lookupActiveTouchSelection() {
         const sel = window.getSelection();
         const picked = cleanWord(sel ? sel.toString() : '') || state.selectedWord;
-        const bookNum = getActiveBookNum();
-        const isHeb = /[\u0590-\u05FF]/.test(picked) || (!/[\u0370-\u03FF\u1F00-\u1FFF]/.test(picked) && bookNum <= 39);
-
-        hideAllHandles();
-        if (isHeb) {
-            if (typeof window.openBdbModal === 'function') window.openBdbModal(picked);
-            else if (typeof window.lfOpenStudyDock === 'function') window.lfOpenStudyDock('lexicon', 'hebrew');
-        } else {
-            if (typeof window.openThayersModal === 'function') window.openThayersModal(picked);
-            else if (typeof window.lfOpenStudyDock === 'function') window.lfOpenStudyDock('lexicon', 'greek');
-        }
+        openLexiconForWord(picked, getActiveBookNum(), state.selectedBlock || state.activeBlock, 'auto');
     }
 
     function openClauseNoteForActiveBlock() {
         hideAllHandles();
-        const blk = state.activeBlock || (typeof lastSelectedBlock !== 'undefined' ? lastSelectedBlock : null);
+        const blk = state.selectedBlock || state.activeBlock || (typeof lastSelectedBlock !== 'undefined' ? lastSelectedBlock : null);
         if (blk && typeof window.openNoteDrawer === 'function') {
             window.openNoteDrawer(blk);
             return;
         }
-        if (typeof window.lfOpenStudyDock === 'function') {
-            window.lfOpenStudyDock('notes', 'master');
-        } else if (typeof window.toggleMasterNoteDrawer === 'function') {
-            window.toggleMasterNoteDrawer();
-        }
+        if (typeof window.lfOpenStudyDock === 'function') window.lfOpenStudyDock('notes', 'master');
+        else if (typeof window.toggleMasterNoteDrawer === 'function') window.toggleMasterNoteDrawer();
     }
 
     // -------------------------------------------------------------------------
-    // 6. FLOATING TABLET TOUCH ACTION BAR
+    // 6. FLOATING TABLET QUICK BAR (Clean & Mode-Aware)
     // -------------------------------------------------------------------------
     function buildTabletActionBar() {
         if (document.getElementById('lfTabletActionBar')) return;
@@ -1928,30 +1792,33 @@
         if (state.isTouch) bar.classList.add('visible');
 
         bar.innerHTML = `
-            <button type="button" id="lfTabActLookup" class="lf-tab-act-btn lf-act-primary" title="Look up highlighted word in Greek/Hebrew Lexicon">
+            <button type="button" id="lfTabActLookup" class="lf-tab-act-btn lf-act-primary" title="Look up tapped word in Greek/Hebrew Lexicon">
                 <i class="fa-solid fa-book-atlas"></i><span id="lfTabActLookupLabel">Lexicon</span>
             </button>
-            <button type="button" id="lfTabActCompare" class="lf-tab-act-btn" title="Compare Bible translations for tapped verse">
+            <button type="button" id="lfTabActParallel" class="lf-tab-act-btn lf-act-teal" title="Toggle Side-by-Side Original Language">
+                <i class="fa-solid fa-columns"></i><span>Original</span>
+            </button>
+            <button type="button" id="lfTabActCompare" class="lf-tab-act-btn" title="Compare Bible translations">
                 <i class="fa-solid fa-code-compare text-sky-400"></i><span>Compare</span>
             </button>
-            <button type="button" id="lfTabActBrief" class="lf-tab-act-btn" title="Open MACULA Passage Brief">
+            <button type="button" id="lfTabActBrief" class="lf-tab-act-btn" title="Open Passage Brief">
                 <i class="fa-solid fa-sparkles text-teal-400"></i><span>Brief</span>
             </button>
-            <button type="button" id="lfTabActNote" class="lf-tab-act-btn" title="Open Notes for tapped clause">
+            <button type="button" id="lfTabActNote" class="lf-tab-act-btn" title="Open Notes for tapped verse">
                 <i class="fa-solid fa-note-sticky text-amber-400"></i><span>Note</span>
             </button>
-            <span class="lf-tab-sep"></span>
-            <button type="button" id="lfTabActHandles" class="lf-tab-act-btn lf-act-teal" title="Toggle Draggable Cursor & Indent Handles">
-                <i class="fa-solid fa-i-cursor text-[11px]"></i><span>Handles: On</span>
+            <span class="lf-tab-sep lf-flow-only-act"></span>
+            <button type="button" id="lfTabActHandles" class="lf-tab-act-btn lf-flow-only-act" title="Toggle Flow Drag Handles">
+                <i class="fa-solid fa-i-cursor text-[11px]"></i><span>Handles: Off</span>
             </button>
-            <button type="button" id="lfTabActOutdent" class="lf-tab-act-btn" title="Move clause left (Outdent)">
+            <button type="button" id="lfTabActOutdent" class="lf-tab-act-btn lf-flow-only-act" title="Outdent clause">
                 <i class="fa-solid fa-outdent"></i>
             </button>
-            <button type="button" id="lfTabActIndent" class="lf-tab-act-btn" title="Move clause right (Indent)">
+            <button type="button" id="lfTabActIndent" class="lf-tab-act-btn lf-flow-only-act" title="Indent clause">
                 <i class="fa-solid fa-indent"></i>
             </button>
             <span class="lf-tab-sep"></span>
-            <button type="button" id="lfTabActEditToggle" class="lf-tab-act-btn lf-act-amber" title="Switch between Read Lock (no keyboard) and Keyboard Typing">
+            <button type="button" id="lfTabActEditToggle" class="lf-tab-act-btn lf-act-amber" title="Switch between Read Lock and Keyboard Typing">
                 <i class="fa-solid fa-lock text-[11px]"></i><span>Read Lock</span>
             </button>
             <button type="button" id="lfBottomBarCollapseBtn" class="lf-tab-act-btn" title="Collapse bottom bar">
@@ -1969,12 +1836,14 @@
         expandChip.addEventListener('click', () => setBottomBarCollapsed(false));
         document.body.appendChild(expandChip);
 
-        document.getElementById('lfBottomBarCollapseBtn').addEventListener('click', (e) => {
-            e.stopPropagation();
-            setBottomBarCollapsed(true);
-        });
-
+        document.getElementById('lfBottomBarCollapseBtn').addEventListener('click', (e) => { e.stopPropagation(); setBottomBarCollapsed(true); });
         document.getElementById('lfTabActLookup').addEventListener('click', lookupActiveTouchSelection);
+        document.getElementById('lfTabActParallel').addEventListener('click', () => {
+            if (typeof window.toggleParallelOriginalPane === 'function') {
+                window.toggleParallelOriginalPane();
+                setTimeout(ensureParallelVisibleAndScrollable, 60);
+            }
+        });
         document.getElementById('lfTabActCompare').addEventListener('click', () => {
             hideAllHandles();
             if (typeof window.lfOpenStudyDock === 'function') window.lfOpenStudyDock('compare');
@@ -2004,7 +1873,7 @@
         }
         const hBtn = document.getElementById('lfTabActHandles');
         if (hBtn) {
-            hBtn.classList.toggle('lf-act-teal', state.handlesEnabled);
+            hBtn.classList.toggle('lf-act-teal', state.handlesEnabled && isFlowModeOn());
             hBtn.innerHTML = `<i class="fa-solid fa-i-cursor text-[11px]"></i><span>${state.handlesEnabled ? 'Handles: On' : 'Handles: Off'}</span>`;
         }
         const editBtn = document.getElementById('lfTabActEditToggle');
@@ -2022,7 +1891,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // 7. UPGRADE STUDY DOCK WITH TOUCH RESIZING (LANDSCAPE + PORTRAIT SHEET)
+    // 7. STUDY DOCK TOUCH RESIZING
     // -------------------------------------------------------------------------
     function enhanceStudyDockForTouch() {
         const dock = document.getElementById('lfStudyDock');
@@ -2100,11 +1969,7 @@
                 dock.style.width = `${nextW}px`;
                 try { localStorage.setItem('lexflow_dock_width', String(nextW)); } catch (err) {}
             });
-            const stopSideDrag = () => {
-                if (!draggingSide) return;
-                draggingSide = false;
-                handle.classList.remove('dragging');
-            };
+            const stopSideDrag = () => { draggingSide = false; handle.classList.remove('dragging'); };
             handle.addEventListener('pointerup', stopSideDrag);
             handle.addEventListener('pointercancel', stopSideDrag);
         }
@@ -2113,120 +1978,27 @@
     }
 
     // -------------------------------------------------------------------------
-    // 8. TRACK TAPPED VERSE, DROP DRAGGABLE HANDLES & WIRE TOP BAR BUTTON
+    // 8. NATIVE TAP + SCROLL ISOLATION ENGINE (ENGLISH + ORIGINAL LANGUAGE)
     // -------------------------------------------------------------------------
-    function wireTouchSelectionTracking() {
-        const ed = document.getElementById('flowEditor');
-        if (ed) {
-            ed.addEventListener('click', (e) => {
-                const blk = e.target && e.target.closest('div[data-book-num][data-chapter-num][data-verse-num]');
-                if (!blk) return;
-                setActiveBlock(blk);
-
-                // If the user just long-pressed to highlight a word for Lexicon, don't cover it with handles
-                const sel = window.getSelection();
-                if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
-                    hideAllHandles();
-                    return;
-                }
-
-                // Never open Break Line / cursor handles during or right after a long-press word lookup
-                if (state.longPressActive || Date.now() < state.longPressUntil) {
-                    hideAllHandles();
-                    return;
-                }
-
-                // On tablets with Handles ON + Read Lock ON, defer cursor handle drop to next frame so tap response stays instant
-                if (state.isTouch && state.handlesEnabled && state.readLock) {
-                    const tx = e.clientX, ty = e.clientY;
-                    requestAnimationFrame(() => dropCursorHandleAtTap(blk, tx, ty));
-                }
-            }, { passive: true });
-        }
-
-        // Dismiss handles cleanly if user taps outside the Bible editor & handle controls
-        document.addEventListener('click', (e) => {
-            if (!state.cursorBlock && !document.getElementById('lfIndentHandle')?.classList.contains('visible')) return;
-            if (e.target.closest('#flowEditor, #lfCursorOverlay, #lfCursorMiniPill, #lfIndentHandle, #lfTabletActionBar')) return;
-            hideAllHandles();
-        }, true);
-
-        let selTimer = 0;
-        document.addEventListener('selectionchange', () => {
-            clearTimeout(selTimer);
-            selTimer = setTimeout(() => {
-                const sel = window.getSelection();
-                const txt = cleanWord(sel ? sel.toString() : '');
-                if (txt && txt.length <= 36 && !/\s/.test(txt)) {
-                    state.selectedWord = txt;
-                    // User highlighted a word with long-press -> hide cursor handle so Lexicon lookup is unobstructed
-                    hideCursorHandleOnly();
-                } else {
-                    state.selectedWord = '';
-                }
-                updateTabletBarUI();
-            }, 120);
-        });
-
-        document.addEventListener('click', (e) => {
-            if (!state.isTouch) return;
-            const pill = e.target && e.target.closest('.lf-mode-pill');
-            if (!pill) return;
-            const m = pill.dataset.mode;
-            if (m === 'read' || m === 'research') {
-                applyEditorReadLock(true, false);
-                hideAllHandles();
-            } else if (m === 'flow') {
-                applyEditorReadLock(true, false);
-                state.handlesEnabled = true;
-                updateTabletBarUI();
-            }
-        }, true);
-    }
-
-    function injectTurboToggleButton() {
-        const header = document.querySelector('header');
-        const leftGroup = header && header.firstElementChild;
-        if (!leftGroup || document.getElementById('lfTabletTurboBtn')) return;
-
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.id = 'lfTabletTurboBtn';
-        btn.className = 'glass-control px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer';
-        if (state.perfMode) {
-            btn.classList.add('!bg-emerald-600', '!text-white');
-        }
-        btn.title = 'Toggle Tablet Turbo Performance Mode';
-        btn.innerHTML = `<i class="fa-solid fa-gauge-high text-[11px]"></i><span>${state.perfMode ? 'Turbo: On' : 'Turbo: Off'}</span>`;
-        btn.addEventListener('click', togglePerfMode);
-        leftGroup.appendChild(btn);
-    }
-
-
-    // -------------------------------------------------------------------------
-    // 9. NATIVE-APP TAP ENGINE (Zero Hover Traps + Zero 32k-Div Touch Storms)
-    // -------------------------------------------------------------------------
-    function installNativeTapOptimizer() {
+    function installNativeTapAndScrollEngine() {
         if (!state.isTouch) return;
 
-        // 1. Track touch timestamps so we can block synthetic post-touch mousemove storms
+        // 1. Instant 0ms tactile press feedback + touch timestamp tracking
         document.addEventListener('pointerdown', (e) => {
             if (e.pointerType === 'touch' || e.pointerType === 'pen') {
                 state.lastTouchTs = Date.now();
             }
-            // Instant 0ms native press feedback on interactive controls
             const target = e.target && e.target.closest && e.target.closest('button, [role="button"], .orig-word-token, .lf-lxx-word, .lf-dock-tab-btn, .lf-dock-sub-btn, .lf-tab-act-btn');
             if (target) {
                 target.classList.add('lf-tap-pressed');
                 const release = () => target.classList.remove('lf-tap-pressed');
                 target.addEventListener('pointerup', release, { once: true });
                 target.addEventListener('pointercancel', release, { once: true });
-                setTimeout(release, 220);
+                setTimeout(release, 200);
             }
         }, { passive: true, capture: true });
 
-        // 2. Block synthetic mousemove inside #flowEditor right after a finger tap
-        //    (Prevents index.html's handleEditorWordHoverMove from scanning 32,000 divs on every tap!)
+        // 2. Block synthetic post-tap mousemove storms in #flowEditor (prevents 32k-div scan lag!)
         document.addEventListener('mousemove', (e) => {
             if (Date.now() - state.lastTouchTs < 750) {
                 const ed = document.getElementById('flowEditor');
@@ -2236,49 +2008,112 @@
             }
         }, true);
 
-        // 3. Single-tap friendly Original Language tokens in Side-by-Side (#parallelOriginalPane)
-        //    First tap: highlights matching English word + shows parsing/lexicon info bar instantly (no hover/Cmd+Click needed!)
-        //    Second tap on the same word: opens full Thayer's / BDB lexicon entry!
+        // 3. CRITICAL SCROLL FIX FOR SIDE-BY-SIDE ORIGINAL PANE (LANDSCAPE & PORTRAIT!)
+        const parallelPane = document.getElementById('parallelOriginalPane');
         const parallelContent = document.getElementById('parallelOriginalContent');
-        if (parallelContent && !parallelContent.dataset.lfTouchTapBound) {
-            parallelContent.dataset.lfTouchTapBound = '1';
-            parallelContent.addEventListener('click', (e) => {
-                const tok = e.target && e.target.closest && e.target.closest('.orig-word-token');
-                if (!tok) return;
-                if (Date.now() - state.lastTouchTs > 1500 && !state.isAndroid) return;
+        const flowEd = document.getElementById('flowEditor');
 
-                if (state.lastTappedOrigTok !== tok) {
-                    // First tap: highlight & show parsing info cleanly without jumping straight into full modal
-                    e.preventDefault();
-                    e.stopImmediatePropagation();
-                    state.lastTappedOrigTok = tok;
-                    if (typeof window.handleOriginalTokenHover === 'function') {
-                        try { window.handleOriginalTokenHover(tok); } catch (err) {}
+        if (parallelPane && !parallelPane.dataset.lfTouchScrollFixed) {
+            parallelPane.dataset.lfTouchScrollFixed = '1';
+
+            // Touching inside Side-by-Side pane immediately hands scroll ownership to it
+            const claimParallelScroll = () => {
+                try {
+                    isUserHoveringParallelPane = true;
+                    parallelScrollLockUntil = Date.now() + 2600;
+                } catch (e) {}
+            };
+            parallelPane.addEventListener('touchstart', claimParallelScroll, { passive: true });
+            parallelPane.addEventListener('pointerdown', claimParallelScroll, { passive: true });
+
+            if (parallelContent) {
+                parallelContent.addEventListener('touchmove', (e) => {
+                    try {
+                        isUserHoveringParallelPane = true;
+                        parallelScrollLockUntil = Date.now() + 2600;
+                    } catch (err) {}
+                    // Prevent outer <main> from stealing scroll gestures while swiping Greek/Hebrew
+                    if (parallelContent.scrollHeight > parallelContent.clientHeight + 2) {
+                        e.stopPropagation();
                     }
-                    // Add a quick "Lexicon →" tap button inside #parallelHoverInfoBar if not already there
-                    const bar = document.getElementById('parallelHoverInfoBar');
-                    if (bar && !bar.querySelector('#lfTouchQuickLexBtn')) {
-                        const qBtn = document.createElement('button');
-                        qBtn.type = 'button';
-                        qBtn.id = 'lfTouchQuickLexBtn';
-                        qBtn.className = 'px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold shrink-0 cursor-pointer';
-                        qBtn.textContent = 'Lexicon →';
-                        qBtn.addEventListener('click', (ev) => {
-                            ev.stopPropagation();
-                            if (typeof window.handleOriginalTokenClick === 'function') {
-                                window.handleOriginalTokenClick(tok);
+                }, { passive: true });
+
+                // Single-Tap on Greek/Hebrew word: 1st tap highlights both sides + shows parsing; 2nd tap opens Lexicon!
+                parallelContent.addEventListener('click', (e) => {
+                    const tok = e.target && e.target.closest && e.target.closest('.orig-word-token');
+                    if (!tok) return;
+                    if (state.longPressActive || Date.now() < state.longPressUntil) {
+                        e.preventDefault();
+                        e.stopImmediatePropagation();
+                        return;
+                    }
+                    if (Date.now() - state.lastTouchTs > 1800 && !state.isAndroid && !state.isIPad) return;
+
+                    if (state.lastTappedOrigTok !== tok) {
+                        e.preventDefault();
+                        e.stopImmediatePropagation();
+                        state.lastTappedOrigTok = tok;
+                        try {
+                            isWordHoverPinned = false;
+                            if (typeof window.handleOriginalTokenHover === 'function') {
+                                window.handleOriginalTokenHover(tok);
                             }
-                        });
-                        bar.appendChild(qBtn);
+                            isWordHoverPinned = true;
+                            if (typeof window.updateFreezeBadgeUI === 'function') window.updateFreezeBadgeUI();
+                        } catch (err) {}
+                        const bNum = parseInt(tok.dataset.bookNum || '43', 10);
+                        const w = tok.dataset.strongs || tok.dataset.lemma || tok.dataset.surface || tok.textContent || '';
+                        state.selectedWord = cleanWord(tok.dataset.surface || tok.textContent || '');
+                        updateTabletBarUI();
+                        injectQuickLexButtonIntoParallelBar(tok, w, bNum);
+                    } else {
+                        state.lastTappedOrigTok = null;
                     }
-                } else {
-                    // Second tap on same word: let native handleOriginalTokenClick open the lexicon
-                    state.lastTappedOrigTok = null;
-                }
-            }, true);
+                }, true);
+            }
         }
 
-        // 4. Throttle syncOverlayControls on touch devices so rapid taps/scrolls never block the UI thread
+        // Touching inside main Bible text releases parallel scroll lock so Greek/Hebrew tracks along smoothly
+        if (flowEd && !flowEd.dataset.lfTouchReleaseBound) {
+            flowEd.dataset.lfTouchReleaseBound = '1';
+            flowEd.addEventListener('touchstart', () => {
+                try { isUserHoveringParallelPane = false; } catch (e) {}
+            }, { passive: true });
+
+            // Single-Tap inside #flowEditor:
+            // - In Read / Research mode: highlight tapped word (+ sync Side-by-Side match) with ZERO Flow interference!
+            // - In Flow mode (with Handles ON): drop the draggable Break Line & Indent handles cleanly.
+            flowEd.addEventListener('click', (e) => {
+                if (e.target && e.target.closest && e.target.closest('.lf-cf-inline-badge, .ot-in-nt-inline-badge, button, a')) {
+                    return;
+                }
+                const blk = e.target && e.target.closest && e.target.closest('div[data-book-num][data-chapter-num][data-verse-num]:not(.lex-chapter-banner)');
+                if (!blk) return;
+
+                if (state.longPressActive || Date.now() < state.longPressUntil) {
+                    hideAllHandles();
+                    return;
+                }
+
+                setActiveBlock(blk);
+
+                if (isFlowModeOn() && state.handlesEnabled && state.readLock) {
+                    const tx = e.clientX, ty = e.clientY;
+                    requestAnimationFrame(() => dropCursorHandleAtTap(blk, tx, ty));
+                } else {
+                    hideAllHandles();
+                    handleSingleTapOnEditorWord(blk, e.clientX, e.clientY);
+                }
+            }, { passive: true });
+        }
+
+        // Dismiss handles when tapping outside editor
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('#flowEditor, #lfCursorOverlay, #lfCursorMiniPill, #lfIndentHandle, #lfTabletActionBar')) return;
+            hideAllHandles();
+        }, true);
+
+        // Throttle syncOverlayControls on touch devices for 60fps smoothness
         if (typeof window.syncOverlayControls === 'function' && !window.syncOverlayControls.__lfTouchThrottled) {
             const origSync = window.syncOverlayControls;
             let syncRaf = 0;
@@ -2296,8 +2131,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // 10. PORTRAIT SPLIT-SCREEN ENGINE (Bottom Half Default + 1-Tap Right Half)
-    //     Supports Side-by-Side Original (#parallelOriginalPane), Tagged LXX (#lfLxxDrawer), & Study Dock
+    // 9. PORTRAIT & LANDSCAPE SIDE-BY-SIDE ENGINE (RESEARCH MODE FIX!)
     // -------------------------------------------------------------------------
     function applyPortraitSplitMode(mode, announce = false) {
         const clean = mode === 'right' ? 'right' : 'bottom';
@@ -2306,24 +2140,16 @@
 
         document.documentElement.classList.toggle('lf-portrait-split-bottom', clean === 'bottom');
         document.documentElement.classList.toggle('lf-portrait-split-right', clean === 'right');
-        const pPane = document.getElementById('parallelOriginalPane');
-        if (pPane && !pPane.classList.contains('hidden')) {
-            document.body.classList.add('lf-parallel-open');
-        }
+        syncOrientationClass();
 
         document.querySelectorAll('.lf-portrait-split-toggle').forEach((btn) => {
             btn.textContent = clean === 'right' ? '⬓ Bottom' : '◧ Right';
-            btn.title = clean === 'right'
-                ? 'Switch Portrait split to Bottom Half'
-                : 'Switch Portrait split to Right Side';
+            btn.title = clean === 'right' ? 'Switch Portrait split to Bottom Half' : 'Switch Portrait split to Right Side';
         });
 
         if (announce) {
-            showToast(clean === 'right'
-                ? 'Portrait Split: Right Side (50/50)'
-                : 'Portrait Split: Bottom Half (Drag bar to resize)');
+            showToast(clean === 'right' ? 'Portrait Split: Right Side (50/50)' : 'Portrait Split: Bottom Half');
         }
-        setTimeout(() => { window.dispatchEvent(new Event('resize')); }, 40);
     }
 
     function wireVerticalSheetDrag(handleEl, cssVarName, storageKey, stateProp) {
@@ -2357,6 +2183,47 @@
         handleEl.addEventListener('pointercancel', stop);
     }
 
+    function ensureParallelVisibleAndScrollable() {
+        const pane = document.getElementById('parallelOriginalPane');
+        if (!pane) return;
+        enhanceParallelPaneForPortrait();
+        syncOrientationClass();
+
+        const isOpen = !pane.classList.contains('hidden');
+        document.body.classList.toggle('lf-parallel-open', isOpen);
+        if (!isOpen) return;
+
+        if (isPortraitLayout() && state.portraitSplitMode === 'bottom') {
+            pane.style.top = '';
+            pane.style.height = '';
+            pane.style.maxHeight = '';
+        }
+        const contentEl = document.getElementById('parallelOriginalContent');
+        if (contentEl && !contentEl.children.length && typeof window.syncParallelOriginalPane === 'function') {
+            window.syncParallelOriginalPane(true).catch(() => {});
+        }
+    }
+
+    function wrapFitParallelPaneForPortrait() {
+        if (typeof window.fitParallelPaneToViewport === 'function' && !window.fitParallelPaneToViewport.__lfTabletWrapped) {
+            const origFit = window.fitParallelPaneToViewport;
+            const wrappedFit = function (...args) {
+                syncOrientationClass();
+                const pane = document.getElementById('parallelOriginalPane');
+                if (pane && isPortraitLayout() && state.portraitSplitMode === 'bottom') {
+                    pane.style.top = '';
+                    pane.style.height = '';
+                    pane.style.maxHeight = '';
+                    return;
+                }
+                return origFit.apply(this, args);
+            };
+            wrappedFit.__lfTabletWrapped = true;
+            window.fitParallelPaneToViewport = wrappedFit;
+            try { fitParallelPaneToViewport = wrappedFit; } catch (e) {}
+        }
+    }
+
     function enhanceParallelPaneForPortrait() {
         const pane = document.getElementById('parallelOriginalPane');
         if (!pane || pane.dataset.lfPortraitReady) return;
@@ -2387,24 +2254,20 @@
             e.currentTarget.textContent = isTall ? 'Tall' : 'Half';
             try { localStorage.setItem('lexflow_parallel_sheet_h', String(nextPct)); } catch (err) {}
         });
-
         bar.querySelector('#lfParallelCloseBtn').addEventListener('click', (e) => {
             e.stopPropagation();
-            if (typeof window.toggleParallelOriginalPane === 'function') {
-                window.toggleParallelOriginalPane(false);
-            }
+            if (typeof window.toggleParallelOriginalPane === 'function') window.toggleParallelOriginalPane(false);
         });
 
         wireVerticalSheetDrag(bar, '--lf-parallel-sheet-h', 'lexflow_parallel_sheet_h', 'parallelSheetPct');
 
-        // Keep body.lf-parallel-open synced with #parallelOriginalPane visibility
-        const syncParallelOpenClass = () => {
-            const isOpen = !pane.classList.contains('hidden');
-            document.body.classList.toggle('lf-parallel-open', isOpen);
-        };
-        syncParallelOpenClass();
-        const obs = new MutationObserver(syncParallelOpenClass);
+        let syncTimer = 0;
+        const obs = new MutationObserver(() => {
+            clearTimeout(syncTimer);
+            syncTimer = setTimeout(ensureParallelVisibleAndScrollable, 15);
+        });
         obs.observe(pane, { attributes: true, attributeFilter: ['class'] });
+        ensureParallelVisibleAndScrollable();
     }
 
     function enhanceLxxDrawerForPortrait() {
@@ -2417,7 +2280,7 @@
         const bar = document.createElement('div');
         bar.id = 'lfLxxPortraitBar';
         bar.innerHTML = `
-            <button type="button" class="lf-split-mode-pill lf-portrait-split-toggle" title="Switch Portrait layout between Bottom Half and Right Side">
+            <button type="button" class="lf-split-mode-pill lf-portrait-split-toggle">
                 ${state.portraitSplitMode === 'right' ? '⬓ Bottom' : '◧ Right'}
             </button>
             <div id="lfLxxDragPill" style="width:48px;height:5px;border-radius:999px;background:rgba(13,148,136,0.45);flex-shrink:0;"></div>
@@ -2434,26 +2297,26 @@
             e.currentTarget.textContent = isTall ? 'Tall' : 'Half';
             try { localStorage.setItem('lexflow_lxx_sheet_h', String(nextPct)); } catch (err) {}
         });
-
         wireVerticalSheetDrag(bar, '--lf-lxx-sheet-h', 'lexflow_lxx_sheet_h', 'lxxSheetPct');
         return true;
     }
 
     function initPortraitSplitSupport() {
+        syncOrientationClass();
+        wrapFitParallelPaneForPortrait();
         applyPortraitSplitMode(state.portraitSplitMode, false);
         enhanceParallelPaneForPortrait();
         enhanceLxxDrawerForPortrait();
 
-        // Delegated click listener for every [◧ Right / ⬓ Bottom] toggle pill across Original, LXX & Study Dock
         document.addEventListener('click', (e) => {
             const btn = e.target && e.target.closest && e.target.closest('.lf-portrait-split-toggle');
             if (!btn) return;
             e.preventDefault();
             e.stopPropagation();
             applyPortraitSplitMode(state.portraitSplitMode === 'right' ? 'bottom' : 'right', true);
+            ensureParallelVisibleAndScrollable();
         });
 
-        // Watch for #lfLxxDrawer being lazily created on first open
         if (!document.getElementById('lfLxxDrawer')) {
             const mo = new MutationObserver(() => {
                 if (enhanceLxxDrawerForPortrait()) mo.disconnect();
@@ -2461,183 +2324,260 @@
             mo.observe(document.body, { childList: true });
         }
     }
-
     window.lfSetPortraitSplitMode = (mode) => applyPortraitSplitMode(mode, true);
 
-
     // -------------------------------------------------------------------------
-    // 11. PWA SERVICE WORKER REGISTRATION + ONE-TAP INSTALL APP BUTTON (ANDROID & iOS)
+    // 10. NATIVE LONG-PRESS WORD ACTION SHEET (ENGLISH & ORIGINAL LANGUAGES)
     // -------------------------------------------------------------------------
-    function registerLexFlowServiceWorker() {
-        if (!('serviceWorker' in navigator)) return;
-        const proto = window.location.protocol;
-        if (proto !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-            return;
-        }
-        navigator.serviceWorker.register('./sw.js', { scope: './' }).then((reg) => {
-            try { reg.update(); } catch (e) {}
-            if (reg.waiting) {
-                try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
-            }
-        }).catch(() => {});
-    }
+    function ensureLongPressPopover() {
+        let pop = document.getElementById('lfLongPressLexPopover');
+        if (pop) return pop;
 
-    function ensureInstallGuideModal() {
-        let ov = document.getElementById('lfInstallGuideOverlay');
-        if (ov) return ov;
-
-        ov = document.createElement('div');
-        ov.id = 'lfInstallGuideOverlay';
-        ov.innerHTML = `
-            <div id="lfInstallGuideCard" role="dialog" aria-modal="true" aria-label="Install LexFlow App">
-                <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid rgba(148,163,184,0.25);">
-                    <div style="display:flex;align-items:center;gap:10px;">
-                        <img src="./lexflow-icon.png" alt="LexFlow" style="width:36px;height:36px;border-radius:10px;object-fit:cover;box-shadow:0 2px 8px rgba(79,70,229,0.28);">
-                        <div>
-                            <div style="font-size:15px;font-weight:800;">Install LexFlow App</div>
-                            <div style="font-size:11.5px;opacity:0.72;">Full-screen app icon • Automatic updates</div>
-                        </div>
-                    </div>
-                    <button type="button" id="lfInstallGuideCloseBtn" style="border:none;background:transparent;font-size:18px;font-weight:700;cursor:pointer;color:inherit;padding:4px 8px;" title="Close">✕</button>
-                </div>
-                <div id="lfInstallGuideBody" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px;"></div>
-                <div style="padding:12px 18px;border-top:1px solid rgba(148,163,184,0.2);display:flex;justify-content:flex-end;">
-                    <button type="button" id="lfInstallGuideDoneBtn" style="padding:8px 18px;border-radius:10px;border:none;background:#4f46e5;color:#ffffff;font-size:12.5px;font-weight:700;cursor:pointer;">Got It</button>
-                </div>
+        pop = document.createElement('div');
+        pop.id = 'lfLongPressLexPopover';
+        pop.innerHTML = `
+            <div class="lf-lp-header">
+                <span class="lf-lp-word" id="lfLpWordLabel">Word</span>
+                <span class="lf-lp-ref" id="lfLpRefLabel"></span>
+                <button type="button" id="lfLpCloseBtn" style="border:none;background:transparent;font-size:16px;font-weight:800;cursor:pointer;color:inherit;padding:0 4px;" title="Close">✕</button>
+            </div>
+            <div class="lf-lp-actions">
+                <button type="button" id="lfLpPrimaryLexBtn" class="lf-lp-btn lf-lp-primary">
+                    <span id="lfLpPrimaryLexLabel">Thayer's Greek Lexicon</span><span>→</span>
+                </button>
+                <button type="button" id="lfLpSecondaryLexBtn" class="lf-lp-btn lf-lp-teal">
+                    <span id="lfLpSecondaryLexLabel">BDB Hebrew Lexicon</span><span>→</span>
+                </button>
+                <button type="button" id="lfLpDockBtn" class="lf-lp-btn">
+                    <span>Open in Study Dock</span><span>→</span>
+                </button>
+                <button type="button" id="lfLpParallelBtn" class="lf-lp-btn">
+                    <span>Highlight in Side-by-Side Original</span><span>⇄</span>
+                </button>
+                <button type="button" id="lfLpNoteBtn" class="lf-lp-btn">
+                    <span>Add Exegetical Note</span><span>✎</span>
+                </button>
+                <button type="button" id="lfLpFlowBreakBtn" class="lf-lp-btn hidden">
+                    <span>Break Line at This Word</span><span>✂</span>
+                </button>
             </div>
         `;
-        document.body.appendChild(ov);
+        document.body.appendChild(pop);
 
-        const close = () => ov.classList.remove('open');
-        ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
-        ov.querySelector('#lfInstallGuideCloseBtn').addEventListener('click', close);
-        ov.querySelector('#lfInstallGuideDoneBtn').addEventListener('click', close);
-        return ov;
-    }
+        pop.querySelector('#lfLpCloseBtn').addEventListener('click', (e) => { e.stopPropagation(); hideLongPressPopover(); });
 
-    function openInstallGuideModal() {
-        const ov = ensureInstallGuideModal();
-        const body = ov.querySelector('#lfInstallGuideBody');
-        if (!body) return;
-
-        if (state.isIOS) {
-            body.innerHTML = `
-                <div class="lf-inst-step">
-                    <span class="lf-inst-num">1</span>
-                    <div>Tap the <strong>Share</strong> button (<span style="font-weight:800;">⎋</span> square with an arrow pointing up) in your browser's toolbar.</div>
-                </div>
-                <div class="lf-inst-step">
-                    <span class="lf-inst-num">2</span>
-                    <div>Scroll down and tap <strong>Add to Home Screen</strong>.</div>
-                </div>
-                <div class="lf-inst-step">
-                    <span class="lf-inst-num">3</span>
-                    <div>Tap <strong>Add</strong> in the top-right corner. LexFlow will now launch full-screen like a native iPad/iPhone app!</div>
-                </div>
-            `;
-        } else if (state.isAndroid) {
-            body.innerHTML = `
-                <div class="lf-inst-step">
-                    <span class="lf-inst-num">1</span>
-                    <div>Tap your browser's menu button (<strong>⋮</strong> in Chrome, or <strong>≡</strong> in Samsung Internet).</div>
-                </div>
-                <div class="lf-inst-step">
-                    <span class="lf-inst-num">2</span>
-                    <div>Tap <strong>Install app</strong> (Chrome) or <strong>Add page to → Home screen</strong> (Samsung Internet).</div>
-                </div>
-                <div class="lf-inst-step">
-                    <span class="lf-inst-num">3</span>
-                    <div>Tap <strong>Install</strong> to place the full-screen LexFlow icon on your home screen—no APK warnings needed.</div>
-                </div>
-            `;
-        } else {
-            body.innerHTML = `
-                <div class="lf-inst-step">
-                    <span class="lf-inst-num">1</span>
-                    <div>Click the <strong>Install</strong> icon (<i class="fa-solid fa-download"></i>) on the right side of your browser's address bar, or open the browser menu (<strong>⋮</strong>).</div>
-                </div>
-                <div class="lf-inst-step">
-                    <span class="lf-inst-num">2</span>
-                    <div>Choose <strong>Install LexFlow</strong> (or <strong>Cast, save, and share → Install page as app</strong>) to run LexFlow in its own standalone window.</div>
-                </div>
-            `;
-        }
-        ov.classList.add('open');
-    }
-
-    async function handleInstallAppClick() {
-        if (isStandaloneApp()) {
-            showToast('LexFlow is already installed as an app!');
-            return;
-        }
-        if (deferredInstallPrompt) {
-            try {
-                deferredInstallPrompt.prompt();
-                const choice = await deferredInstallPrompt.userChoice;
-                if (choice && choice.outcome === 'accepted') {
-                    deferredInstallPrompt = null;
-                    updateInstallButtonsUI();
-                    return;
-                }
-            } catch (err) {}
-        }
-        openInstallGuideModal();
-    }
-
-    function updateInstallButtonsUI() {
-        const installed = isStandaloneApp();
-        ['lfHeaderInstallAppBtn', 'lfSidebarInstallAppBtn'].forEach((id) => {
-            const btn = document.getElementById(id);
-            if (!btn) return;
-            btn.style.display = installed ? 'none' : '';
+        pop.querySelector('#lfLpPrimaryLexBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isOt = getLongPressBookNum() <= 39;
+            const tok = state.lastLongPressOrigTok;
+            if (tok && typeof window.handleOriginalTokenClick === 'function') {
+                hideLongPressPopover();
+                window.handleOriginalTokenClick(tok);
+            } else {
+                openLexiconForWord(state.lastLongPressWord || state.selectedWord, getLongPressBookNum(), state.lastLongPressBlock, isOt ? 'bdb' : 'thayers');
+            }
         });
+
+        pop.querySelector('#lfLpSecondaryLexBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isOt = getLongPressBookNum() <= 39;
+            openLexiconForWord(state.lastLongPressWord || state.selectedWord, getLongPressBookNum(), state.lastLongPressBlock, isOt ? 'thayers' : 'bdb');
+        });
+
+        pop.querySelector('#lfLpDockBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const w = state.lastLongPressWord || state.selectedWord || '';
+            const sub = (/[\u0590-\u05FF]/.test(w) || (!/[\u0370-\u03FF\u1F00-\u1FFF]/.test(w) && getLongPressBookNum() <= 39)) ? 'hebrew' : 'greek';
+            hideLongPressPopover();
+            if (typeof window.lfOpenStudyDock === 'function') {
+                window.lfOpenStudyDock('lexicon', sub);
+                const inp = document.getElementById(sub === 'hebrew' ? 'bdbSearchInput' : 'thayersSearchInput');
+                if (inp && w) { inp.value = w; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+            }
+        });
+
+        pop.querySelector('#lfLpParallelBtn').addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const blk = state.lastLongPressBlock;
+            const x = state.lastLongPressX, y = state.lastLongPressY;
+            hideLongPressPopover();
+            const pane = document.getElementById('parallelOriginalPane');
+            if (pane && pane.classList.contains('hidden') && typeof window.toggleParallelOriginalPane === 'function') {
+                await window.toggleParallelOriginalPane(true);
+                ensureParallelVisibleAndScrollable();
+            }
+            if (blk && !state.lastLongPressIsOrig) {
+                setTimeout(() => handleSingleTapOnEditorWord(blk, x, y), 120);
+            }
+        });
+
+        pop.querySelector('#lfLpNoteBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const blk = state.lastLongPressBlock || state.activeBlock;
+            hideLongPressPopover();
+            if (blk && typeof window.openNoteDrawer === 'function') window.openNoteDrawer(blk);
+            else if (typeof window.toggleMasterNoteDrawer === 'function') window.toggleMasterNoteDrawer();
+        });
+
+        pop.querySelector('#lfLpFlowBreakBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const blk = state.lastLongPressBlock;
+            const x = state.lastLongPressX, y = state.lastLongPressY;
+            hideLongPressPopover();
+            if (blk && isFlowModeOn()) {
+                state.handlesEnabled = true;
+                dropCursorHandleAtTap(blk, x, y);
+            }
+        });
+
+        return pop;
     }
 
-    function injectInstallAppButtons() {
-        if (isStandaloneApp()) return;
-
-        // 1. Header pill button
-        const header = document.querySelector('header');
-        const leftGroup = header && header.firstElementChild;
-        if (leftGroup && !document.getElementById('lfHeaderInstallAppBtn')) {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.id = 'lfHeaderInstallAppBtn';
-            btn.className = 'glass-control px-2.5 py-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5 cursor-pointer';
-            btn.title = 'Install LexFlow as a full-screen app on Android, iPad, iPhone, or Desktop';
-            btn.innerHTML = `<i class="fa-solid fa-mobile-screen-button text-[11px]"></i><span>Install App</span>`;
-            btn.addEventListener('click', handleInstallAppClick);
-            leftGroup.appendChild(btn);
-        }
-
-        // 2. Tools Sidebar button
-        const sidebar = document.getElementById('toolsSidebar');
-        const firstCol = sidebar && sidebar.firstElementChild;
-        if (firstCol && !document.getElementById('lfSidebarInstallAppBtn')) {
-            const sBtn = document.createElement('button');
-            sBtn.type = 'button';
-            sBtn.id = 'lfSidebarInstallAppBtn';
-            sBtn.className = 'glass-control w-full !bg-indigo-600 hover:!bg-indigo-700 text-white text-xs font-bold px-3.5 py-2.5 flex items-center justify-between cursor-pointer shadow-sm';
-            sBtn.title = 'Install LexFlow to your Home Screen as a full-screen app';
-            sBtn.innerHTML = `
-                <span class="flex items-center space-x-2.5">
-                    <i class="fa-solid fa-download w-4 text-center"></i>
-                    <span>Install LexFlow App</span>
-                </span>
-                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/20">Android / iOS</span>
-            `;
-            sBtn.addEventListener('click', handleInstallAppClick);
-            firstCol.appendChild(sBtn);
-        }
-
-        updateInstallButtonsUI();
+    function getLongPressBookNum() {
+        const blk = state.lastLongPressBlock || state.activeBlock;
+        return (blk && blk.dataset && blk.dataset.bookNum) ? parseInt(blk.dataset.bookNum, 10) : getActiveBookNum();
     }
 
-    window.lfInstallApp = handleInstallAppClick;
+    function hideLongPressPopover() {
+        const pop = document.getElementById('lfLongPressLexPopover');
+        if (pop) pop.classList.remove('open');
+        state.longPressActive = false;
+    }
 
+    function showLongPressPopover(word, blk, anchorX, anchorY, isOrig = false, origTok = null) {
+        if (!word) return;
+        const pop = ensureLongPressPopover();
+        state.lastLongPressWord = word;
+        state.lastLongPressBlock = blk || state.activeBlock;
+        state.lastLongPressIsOrig = !!isOrig;
+        state.lastLongPressOrigTok = origTok || null;
+        state.lastLongPressX = anchorX;
+        state.lastLongPressY = anchorY;
+
+        try { if (navigator.vibrate) navigator.vibrate(14); } catch (e) {}
+
+        const bNum = getLongPressBookNum();
+        const isOt = bNum <= 39;
+        const bName = (blk && blk.dataset && blk.dataset.bookName) || '';
+        const ch = (blk && blk.dataset && blk.dataset.chapterNum) || '';
+        const vs = (blk && blk.dataset && blk.dataset.verseNum) || '';
+
+        pop.querySelector('#lfLpWordLabel').textContent = `“${word}”`;
+        pop.querySelector('#lfLpRefLabel').textContent = (bName && ch && vs) ? `${bName} ${ch}:${vs}` : '';
+        pop.querySelector('#lfLpPrimaryLexLabel').textContent = isOt ? 'BDB Hebrew Lexicon (OT)' : "Thayer's Greek Lexicon (NT)";
+        pop.querySelector('#lfLpSecondaryLexLabel').textContent = isOt ? "Thayer's Greek Lexicon" : 'BDB Hebrew Lexicon';
+        pop.querySelector('#lfLpFlowBreakBtn').classList.toggle('hidden', !isFlowModeOn() || isOrig);
+
+        hideAllHandles();
+        pop.classList.add('open');
+
+        const rect = pop.getBoundingClientRect();
+        const w = rect.width || 255;
+        const h = rect.height || 235;
+        const x = Math.max(12, Math.min(window.innerWidth - w - 12, (anchorX || window.innerWidth / 2) - w / 2));
+        let y = (anchorY || window.innerHeight / 2) - h - 18;
+        if (y < 64) y = Math.min(window.innerHeight - h - 16, (anchorY || 120) + 26);
+        pop.style.left = `${Math.round(x)}px`;
+        pop.style.top = `${Math.round(y)}px`;
+    }
+
+    function installLongPressHandler() {
+        if (!state.isTouch) return;
+
+        const bindLongPressOnContainer = (container, isOrigPane) => {
+            if (!container || container.dataset.lfLongPressV9Bound) return;
+            container.dataset.lfLongPressV9Bound = '1';
+
+            let pressTimer = 0, startX = 0, startY = 0, startTarget = null, didLongPress = false;
+            const cancelTimer = () => {
+                if (pressTimer) { clearTimeout(pressTimer); pressTimer = 0; }
+            };
+
+            container.addEventListener('pointerdown', (e) => {
+                if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+                if (e.target && e.target.closest && e.target.closest('button, a, .lf-cf-inline-badge, .ot-in-nt-inline-badge')) return;
+                startX = e.clientX;
+                startY = e.clientY;
+                startTarget = e.target;
+                didLongPress = false;
+                state.longPressActive = false;
+                cancelTimer();
+
+                pressTimer = setTimeout(() => {
+                    pressTimer = 0;
+                    didLongPress = true;
+                    state.longPressActive = true;
+                    state.longPressUntil = Date.now() + 1200;
+
+                    try { const s = window.getSelection(); if (s && s.removeAllRanges) s.removeAllRanges(); } catch (err) {}
+
+                    if (isOrigPane) {
+                        const tok = startTarget && startTarget.closest ? startTarget.closest('.orig-word-token') : null;
+                        if (!tok) return;
+                        const w = tok.dataset.surface || tok.dataset.lemma || cleanWord(tok.textContent || '');
+                        try {
+                            isWordHoverPinned = false;
+                            if (typeof window.handleOriginalTokenHover === 'function') window.handleOriginalTokenHover(tok);
+                            isWordHoverPinned = true;
+                        } catch (err) {}
+                        state.selectedWord = cleanWord(w);
+                        updateTabletBarUI();
+                        showLongPressPopover(cleanWord(w) || w, tok, startX, startY, true, tok);
+                    } else {
+                        const blk = startTarget && startTarget.closest ? startTarget.closest('div[data-book-num][data-chapter-num][data-verse-num]:not(.lex-chapter-banner)') : null;
+                        if (!blk) return;
+                        const hit = getWordHitAtPoint(startX, startY, blk);
+                        if (!hit) return;
+                        setActiveBlock(blk);
+                        state.selectedWord = hit.word;
+                        state.selectedBlock = blk;
+                        paintSingleWordHighlightBox(hit.rect);
+                        updateTabletBarUI();
+                        showLongPressPopover(hit.word, blk, startX, startY, false, null);
+                    }
+                }, 400);
+            }, { passive: true });
+
+            container.addEventListener('pointermove', (e) => {
+                if (!pressTimer) return;
+                if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) cancelTimer();
+            }, { passive: true });
+
+            const onEnd = () => {
+                cancelTimer();
+                if (didLongPress) state.longPressUntil = Date.now() + 750;
+            };
+            container.addEventListener('pointerup', onEnd, { passive: true });
+            container.addEventListener('pointercancel', onEnd, { passive: true });
+
+            container.addEventListener('contextmenu', (e) => {
+                if (didLongPress || Date.now() < state.longPressUntil || state.readLock) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                }
+            }, true);
+
+            container.addEventListener('click', (e) => {
+                if (didLongPress || Date.now() < state.longPressUntil) {
+                    e.stopImmediatePropagation();
+                    didLongPress = false;
+                }
+            }, true);
+        };
+
+        bindLongPressOnContainer(document.getElementById('flowEditor'), false);
+        bindLongPressOnContainer(document.getElementById('parallelOriginalContent'), true);
+
+        document.addEventListener('pointerdown', (e) => {
+            const pop = document.getElementById('lfLongPressLexPopover');
+            if (!pop || !pop.classList.contains('open')) return;
+            if (e.target && e.target.closest && e.target.closest('#lfLongPressLexPopover')) return;
+            hideLongPressPopover();
+        }, { passive: true, capture: true });
+    }
 
     // -------------------------------------------------------------------------
-    // 12. FAST MODE SWITCHING + COMPACT TOP BAR + COLLAPSIBLE BOTTOM BAR
+    // 11. MODE SYNC (READ / FLOW / RESEARCH) + COMPACT TOP BAR + PWA INSTALL
     // -------------------------------------------------------------------------
     function setBottomBarCollapsed(collapsed) {
         state.bottomBarCollapsed = !!collapsed;
@@ -2668,318 +2608,211 @@
         moreBtn.className = 'glass-control px-2.5 py-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer';
         moreBtn.title = 'Expand or collapse extra header controls';
         moreBtn.innerHTML = `<i class="fa-solid fa-chevron-down text-[10px]"></i><span>More</span>`;
-        moreBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            setTopBarExpanded(!state.topBarExpanded);
-        });
+        moreBtn.addEventListener('click', (e) => { e.stopPropagation(); setTopBarExpanded(!state.topBarExpanded); });
         leftGroup.appendChild(moreBtn);
         setTopBarExpanded(false);
     }
 
-    function installFastModeAndParallelSync() {
-        // Make Read / Flow / Research mode switching snappy by avoiding redundant heavy work on toggle
+    function injectTurboToggleButton() {
+        const header = document.querySelector('header');
+        const leftGroup = header && header.firstElementChild;
+        if (!leftGroup || document.getElementById('lfTabletTurboBtn')) return;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'lfTabletTurboBtn';
+        btn.className = 'glass-control px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer';
+        if (state.perfMode) btn.classList.add('!bg-emerald-600', '!text-white');
+        btn.title = 'Toggle Tablet Turbo Performance Mode';
+        btn.innerHTML = `<i class="fa-solid fa-gauge-high text-[11px]"></i><span>${state.perfMode ? 'Turbo: On' : 'Turbo: Off'}</span>`;
+        btn.addEventListener('click', togglePerfMode);
+        leftGroup.appendChild(btn);
+    }
+
+    function installModeAndResearchSync() {
         document.addEventListener('click', (e) => {
             const pill = e.target && e.target.closest && e.target.closest('.lf-mode-pill, [data-mode="read"], [data-mode="flow"], [data-mode="research"]');
             if (!pill) return;
             const mode = (pill.dataset && pill.dataset.mode) || (pill.textContent || '').trim().toLowerCase();
-            if (state.isTouch) {
-                if (mode.includes('read')) {
-                    applyEditorReadLock(true, false);
-                    hideAllHandles();
-                } else if (mode.includes('flow')) {
-                    applyEditorReadLock(true, false);
-                    state.handlesEnabled = true;
-                    updateTabletBarUI();
-                }
+
+            if (mode.includes('read')) {
+                state.handlesEnabled = false;
+                hideAllHandles();
+                if (state.isTouch) applyEditorReadLock(true, false);
+                updateTabletBarUI();
+            } else if (mode.includes('flow')) {
+                state.handlesEnabled = true;
+                if (state.isTouch) applyEditorReadLock(true, false);
+                updateTabletBarUI();
+            } else if (mode.includes('research')) {
+                state.handlesEnabled = false;
+                hideAllHandles();
+                if (state.isTouch) applyEditorReadLock(true, false);
+                updateTabletBarUI();
+                // Guarantee Side-by-Side Original opens cleanly in BOTH Portrait & Landscape when Research mode is clicked!
+                setTimeout(() => {
+                    const pane = document.getElementById('parallelOriginalPane');
+                    if (pane && pane.classList.contains('hidden') && typeof window.toggleParallelOriginalPane === 'function') {
+                        window.toggleParallelOriginalPane(true).then(() => ensureParallelVisibleAndScrollable());
+                    } else {
+                        ensureParallelVisibleAndScrollable();
+                    }
+                }, 60);
             }
-            // Ensure portrait split classes stay applied when opening side-by-side / research tools
-            requestAnimationFrame(() => {
-                applyPortraitSplitMode(state.portraitSplitMode, false);
-                enhanceParallelPaneForPortrait();
-                enhanceLxxDrawerForPortrait();
-            });
         }, { passive: true });
 
-        // Also watch #parallelOriginalPane so that whenever it becomes visible, body.lf-parallel-open & portrait bar are active
-        const pane = document.getElementById('parallelOriginalPane');
-        if (pane) {
-            const syncPane = () => {
-                enhanceParallelPaneForPortrait();
-                const open = !pane.classList.contains('hidden');
-                document.body.classList.toggle('lf-parallel-open', open);
-                if (open) {
-                    applyPortraitSplitMode(state.portraitSplitMode, false);
-                }
-            };
-            new MutationObserver(syncPane).observe(pane, { attributes: true, attributeFilter: ['class', 'style'] });
-            syncPane();
-        }
-
-        // Direct listener on Side-by-Side Original buttons so portrait state updates instantaneously
         document.addEventListener('click', (e) => {
             const btn = e.target && e.target.closest && e.target.closest('#sidebarParallelBtn, #toggleParallelPaneBtn, [onclick*="toggleParallelOriginalPane"]');
             if (!btn) return;
-            setTimeout(() => {
-                const p = document.getElementById('parallelOriginalPane');
-                if (p && !p.classList.contains('hidden')) {
-                    enhanceParallelPaneForPortrait();
-                    document.body.classList.add('lf-parallel-open');
-                    applyPortraitSplitMode(state.portraitSplitMode, false);
-                }
-            }, 30);
+            setTimeout(ensureParallelVisibleAndScrollable, 50);
         }, true);
+
+        // Keep handles hidden whenever Flow Mode is turned off
+        new MutationObserver(() => {
+            if (!isFlowModeOn()) {
+                state.handlesEnabled = false;
+                hideAllHandles();
+            }
+            updateTabletBarUI();
+        }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     }
 
+    function registerLexFlowServiceWorker() {
+        if (!('serviceWorker' in navigator)) return;
+        const proto = window.location.protocol;
+        if (proto !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') return;
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).then((reg) => {
+            try { reg.update(); } catch (e) {}
+            if (reg.waiting) try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+        }).catch(() => {});
+    }
 
-    // -------------------------------------------------------------------------
-    // 13. LONG-PRESS WORD -> LEXICON CHOICES (No Whole-Verse Highlight, No
-    //     Text Flow Auto-On, No Break Line Menu on Long Press)
-    // -------------------------------------------------------------------------
-    function ensureLongPressPopover() {
-        let pop = document.getElementById('lfLongPressLexPopover');
-        if (pop) return pop;
-
-        pop = document.createElement('div');
-        pop.id = 'lfLongPressLexPopover';
-        pop.innerHTML = `
-            <div class="lf-lp-header">
-                <span class="lf-lp-word" id="lfLpWordLabel">Word</span>
-                <button type="button" id="lfLpCloseBtn" style="border:none;background:transparent;font-size:15px;font-weight:800;cursor:pointer;color:inherit;padding:0 4px;" title="Close">✕</button>
-            </div>
-            <div class="lf-lp-actions">
-                <button type="button" id="lfLpGreekBtn" class="lf-lp-btn lf-lp-primary">
-                    <span>Greek Lexicon (Thayer's)</span>
-                    <span>→</span>
-                </button>
-                <button type="button" id="lfLpHebrewBtn" class="lf-lp-btn lf-lp-teal">
-                    <span>Hebrew Lexicon (BDB)</span>
-                    <span>→</span>
-                </button>
-                <button type="button" id="lfLpDockBtn" class="lf-lp-btn">
-                    <span>Open in Study Dock</span>
-                    <span>→</span>
-                </button>
+    function ensureInstallGuideModal() {
+        let ov = document.getElementById('lfInstallGuideOverlay');
+        if (ov) return ov;
+        ov = document.createElement('div');
+        ov.id = 'lfInstallGuideOverlay';
+        ov.innerHTML = `
+            <div id="lfInstallGuideCard" role="dialog" aria-modal="true" aria-label="Install LexFlow App">
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid rgba(148,163,184,0.25);">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <img src="./lexflow-icon.png" alt="LexFlow" style="width:36px;height:36px;border-radius:10px;object-fit:cover;box-shadow:0 2px 8px rgba(79,70,229,0.28);">
+                        <div>
+                            <div style="font-size:15px;font-weight:800;">Install LexFlow App</div>
+                            <div style="font-size:11.5px;opacity:0.72;">Full-screen app icon • Automatic updates</div>
+                        </div>
+                    </div>
+                    <button type="button" id="lfInstallGuideCloseBtn" style="border:none;background:transparent;font-size:18px;font-weight:700;cursor:pointer;color:inherit;padding:4px 8px;">✕</button>
+                </div>
+                <div id="lfInstallGuideBody" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px;"></div>
+                <div style="padding:12px 18px;border-top:1px solid rgba(148,163,184,0.2);display:flex;justify-content:flex-end;">
+                    <button type="button" id="lfInstallGuideDoneBtn" style="padding:8px 18px;border-radius:10px;border:none;background:#4f46e5;color:#ffffff;font-size:12.5px;font-weight:700;cursor:pointer;">Got It</button>
+                </div>
             </div>
         `;
-        document.body.appendChild(pop);
+        document.body.appendChild(ov);
+        const close = () => ov.classList.remove('open');
+        ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+        ov.querySelector('#lfInstallGuideCloseBtn').addEventListener('click', close);
+        ov.querySelector('#lfInstallGuideDoneBtn').addEventListener('click', close);
+        return ov;
+    }
 
-        pop.querySelector('#lfLpCloseBtn').addEventListener('click', (e) => {
-            e.stopPropagation();
-            hideLongPressPopover();
-        });
+    function openInstallGuideModal() {
+        const ov = ensureInstallGuideModal();
+        const body = ov.querySelector('#lfInstallGuideBody');
+        if (!body) return;
+        if (state.isIOS) {
+            body.innerHTML = `
+                <div class="lf-inst-step"><span class="lf-inst-num">1</span><div>Tap the <strong>Share</strong> button (<strong>⎋</strong>) in Safari's toolbar.</div></div>
+                <div class="lf-inst-step"><span class="lf-inst-num">2</span><div>Tap <strong>Add to Home Screen</strong>.</div></div>
+                <div class="lf-inst-step"><span class="lf-inst-num">3</span><div>Tap <strong>Add</strong> — LexFlow now opens full-screen like a native iPad app.</div></div>
+            `;
+        } else if (state.isAndroid) {
+            body.innerHTML = `
+                <div class="lf-inst-step"><span class="lf-inst-num">1</span><div>Tap your browser menu (<strong>⋮</strong> in Chrome/Brave, or <strong>≡</strong> in Samsung Internet).</div></div>
+                <div class="lf-inst-step"><span class="lf-inst-num">2</span><div>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</div></div>
+                <div class="lf-inst-step"><span class="lf-inst-num">3</span><div>Tap <strong>Install</strong> to launch LexFlow full-screen with its own home screen icon.</div></div>
+            `;
+        } else {
+            body.innerHTML = `
+                <div class="lf-inst-step"><span class="lf-inst-num">1</span><div>Click the <strong>Install</strong> icon in your browser address bar or menu.</div></div>
+                <div class="lf-inst-step"><span class="lf-inst-num">2</span><div>Choose <strong>Install LexFlow</strong> to run it in its own standalone window.</div></div>
+            `;
+        }
+        ov.classList.add('open');
+    }
 
-        pop.querySelector('#lfLpGreekBtn').addEventListener('click', (e) => {
-            e.stopPropagation();
-            const w = state.lastLongPressWord || state.selectedWord || '';
-            const blk = state.lastLongPressBlock || state.activeBlock;
-            hideLongPressPopover();
-            hideAllHandles();
-            if (typeof window.openThayersModal === 'function') window.openThayersModal(w, blk);
-            else if (typeof window.lfOpenStudyDock === 'function') window.lfOpenStudyDock('lexicon', 'greek');
-        });
-
-        pop.querySelector('#lfLpHebrewBtn').addEventListener('click', (e) => {
-            e.stopPropagation();
-            const w = state.lastLongPressWord || state.selectedWord || '';
-            const blk = state.lastLongPressBlock || state.activeBlock;
-            hideLongPressPopover();
-            hideAllHandles();
-            if (typeof window.openBdbModal === 'function') window.openBdbModal(w, blk);
-            else if (typeof window.lfOpenStudyDock === 'function') window.lfOpenStudyDock('lexicon', 'hebrew');
-        });
-
-        pop.querySelector('#lfLpDockBtn').addEventListener('click', (e) => {
-            e.stopPropagation();
-            const w = state.lastLongPressWord || state.selectedWord || '';
-            const bookNum = getActiveBookNum();
-            const sub = /[\u0590-\u05FF]/.test(w) || (!/[\u0370-\u03FF\u1F00-\u1FFF]/.test(w) && bookNum <= 39) ? 'hebrew' : 'greek';
-            hideLongPressPopover();
-            hideAllHandles();
-            if (typeof window.lfOpenStudyDock === 'function') {
-                window.lfOpenStudyDock('lexicon', sub);
-                const inpId = sub === 'hebrew' ? 'bdbSearchInput' : 'thayersSearchInput';
-                const inp = document.getElementById(inpId);
-                if (inp && w) {
-                    inp.value = w;
-                    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    async function handleInstallAppClick() {
+        if (isStandaloneApp()) { showToast('LexFlow is already installed as an app!'); return; }
+        if (deferredInstallPrompt) {
+            try {
+                deferredInstallPrompt.prompt();
+                const choice = await deferredInstallPrompt.userChoice;
+                if (choice && choice.outcome === 'accepted') {
+                    deferredInstallPrompt = null;
+                    updateInstallButtonsUI();
+                    return;
                 }
-            }
+            } catch (err) {}
+        }
+        openInstallGuideModal();
+    }
+
+    function updateInstallButtonsUI() {
+        const installed = isStandaloneApp();
+        ['lfHeaderInstallAppBtn', 'lfSidebarInstallAppBtn'].forEach((id) => {
+            const btn = document.getElementById(id);
+            if (btn) btn.style.display = installed ? 'none' : '';
         });
-
-        return pop;
     }
 
-    function hideLongPressPopover() {
-        const pop = document.getElementById('lfLongPressLexPopover');
-        if (pop) pop.classList.remove('open');
-        state.longPressActive = false;
+    function injectInstallAppButtons() {
+        if (isStandaloneApp()) return;
+        const header = document.querySelector('header');
+        const leftGroup = header && header.firstElementChild;
+        if (leftGroup && !document.getElementById('lfHeaderInstallAppBtn')) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'lfHeaderInstallAppBtn';
+            btn.className = 'glass-control px-2.5 py-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5 cursor-pointer';
+            btn.innerHTML = `<i class="fa-solid fa-mobile-screen-button text-[11px]"></i><span>Install App</span>`;
+            btn.addEventListener('click', handleInstallAppClick);
+            leftGroup.appendChild(btn);
+        }
+        const sidebar = document.getElementById('toolsSidebar');
+        const firstCol = sidebar && sidebar.firstElementChild;
+        if (firstCol && !document.getElementById('lfSidebarInstallAppBtn')) {
+            const sBtn = document.createElement('button');
+            sBtn.type = 'button';
+            sBtn.id = 'lfSidebarInstallAppBtn';
+            sBtn.className = 'glass-control w-full !bg-indigo-600 hover:!bg-indigo-700 text-white text-xs font-bold px-3.5 py-2.5 flex items-center justify-between cursor-pointer shadow-sm';
+            sBtn.innerHTML = `<span class="flex items-center space-x-2.5"><i class="fa-solid fa-download w-4 text-center"></i><span>Install LexFlow App</span></span><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/20">Android / iOS</span>`;
+            sBtn.addEventListener('click', handleInstallAppClick);
+            firstCol.appendChild(sBtn);
+        }
+        updateInstallButtonsUI();
     }
+    window.lfInstallApp = handleInstallAppClick;
 
-    function showLongPressPopoverForSelection(word, blk, anchorX, anchorY) {
-        if (!word) return;
-        const pop = ensureLongPressPopover();
-        state.lastLongPressWord = word;
-        state.lastLongPressBlock = blk || state.activeBlock;
-
-        const label = pop.querySelector('#lfLpWordLabel');
-        if (label) label.textContent = `“${word}”`;
-
-        // Never show Break Line / cursor / indent handles on a long-press word lookup
-        hideAllHandles();
-
-        pop.classList.add('open');
-        const rect = pop.getBoundingClientRect();
-        const w = rect.width || 240;
-        const h = rect.height || 155;
-        const x = Math.max(12, Math.min(window.innerWidth - w - 12, (anchorX || window.innerWidth / 2) - w / 2));
-        let y = (anchorY || window.innerHeight / 2) - h - 18;
-        if (y < 64) y = Math.min(window.innerHeight - h - 16, (anchorY || 120) + 28);
-        pop.style.left = `${Math.round(x)}px`;
-        pop.style.top = `${Math.round(y)}px`;
-    }
-
-    function extractWordAtPoint(x, y, block) {
-        if (!block) return '';
-        try {
-            let range = null;
-            if (document.caretRangeFromPoint) {
-                range = document.caretRangeFromPoint(x, y);
-            } else if (document.caretPositionFromPoint) {
-                const pos = document.caretPositionFromPoint(x, y);
-                if (pos && pos.offsetNode) {
-                    range = document.createRange();
-                    range.setStart(pos.offsetNode, pos.offset);
-                    range.collapse(true);
-                }
-            }
-            if (range && range.startContainer && range.startContainer.nodeType === Node.TEXT_NODE && block.contains(range.startContainer)) {
-                const txt = range.startContainer.nodeValue || '';
-                let start = Math.min(range.startOffset, txt.length);
-                let end = start;
-                while (start > 0 && !/[\s,.;:!?“”"'()\[\]—–]/.test(txt[start - 1])) start--;
-                while (end < txt.length && !/[\s,.;:!?“”"'()\[\]—–]/.test(txt[end])) end++;
-                const candidate = cleanWord(txt.slice(start, end));
-                if (candidate) return candidate;
-            }
-        } catch (e) {}
-        return '';
-    }
-
-    function installLongPressLexiconHandler() {
-        if (!state.isTouch) return;
-        const ed = document.getElementById('flowEditor');
-        if (!ed || ed.dataset.lfLongPressBound) return;
-        ed.dataset.lfLongPressBound = '1';
-
-        let pressTimer = 0;
-        let startX = 0;
-        let startY = 0;
-        let startBlk = null;
-        let didLongPress = false;
-
-        const clearPressTimer = () => {
-            if (pressTimer) {
-                clearTimeout(pressTimer);
-                pressTimer = 0;
-            }
-            document.documentElement.classList.remove('lf-long-pressing');
-        };
-
-        ed.addEventListener('pointerdown', (e) => {
-            if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
-            const blk = e.target && e.target.closest && e.target.closest('div[data-book-num][data-chapter-num][data-verse-num]');
-            if (!blk) return;
-
-            startX = e.clientX;
-            startY = e.clientY;
-            startBlk = blk;
-            didLongPress = false;
-            state.longPressActive = false;
-
-            clearPressTimer();
-            document.documentElement.classList.add('lf-long-pressing');
-
-            pressTimer = setTimeout(() => {
-                pressTimer = 0;
-                didLongPress = true;
-                state.longPressActive = true;
-                state.longPressUntil = Date.now() + 1400;
-                state.activeBlock = startBlk;
-
-                // Never open Break Line / cursor / indent handles on long press
-                hideAllHandles();
-
-                const sel = window.getSelection();
-                const selWord = cleanWord(sel ? sel.toString() : '');
-                const hitWord = (selWord && selWord.length <= 36 && !/\s/.test(selWord))
-                    ? selWord
-                    : extractWordAtPoint(startX, startY, startBlk);
-
-                if (hitWord) {
-                    state.selectedWord = hitWord;
-                    updateTabletBarUI();
-                    showLongPressPopoverForSelection(hitWord, startBlk, startX, startY);
-                }
-            }, 460);
-        }, { passive: true });
-
-        ed.addEventListener('pointermove', (e) => {
-            if (!pressTimer) return;
-            if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) {
-                clearPressTimer();
-            }
-        }, { passive: true });
-
-        const onPressEnd = () => {
-            clearPressTimer();
-            if (didLongPress) {
-                state.longPressUntil = Date.now() + 900;
-            }
-        };
-        ed.addEventListener('pointerup', onPressEnd, { passive: true });
-        ed.addEventListener('pointercancel', onPressEnd, { passive: true });
-
-        // Prevent contextmenu or post-long-press click from opening Break Line menu or toggling Text Flow
-        ed.addEventListener('contextmenu', (e) => {
-            if (didLongPress || Date.now() < state.longPressUntil) {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                hideAllHandles();
-            }
-        }, true);
-
-        ed.addEventListener('click', (e) => {
-            if (didLongPress || Date.now() < state.longPressUntil) {
-                e.stopImmediatePropagation();
-                hideAllHandles();
-                didLongPress = false;
-            }
-        }, true);
-
-        // Dismiss long-press popover when tapping outside it
-        document.addEventListener('pointerdown', (e) => {
-            const pop = document.getElementById('lfLongPressLexPopover');
-            if (!pop || !pop.classList.contains('open')) return;
-            if (e.target && e.target.closest && e.target.closest('#lfLongPressLexPopover')) return;
-            hideLongPressPopover();
-        }, { passive: true, capture: true });
-    }
-
+    // -------------------------------------------------------------------------
+    // 12. INITIALIZATION
+    // -------------------------------------------------------------------------
     function initTabletEngine() {
+        syncOrientationClass();
         buildHandlesDOM();
         applyEditorReadLock(state.readLock, false);
         buildTabletActionBar();
         injectTurboToggleButton();
-        wireTouchSelectionTracking();
         installAsyncLexiconAccelerator();
-        installNativeTapOptimizer();
+        installNativeTapAndScrollEngine();
         initPortraitSplitSupport();
         registerLexFlowServiceWorker();
         injectInstallAppButtons();
         injectCompactTopMenuToggle();
         setBottomBarCollapsed(state.bottomBarCollapsed);
-        installFastModeAndParallelSync();
-        installLongPressLexiconHandler();
+        installModeAndResearchSync();
+        installLongPressHandler();
 
         if (!enhanceStudyDockForTouch()) {
             let tries = 0;
@@ -2991,8 +2824,8 @@
     }
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => setTimeout(initTabletEngine, 240));
+        document.addEventListener('DOMContentLoaded', () => setTimeout(initTabletEngine, 180));
     } else {
-        setTimeout(initTabletEngine, 240);
+        setTimeout(initTabletEngine, 180);
     }
 })();
