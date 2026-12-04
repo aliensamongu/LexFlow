@@ -1052,7 +1052,10 @@
                 <div class="h-4 w-px bg-gray-300/70 dark:bg-zinc-600/70"></div>
                <select id="otVersionSelect" onchange="changeBibleCorpusSelection(this.value)" class="glass-control text-[11px] font-bold text-sky-700 dark:text-sky-300 px-2.5 py-1.5 rounded-lg outline-none cursor-pointer" title="Choose Full Bible Text (66 Books OT &amp; NT)">
                     <option value="BSB">BSB — Berean Standard Bible (OT &amp; NT)</option>
+                    <option value="KJV">KJV — King James Version (OT &amp; NT)</option>
                     <option value="WEB">WEB — World English Bible (OT &amp; NT)</option>
+                    <option value="ASV">ASV — American Standard Version (OT &amp; NT)</option>
+                    <option value="YLT">YLT — Young's Literal Translation (OT &amp; NT)</option>
                     <option value="EMTV">EMTV — English Majority Text NT (+ BSB OT)</option>
                     <option value="SRGNT">SRGNT / WLC — Original Greek NT &amp; Hebrew OT</option>
                 </select>
@@ -3264,8 +3267,9 @@
             };
         }
 
-        let currentOtVersionSlug = localStorage.getItem('lexflow_ot_version') || 'BSB';
-        if (currentOtVersionSlug === 'KJV' || currentOtVersionSlug === 'NKJV') {
+        const FULL_66_ENGLISH_SLUGS = ['BSB', 'KJV', 'WEB', 'ASV', 'YLT'];
+        let currentOtVersionSlug = (localStorage.getItem('lexflow_ot_version') || 'BSB').toUpperCase();
+        if (currentOtVersionSlug === 'NKJV' || (!FULL_66_ENGLISH_SLUGS.includes(currentOtVersionSlug) && currentOtVersionSlug !== 'EMTV' && currentOtVersionSlug !== 'SRGNT')) {
             currentOtVersionSlug = 'BSB';
             localStorage.setItem('lexflow_ot_version', 'BSB');
         }
@@ -3276,8 +3280,9 @@
             const btnEmtv = document.getElementById('btnLoadEmtv');
             const badge = document.getElementById('activeCorpusBadge');
             const otSel = document.getElementById('otVersionSelect');
-            if (otSel && otSel.value !== currentOtVersionSlug) {
-                otSel.value = currentOtVersionSlug;
+            const desiredSelectVal = (effectiveCorpus === 'srgnt') ? 'SRGNT' : currentOtVersionSlug;
+            if (otSel && otSel.value !== desiredSelectVal) {
+                otSel.value = desiredSelectVal;
             }
             if (btnSrgnt && btnEmtv) {
                 if (effectiveCorpus === 'srgnt') {
@@ -3289,9 +3294,12 @@
                 }
             }
             if (badge) {
+                const engLabel = (currentOtVersionSlug === 'EMTV')
+                    ? 'Full BSB OT + EMTV NT (66 Books)'
+                    : `Full ${currentOtVersionSlug} (66 Books)`;
                 badge.textContent = effectiveCorpus === 'srgnt'
                     ? 'Full WLC (Hebrew OT) + SRGNT (Greek NT)'
-                    : `Full ${currentOtVersionSlug} OT + EMTV (66 Books)`;
+                    : engLabel;
                 badge.className = effectiveCorpus === 'srgnt'
                     ? 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800'
                     : 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800';
@@ -3339,6 +3347,9 @@ async function loadSelectedTextFromMenu() {
             await loadScriptureIntoWorkspace('emtv', { silent: true });
             if (anchorRef) {
                 scrollToPassageInDocument(anchorRef, false);
+            }
+            if (typeof saveUniversalProfileState === 'function') {
+                try { saveUniversalProfileState(); } catch (e) {}
             }
         }
 
@@ -3970,12 +3981,77 @@ async function loadSelectedTextFromMenu() {
             return [];
         }
 
+        async function getEnglishFull66BibleVerses(slug) {
+            const cleanSlug = String(slug || 'BSB').trim().toUpperCase();
+            if (!FULL_66_ENGLISH_SLUGS.includes(cleanSlug)) return null;
+
+            if (!scriptureDataCache.engFull66BySlug) scriptureDataCache.engFull66BySlug = {};
+            if (scriptureDataCache.engFull66BySlug[cleanSlug] && scriptureDataCache.engFull66BySlug[cleanSlug].length > 20000) {
+                return scriptureDataCache.engFull66BySlug[cleanSlug];
+            }
+
+            const cacheKey = `eng_full_66_${cleanSlug}_v1`;
+            const cached = await getCachedFileData(cacheKey);
+            if (Array.isArray(cached) && cached.length > 20000) {
+                scriptureDataCache.engFull66BySlug[cleanSlug] = cached;
+                scriptureDataCache.engOtVerses = cached.filter(v => v.bookNum >= 1 && v.bookNum <= 39);
+                return cached;
+            }
+
+            try {
+                const res = await fetch(`https://bolls.life/static/translations/${cleanSlug}.json`);
+                if (!res.ok) return null;
+                const data = await res.json();
+                if (!Array.isArray(data) || data.length === 0) return null;
+
+                const all66 = [];
+                for (let i = 0; i < data.length; i++) {
+                    const row = data[i];
+                    const bNum = parseInt(row.book, 10);
+                    if (bNum < 1 || bNum > 66) continue;
+                    const bookObj = bibleBooksList[bNum - 1];
+                    if (!bookObj) continue;
+                    const cleanText = String(row.text || '')
+                        .replace(/<S>\d+<\/S>/gi, '')
+                        .replace(/<[^>]+>/g, ' ')
+                        .replace(/\s+/g, ' ')
+                        .trim();
+                    if (!cleanText) continue;
+                    all66.push({
+                        bookNum: bNum,
+                        bookName: bookObj.name,
+                        chapter: parseInt(row.chapter, 10) || 1,
+                        verse: parseInt(row.verse, 10) || 1,
+                        text: cleanText
+                    });
+                }
+
+                if (all66.length > 20000) {
+                    scriptureDataCache.engFull66BySlug[cleanSlug] = all66;
+                    scriptureDataCache.engOtVerses = all66.filter(v => v.bookNum >= 1 && v.bookNum <= 39);
+                    await setCachedFileData(cacheKey, all66);
+                    return all66;
+                }
+            } catch (e) {}
+            return null;
+        }
+
         async function getFullCorpusVerses(sourceType, silent = false) {
             if (scriptureDataCache.fullVerses[sourceType] && scriptureDataCache.fullVerses[sourceType].length > 0) {
                 return scriptureDataCache.fullVerses[sourceType];
             }
 
             if (sourceType === 'emtv') {
+                // If user selected a full 66-book public-domain Bible (BSB, KJV, WEB, ASV, YLT), load BOTH OT & NT in that version!
+                const selectedSlug = String(currentOtVersionSlug || 'BSB').trim().toUpperCase();
+                if (FULL_66_ENGLISH_SLUGS.includes(selectedSlug)) {
+                    const full66 = await getEnglishFull66BibleVerses(selectedSlug);
+                    if (full66 && full66.length > 20000) {
+                        scriptureDataCache.fullVerses.emtv = full66;
+                        return full66;
+                    }
+                }
+
                 let ntVerses = [];
                 let otVerses = [];
 
@@ -7524,7 +7600,8 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             if (isLeftOriginalMode) {
                 // LEFT is Original Language (SRGNT / WLC), so RIGHT pane displays ENGLISH!
                 if (badgeEl) {
-                    badgeEl.textContent = isOt ? `${currentOtVersionSlug || 'BSB'} English OT` : 'EMTV English NT';
+                    const activeEngVer = (currentOtVersionSlug === 'EMTV') ? (isOt ? 'BSB' : 'EMTV') : (currentOtVersionSlug || 'BSB');
+                    badgeEl.textContent = `${activeEngVer} English ${isOt ? 'OT' : 'NT'}`;
                     badgeEl.className = 'px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-sky-100 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800';
                 }
                 contentEl.setAttribute('dir', 'ltr');
