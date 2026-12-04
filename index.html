@@ -23780,7 +23780,9 @@ function showContextMenu(x, y) {
             if (typeof origRenderCorpus === 'function') {
                 window.renderFullCorpusIntoEditor = function(allVerses, corpusType) {
                     origRenderCorpus(allVerses, corpusType);
-                    setTimeout(decorateEditorWithOtInNtBadges, 60);
+                    setTimeout(() => {
+                        if (typeof decorateEditorWithOtInNtBadges === 'function') decorateEditorWithOtInNtBadges();
+                    }, 60);
                 };
             }
             setTimeout(decorateEditorWithOtInNtBadges, 600);
@@ -29620,6 +29622,7 @@ function showContextMenu(x, y) {
     ];
 
     const getEditor = () =>
+        document.getElementById('flowEditor') ||
         (typeof editor !== 'undefined' && editor) ||
         document.getElementById('editor') ||
         document.querySelector('[contenteditable="true"]');
@@ -29777,23 +29780,91 @@ function showContextMenu(x, y) {
         console.log(`[LexFlow] Full 27-Book OT-in-NT expansion loaded: +${addedCount} links across ${Object.keys(db).length} NT verses.`);
     }
 
-    // --- FAST SINGLE-PASS BADGE RENDERER (ZERO LAG WITH 400+ VERSES) ---
+    // --- FAST SINGLE-PASS BADGE RENDERER (ZERO LAG WITH 600+ NT VERSES + EXTERNAL PILL SYNC) ---
+    function ensureOtBadgeVisibilityStyles() {
+        if (document.getElementById('lfOtInNtGuaranteeStyles')) return;
+        const st = document.createElement('style');
+        st.id = 'lfOtInNtGuaranteeStyles';
+        st.textContent = `
+            body.hide-ot-in-nt-badges .ot-in-nt-inline-badge { display: none !important; }
+            body:not(.hide-ot-in-nt-badges) .ot-in-nt-inline-badge {
+                display: inline-flex !important;
+                visibility: visible !important;
+                opacity: 1 !important;
+                align-items: center !important;
+                gap: 4px !important;
+                user-select: none !important;
+                -webkit-user-select: none !important;
+                pointer-events: auto !important;
+            }
+            .ot-in-nt-inline-badge::after {
+                content: attr(data-badge-label) !important;
+            }
+        `;
+        document.head.appendChild(st);
+    }
+
+    function isOtBadgesCurrentlyActive() {
+        // Check header OT→NT / OT-in-NT pill text first if an external script (e.g. lexflow-fix.js) owns it
+        const hdrPill = Array.from(document.querySelectorAll('header button, #toggleOtInNtBadgesBtn')).find(
+            (b) => /OT\s*(?:→|-in-|-)\s*NT\s*:\s*(On|Off)/i.test((b.textContent || '').trim())
+        );
+        if (hdrPill) {
+            const m = (hdrPill.textContent || '').match(/OT\s*(?:→|-in-|-)\s*NT\s*:\s*(On|Off)/i);
+            if (m) return m[1].toLowerCase() === 'on';
+        }
+        if (document.body && document.body.classList.contains('hide-ot-in-nt-badges')) return false;
+        if (typeof isOtInNtBadgesVisible !== 'undefined') return Boolean(isOtInNtBadgesVisible);
+        return localStorage.getItem('lexflow_ot_in_nt_badges') !== 'false';
+    }
+
+    function showOtNtHintIfInOldTestament() {
+        try {
+            const topBlk = typeof window.findTopVisibleVerseBlock === 'function' ? window.findTopVisibleVerseBlock() : null;
+            const bNum = topBlk && topBlk.dataset ? parseInt(topBlk.dataset.bookNum || '0', 10) : 0;
+            if (bNum >= 1 && bNum <= 39) {
+                let el = document.getElementById('lfQuickToast');
+                if (!el) {
+                    el = document.createElement('div');
+                    el.id = 'lfQuickToast';
+                    el.style.cssText = 'position:fixed;bottom:78px;left:50%;transform:translateX(-50%);z-index:950;padding:8px 16px;border-radius:999px;font-size:12px;font-weight:700;background:#1e293b;color:#fff;box-shadow:0 8px 20px rgba(0,0,0,0.28);transition:opacity 0.18s;pointer-events:none;max-width:92vw;text-align:center;';
+                    document.body.appendChild(el);
+                }
+                el.textContent = 'OT→NT Icons ON — Jump to any New Testament passage (e.g. Matthew, John, Romans, Hebrews) to view them.';
+                el.style.opacity = '1';
+                clearTimeout(el.__t);
+                el.__t = setTimeout(() => { el.style.opacity = '0'; }, 3600);
+            }
+        } catch (e) {}
+    }
+
     function installFastOtBadgeDecorator() {
-        const fastDecorate = function () {
+        const fastDecorate = function (forceRebuild = false) {
             const ed = getEditor();
-            if (!ed) return;
+            if (!ed || !ed.children || ed.children.length === 0) return;
             try { if (typeof ensureOtInNtModalAndStylesExist === 'function') ensureOtInNtModalAndStylesExist(); } catch (e) {}
+            ensureOtBadgeVisibilityStyles();
+
+            const badgesOn = forceRebuild === true ? true : isOtBadgesCurrentlyActive();
+            try { isOtInNtBadgesVisible = badgesOn; } catch (e) {}
+            if (document.body) {
+                document.body.classList.toggle('hide-ot-in-nt-badges', !badgesOn);
+            }
+
+            const db = typeof otInNtMasterDatabase !== 'undefined' ? otInNtMasterDatabase : window.otInNtMasterDatabase;
+            if (!badgesOn || !db) {
+                ed.querySelectorAll('.ot-in-nt-inline-badge').forEach((b) => b.remove());
+                return;
+            }
+
+            // Skip redundant full rebuild if badges are already painted and not forced
+            if (forceRebuild !== true && ed.querySelector('.ot-in-nt-inline-badge')) {
+                return;
+            }
 
             ed.querySelectorAll('.ot-in-nt-inline-badge').forEach((b) => b.remove());
 
-            const badgesOn =
-                typeof isOtInNtBadgesVisible !== 'undefined'
-                    ? isOtInNtBadgesVisible
-                    : localStorage.getItem('lexflow_ot_in_nt_badges') !== 'false';
-            const db = typeof otInNtMasterDatabase !== 'undefined' ? otInNtMasterDatabase : window.otInNtMasterDatabase;
-            if (!badgesOn || !db) return;
-
-            // Single linear scan over NT blocks in #editor (~3ms total instead of 400x querySelectorAll)
+            // Single linear scan over NT blocks in #flowEditor (~3ms total instead of 600x querySelectorAll)
             const lastBlockByKey = new Map();
             const children = ed.children;
             for (let i = 0; i < children.length; i++) {
@@ -29832,6 +29903,10 @@ function showContextMenu(x, y) {
                 badge.setAttribute('data-badge-label', `${tierLabel}: ${refSummary}`);
                 badge.title = `${quotes[0].type}: ${refSummary} — Click to compare NT & OT side-by-side`;
                 badge.innerHTML = `<i class="fa-solid ${iconClass} text-[10px]" aria-hidden="true"></i>`;
+                badge.onmousedown = (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                };
                 badge.onclick = (e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -29843,6 +29918,40 @@ function showContextMenu(x, y) {
 
         try { decorateEditorWithOtInNtBadges = fastDecorate; } catch (e) {}
         window.decorateEditorWithOtInNtBadges = fastDecorate;
+
+        // Watch body class specifically for `hide-ot-in-nt-badges` flipping Off -> On (O(1) boolean guard, zero lag!)
+        if (!window.__lfOtNtSyncObserverInstalled && document.body && typeof MutationObserver !== 'undefined') {
+            window.__lfOtNtSyncObserverInstalled = true;
+            let wasHidden = document.body.classList.contains('hide-ot-in-nt-badges');
+            new MutationObserver(() => {
+                const nowHidden = document.body.classList.contains('hide-ot-in-nt-badges');
+                if (nowHidden === wasHidden) return;
+                wasHidden = nowHidden;
+                try { isOtInNtBadgesVisible = !nowHidden; } catch (e) {}
+                if (!nowHidden) {
+                    fastDecorate(true);
+                } else {
+                    const ed = getEditor();
+                    if (ed) ed.querySelectorAll('.ot-in-nt-inline-badge').forEach((b) => b.remove());
+                }
+            }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+            // Also hook clicks on ANY `OT→NT` / `OT-in-NT` toggle pill in the header (including lexflow-fix.js's pill!)
+            document.addEventListener('click', (e) => {
+                const btn = e.target && e.target.closest && e.target.closest('button');
+                if (!btn) return;
+                const txt = (btn.textContent || '').trim();
+                if (btn.id === 'toggleOtInNtBadgesBtn' || /OT\s*(?:→|-in-|-)\s*NT/i.test(txt)) {
+                    setTimeout(() => {
+                        const onNow = isOtBadgesCurrentlyActive();
+                        try { isOtInNtBadgesVisible = onNow; } catch (err) {}
+                        if (document.body) document.body.classList.toggle('hide-ot-in-nt-badges', !onNow);
+                        fastDecorate(onNow ? true : false);
+                        if (onNow) showOtNtHintIfInOldTestament();
+                    }, 35);
+                }
+            }, { passive: true });
+        }
     }
 
     // --- SMART COMPARISON MODAL (USES NATIVE MODAL FOR ORIGINAL RICH ENTRIES, LIVE 66-BOOK MODAL FOR EXPANDED) ---
@@ -38029,7 +38138,7 @@ function showContextMenu(x, y) {
 	<script src="./js/lexflow-phase2-dock.js"></script>
 	<script src="./js/lexflow-phase3-exegesis.js"></script>
    	<script src="./js/lexflow-phase4-export.js?v=2"></script>
-	<script src="./js/lexflow-tablet-mode.js?v=10"></script>
+	<script src="./js/lexflow-tablet-mode.js?v=13"></script>
 	<script src="./js/lexflow-fix.js"></script>
 	<script src="./js/lexflow-church-fathers.js?v=3"></script>
 
