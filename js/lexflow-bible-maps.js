@@ -79,6 +79,7 @@
             name: "Abraham's Journey (Ur to Canaan)",
             ref: 'Genesis 11:31–12:9',
             bookNum: 1, chapter: 12, color: '#d97706',
+            chapters: ['1_11', '1_12', '1_13', '1_14', '1_21'],
             credit: 'Coordinates: OpenBible.info (CC BY 4.0) · Route Reference: UBS Project MARBLE (CC BY-SA 4.0)',
             stops: [
                 { name: 'Ur of the Chaldeans', lat: 30.9625, lon: 46.1031, ref: 'Gen 11:31', note: 'Starting city in southern Mesopotamia (Tell el-Muqayyar).' },
@@ -95,6 +96,7 @@
             name: 'The Exodus & Wilderness Journey',
             ref: 'Exodus 12–40; Numbers 33',
             bookNum: 2, chapter: 12, color: '#dc2626',
+            chapters: ['2_12', '2_13', '2_14', '2_15', '2_19', '2_20', '4_13', '4_33', '5_34', '6_6'],
             credit: 'Coordinates: OpenBible.info (CC BY 4.0) · Route Reference: UBS Project MARBLE (CC BY-SA 4.0)',
             stops: [
                 { name: 'Rameses (Pi-Ramesses)', lat: 30.8000, lon: 31.8333, ref: 'Exod 12:37', note: 'Delta store city from which Israel departed Egypt.' },
@@ -111,6 +113,7 @@
             name: "Jesus' Galilean Ministry & Road to Jerusalem",
             ref: 'Matthew 4–21; Mark 1–11; Luke 4–19',
             bookNum: 40, chapter: 4, color: '#2563eb',
+            chapters: ['40_2', '40_4', '40_16', '40_21', '41_1', '41_4', '42_2', '42_4', '42_19', '43_2', '43_4'],
             credit: 'Coordinates: OpenBible.info (CC BY 4.0) · Route Reference: UBS Project MARBLE (CC BY-SA 4.0)',
             stops: [
                 { name: 'Bethlehem', lat: 31.7043, lon: 35.2076, ref: 'Matt 2:1; Luke 2:4', note: 'Birthplace of Jesus in Judea.' },
@@ -128,6 +131,7 @@
             name: "Paul's 1st Missionary Journey",
             ref: 'Acts 13–14',
             bookNum: 44, chapter: 13, color: '#059669',
+            chapters: ['44_13', '44_14'],
             credit: 'Coordinates: OpenBible.info (CC BY 4.0) · Route Reference: UBS Project MARBLE (CC BY-SA 4.0)',
             stops: [
                 { name: 'Antioch (Syria)', lat: 36.2021, lon: 36.1606, ref: 'Acts 13:1–3', note: 'Sending church for Paul and Barnabas.' },
@@ -146,6 +150,7 @@
             name: "Paul's 2nd Missionary Journey (Into Europe)",
             ref: 'Acts 15:36–18:22',
             bookNum: 44, chapter: 16, color: '#7c3aed',
+            chapters: ['44_15', '44_16', '44_17', '44_18'],
             credit: 'Coordinates: OpenBible.info (CC BY 4.0) · Route Reference: UBS Project MARBLE (CC BY-SA 4.0)',
             stops: [
                 { name: 'Antioch (Syria)', lat: 36.2021, lon: 36.1606, ref: 'Acts 15:40', note: 'Paul and Silas set out overland through Syria and Cilicia.' },
@@ -166,6 +171,7 @@
             name: "Paul's 3rd Journey & Voyage to Rome",
             ref: 'Acts 18:23–28:31',
             bookNum: 44, chapter: 27, color: '#0284c7',
+            chapters: ['44_19', '44_20', '44_21', '44_24', '44_27', '44_28'],
             credit: 'Coordinates: OpenBible.info (CC BY 4.0) · Route Reference: UBS Project MARBLE (CC BY-SA 4.0)',
             stops: [
                 { name: 'Ephesus', lat: 37.9411, lon: 27.3419, ref: 'Acts 19:1–41', note: 'Nearly three years teaching in the lecture hall of Tyrannus.' },
@@ -185,6 +191,7 @@
             name: 'Seven Churches of Revelation (Asia Minor)',
             ref: 'Revelation 1–3',
             bookNum: 66, chapter: 2, color: '#e11d48',
+            chapters: ['66_1', '66_2', '66_3'],
             credit: 'Coordinates: OpenBible.info (CC BY 4.0) · Route Reference: UBS Project MARBLE (CC BY-SA 4.0)',
             stops: [
                 { name: 'Patmos', lat: 37.3106, lon: 26.5472, ref: 'Rev 1:9', note: 'Aegean island where John received the Revelation.' },
@@ -964,6 +971,79 @@
                 color: #c7d2fe;
                 border-color: #4338ca;
             }
+            /* Subtle Chapter Heading Map Pill inside .lex-chapter-banner */
+            .lf-chapter-map-wrap {
+                display: inline-flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 6px;
+                margin-left: 10px;
+                vertical-align: middle;
+                user-select: none;
+            }
+            .lf-chapter-map-pill,
+            .lf-chapter-route-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                padding: 2px 9px;
+                border-radius: 999px;
+                font-family: 'Inter', sans-serif;
+                font-size: 11px;
+                font-weight: 700;
+                line-height: 1.45;
+                letter-spacing: 0;
+                cursor: pointer;
+                transition: transform 0.12s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+                white-space: nowrap;
+            }
+            .lf-chapter-map-pill {
+                background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(79, 70, 229, 0.12));
+                color: #0369a1;
+                border: 1px solid rgba(14, 165, 233, 0.45);
+            }
+            .lf-chapter-map-pill:hover {
+                background: #0284c7;
+                color: #ffffff;
+                border-color: #0284c7;
+                transform: translateY(-1px);
+                box-shadow: 0 3px 10px rgba(2, 132, 199, 0.28);
+            }
+            html.dark .lf-chapter-map-pill {
+                background: rgba(14, 165, 233, 0.18);
+                color: #7dd3fc;
+                border-color: rgba(56, 189, 248, 0.45);
+            }
+            html.dark .lf-chapter-map-pill:hover {
+                background: #0284c7;
+                color: #ffffff;
+                border-color: #38bdf8;
+            }
+            .lf-chapter-route-pill {
+                background: rgba(245, 158, 11, 0.14);
+                color: #b45309;
+                border: 1px solid rgba(245, 158, 11, 0.48);
+            }
+            .lf-chapter-route-pill:hover {
+                background: #d97706;
+                color: #ffffff;
+                border-color: #d97706;
+                transform: translateY(-1px);
+                box-shadow: 0 3px 10px rgba(217, 119, 6, 0.28);
+            }
+            html.dark .lf-chapter-route-pill {
+                background: rgba(245, 158, 11, 0.20);
+                color: #fde68a;
+                border-color: rgba(251, 191, 36, 0.48);
+            }
+            html.dark .lf-chapter-route-pill:hover {
+                background: #d97706;
+                color: #ffffff;
+                border-color: #fbbf24;
+            }
+            @media print {
+                .lf-chapter-map-wrap { display: none !important; }
+            }
         `;
         document.head.appendChild(st);
     }
@@ -1561,7 +1641,7 @@
         selectPlaceOnMap(displayPlaces[0], false);
     }
 
-    async function openBibleMapsModal(explicitBookNum = null, explicitChapter = null) {
+    async function openBibleMapsModal(explicitBookNum = null, explicitChapter = null, options = {}) {
         const ov = ensureMapsModalDom();
         if (explicitBookNum && explicitChapter) {
             state.currentBookNum = parseInt(explicitBookNum, 10);
@@ -1571,6 +1651,15 @@
         } else {
             syncCurrentPassageFromEditor();
         }
+
+        if (options && options.routeId) {
+            state.scope = 'routes';
+            state.activeRouteId = options.routeId;
+        } else if (explicitBookNum && explicitChapter) {
+            state.scope = 'chapter';
+            state.activeRouteId = null;
+        }
+        refreshScopeTabsUI();
 
         ov.classList.add('open');
 
@@ -1621,9 +1710,126 @@
         rightGroup.appendChild(btn);
     }
 
+    // -------------------------------------------------------------------------
+    // 6. CHAPTER HEADING MAP PILLS INSIDE .lex-chapter-banner (ZERO CLUTTER)
+    // -------------------------------------------------------------------------
+    const ROUTE_BY_CHAP_KEY = new Map();
+    CLASSIC_ROUTES.forEach((r) => {
+        if (Array.isArray(r.chapters)) {
+            r.chapters.forEach((ck) => {
+                if (!ROUTE_BY_CHAP_KEY.has(ck)) ROUTE_BY_CHAP_KEY.set(ck, r);
+            });
+        }
+    });
+
+    function decorateChapterBannersWithMapPills() {
+        const ed = document.getElementById('flowEditor') || document.getElementById('editor');
+        if (!ed) return;
+        ensureMapsStyles();
+
+        const banners = ed.querySelectorAll(':scope > .lex-chapter-banner');
+        if (!banners.length) return;
+
+        for (let i = 0; i < banners.length; i++) {
+            const banner = banners[i];
+            const bNum = parseInt(banner.dataset.bookNum || '0', 10);
+            const cNum = parseInt(banner.dataset.chapterNum || '0', 10);
+            if (!bNum || !cNum) continue;
+
+            const chapKey = `${bNum}_${cNum}`;
+            const places = state.byChapter.get(chapKey) || [];
+            const route = ROUTE_BY_CHAP_KEY.get(chapKey) || null;
+
+            const existingWrap = banner.querySelector('.lf-chapter-map-wrap');
+            if (!places.length && !route) {
+                if (existingWrap) existingWrap.remove();
+                continue;
+            }
+
+            const sig = `${places.length}_${route ? route.id : ''}`;
+            if (existingWrap && existingWrap.dataset.mapSig === sig) continue;
+            if (existingWrap) existingWrap.remove();
+
+            const wrap = document.createElement('span');
+            wrap.className = 'lf-chapter-map-wrap';
+            wrap.contentEditable = 'false';
+            wrap.dataset.mapSig = sig;
+
+            if (places.length > 0) {
+                const pill = document.createElement('button');
+                pill.type = 'button';
+                pill.className = 'lf-chapter-map-pill';
+                const topPreview = places
+                    .slice()
+                    .sort((a, b) => (b.verseCount || 0) - (a.verseCount || 0))
+                    .slice(0, 3)
+                    .map((p) => p.name)
+                    .join(', ');
+                pill.title = `Open Bible Map for ${BOOK_NAMES_66[bNum] || ''} ${cNum}: ${topPreview}${places.length > 3 ? '…' : ''} (OpenBible.info CC BY 4.0)`;
+                pill.innerHTML = `<i class="fa-solid fa-map-location-dot" style="font-size:10px;"></i><span>Map &middot; ${places.length} ${places.length === 1 ? 'Place' : 'Places'}</span>`;
+                pill.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
+                pill.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openBibleMapsModal(bNum, cNum);
+                });
+                wrap.appendChild(pill);
+            }
+
+            if (route) {
+                const rPill = document.createElement('button');
+                rPill.type = 'button';
+                rPill.className = 'lf-chapter-route-pill';
+                rPill.title = `View ${route.name} (${route.ref}) on the interactive map`;
+                const shortName = route.name.replace(/\s*\([^)]*\)/g, '');
+                rPill.innerHTML = `<i class="fa-solid fa-route" style="font-size:10px;"></i><span>${escapeHtml(shortName)}</span>`;
+                rPill.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
+                rPill.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openBibleMapsModal(bNum, cNum, { routeId: route.id });
+                });
+                wrap.appendChild(rPill);
+            }
+
+            banner.appendChild(wrap);
+        }
+    }
+
+    window.decorateChapterBannersWithMapPills = decorateChapterBannersWithMapPills;
+
+    function initChapterMapPillsBackground() {
+        injectQuickMapsButton();
+
+        // Hook corpus re-renders (e.g. switching BSB -> KJV -> WEB -> SRGNT) so pills stay present
+        if (typeof window.renderFullCorpusIntoEditor === 'function' && !window.__lfMapsRenderHooked) {
+            window.__lfMapsRenderHooked = true;
+            const origRender = window.renderFullCorpusIntoEditor;
+            window.renderFullCorpusIntoEditor = function (...args) {
+                const res = origRender.apply(this, args);
+                setTimeout(decorateChapterBannersWithMapPills, 140);
+                return res;
+            };
+        }
+
+        // Load starter index immediately, then hydrate full 1,200+ OpenBible.info index silently during idle time
+        if (!state.places.length) normalizeStarterPlaces();
+        decorateChapterBannersWithMapPills();
+
+        const runIdleLoad = async () => {
+            await ensureOpenBibleDatasetLoaded();
+            decorateChapterBannersWithMapPills();
+        };
+        if (typeof window.requestIdleCallback === 'function') {
+            window.requestIdleCallback(() => { runIdleLoad(); }, { timeout: 2200 });
+        } else {
+            setTimeout(runIdleLoad, 1400);
+        }
+    }
+
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => setTimeout(injectQuickMapsButton, 350));
+        document.addEventListener('DOMContentLoaded', () => setTimeout(initChapterMapPillsBackground, 450));
     } else {
-        setTimeout(injectQuickMapsButton, 350);
+        setTimeout(initChapterMapPillsBackground, 450);
     }
 })();
