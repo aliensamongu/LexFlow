@@ -1127,6 +1127,14 @@
                         <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300">Charts</span>
                     </button>
 
+                    <button type="button" id="sidebarBibleMapsBtn" onclick="if(typeof openBibleMapsModal==='function') openBibleMapsModal();" class="glass-control w-full text-sky-700 dark:text-sky-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between" title="Open Interactive Bible Maps, Journeys &amp; Site Photos (OpenBible.info CC BY 4.0 · UBS MARBLE CC BY-SA 4.0 · AWMC ODbL)">
+                        <span class="flex items-center space-x-2.5">
+                            <i class="fa-solid fa-map-location-dot text-sky-500 w-4 text-center"></i>
+                            <span>Bible Maps &amp; Photos</span>
+                        </span>
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300">Atlas</span>
+                    </button>
+
                     <button type="button" id="sidebarParallelBtn" onclick="toggleParallelOriginalPane()" class="glass-control w-full text-blue-700 dark:text-blue-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between" title="Toggle Side-by-Side English & Original Language Interlinear Hover View">
                         <span class="flex items-center space-x-2.5">
                             <i class="fa-solid fa-columns text-blue-500 w-4 text-center"></i>
@@ -2804,8 +2812,7 @@
                             <a href="https://berean.bible/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 font-bold hover:bg-sky-600 hover:text-white transition shrink-0">BSB &nearr;</a>
                         </div>
                         <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
-                        Provides the clear, literal modern English translations for the New Testament (English Majority Text Version) and Old Testament (Berean Standard Bible, plus WEB, ASV, KJV &amp; YLT public-domain comparisons via Bolls.life).
-                    </p> comparisons via Bolls.life).
+                            Provides clear, literal public-domain English translations across all 66 books: Berean Standard Bible (BSB), King James Version (KJV), World English Bible (WEB), American Standard Version (ASV), Young&rsquo;s Literal Translation (YLT), and English Majority Text Version (EMTV), fetched via Bolls.life.
                         </p>
                     </div>
 
@@ -2823,7 +2830,66 @@
                         </p>
                     </div>
 
-                    <!-- 7. Online Grammar & Layperson Pedagogy Trailblazers -->
+                    <!-- 7. OpenBible.info Bible Geocoding Data -->
+                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-sky-500">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">OpenBible.info &mdash; Bible Geocoding Data</h4>
+                                <div class="text-[11px] font-semibold text-sky-600 dark:text-sky-400">Stephen Smith / OpenBible.info &bull; CC BY 4.0 (OSM Geometry: ODbL 1.0)</div>
+                            </div>
+                            <a href="https://github.com/openbibleinfo/Bible-Geocoding-Data" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 font-bold hover:bg-sky-600 hover:text-white transition shrink-0" title="Explore OpenBible.info Geocoding Data">GitHub &nearr;</a>
+                        </div>
+                        <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                            Provides verse-indexed geographic coordinates, scholarly identification confidence scores, modern site mappings, and image attribution metadata (<code>ancient.jsonl</code>, <code>modern.jsonl</code>, <code>image.jsonl</code>) for every place mentioned in the Bible.
+                        </p>
+                    </div>
+
+                    <!-- 8. UBS Project MARBLE — Bible Routes & Web Image Collection -->
+                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-amber-600">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">UBS Project MARBLE &mdash; Bible Routes &amp; Images</h4>
+                                <div class="text-[11px] font-semibold text-amber-700 dark:text-amber-400">&copy; United Bible Societies 2023 &bull; Dr. Leen Ritmeyer &bull; CC BY-SA 4.0</div>
+                            </div>
+                            <a href="https://github.com/ubsicap/ubs-open-license" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 font-bold hover:bg-amber-600 hover:text-white transition shrink-0" title="Explore UBS Open License Repository">UBS &nearr;</a>
+                        </div>
+                        <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                            Provides open-licensed biblical journey routes (nearly 200 SVG &amp; GeoJSON files created for UBS by Dr. Leen Ritmeyer) and the curated MARBLE Web Image Collection of biblical sites, artifacts, and realia with XML verse-linked attributions.
+                        </p>
+                    </div>
+
+                    <!-- 9. Ancient World Mapping Center (AWMC) Geodata -->
+                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-orange-500">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">Ancient World Mapping Center (AWMC) Geodata</h4>
+                                <div class="text-[11px] font-semibold text-orange-700 dark:text-orange-400">UNC Chapel Hill (Ryan Horne &amp; Gabe Moss) &bull; ODbL 1.0</div>
+                            </div>
+                            <a href="https://github.com/AWMC/geodata" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-orange-100 dark:bg-orange-950 text-orange-800 dark:text-orange-300 font-bold hover:bg-orange-600 hover:text-white transition shrink-0" title="Explore AWMC Geodata">AWMC &nearr;</a>
+                        </div>
+                        <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                            Provides open GeoJSON datasets of ancient coastlines, rivers, aqueducts, and Roman roads derived from the <em>Barrington Atlas of the Greek and Roman World</em> and AWMC modifications to OpenStreetMap.
+                        </p>
+                    </div>
+
+                    <!-- 10. Wikimedia Commons, Bible Photos & Open Biblical Illustrations -->
+                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-teal-500">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">Site Photography, Biblical Graphics &amp; Map Engine</h4>
+                                <div class="text-[11px] font-semibold text-teal-700 dark:text-teal-400">Wikimedia Commons &bull; Sweet Publishing (CC BY-SA 3.0) &bull; Leaflet / Esri / OSM</div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <a href="https://commons.wikimedia.org/wiki/Category:Holy_Land" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 font-bold hover:bg-teal-600 hover:text-white transition" title="Wikimedia Commons Holy Land Photos">Commons &nearr;</a>
+                                <a href="https://unfoldingword.org/obs/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 font-bold hover:bg-teal-600 hover:text-white transition" title="unfoldingWord Open Bible Stories Illustrations">OBS &nearr;</a>
+                            </div>
+                        </div>
+                        <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                            Archaeological and regional photography is served via <strong>Wikimedia Commons</strong> with individual photographer and Creative Commons / Public Domain attributions shown on every photo. Additional open visual scholarship credited to <strong>Sweet Publishing / unfoldingWord Open Bible Stories</strong> (Jim Padgett, CC BY-SA 3.0), <a href="https://www.freebibleimages.org/" target="_blank" rel="noopener noreferrer" class="underline text-teal-600 dark:text-teal-400">FreeBibleimages &nearr;</a>, <a href="https://biblelandimages.com/" target="_blank" rel="noopener noreferrer" class="underline text-teal-600 dark:text-teal-400">BibleLandImages &nearr;</a>, <strong>Leaflet</strong> (BSD-2-Clause), <strong>Esri World Physical / Imagery</strong>, and <strong>OpenStreetMap contributors</strong> (ODbL 1.0).
+                        </p>
+                    </div>
+
+                    <!-- 11. Online Grammar & Layperson Pedagogy Trailblazers -->
                     <div class="glass-subpanel p-4 space-y-2 border-l-4 border-rose-500 md:col-span-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
@@ -38250,6 +38316,7 @@ function showContextMenu(x, y) {
 	<script src="./js/lexflow-tablet-mode.js?v=13"></script>
 	<script src="./js/lexflow-fix.js"></script>
 	<script src="./js/lexflow-church-fathers.js?v=3"></script>
+	<script src="./js/lexflow-bible-maps.js?v=1"></script>
 
 </body>
 </html>
