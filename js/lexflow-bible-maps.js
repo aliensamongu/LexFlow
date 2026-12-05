@@ -24,7 +24,22 @@
     const MAPS_CACHE_DB = 'LexFlowBibleMapsCacheV1';
     const OPENBIBLE_BASE = 'https://cdn.jsdelivr.net/gh/openbibleinfo/Bible-Geocoding-Data@main/data/';
     const OPENBIBLE_RAW_BASE = 'https://raw.githubusercontent.com/openbibleinfo/Bible-Geocoding-Data/main/data/';
-    const AWMC_ROADS_URL = 'https://cdn.jsdelivr.net/gh/AWMC/geodata@master/Cultural%20Data/roads/roads.geojson';
+    const AWMC_ROADS_URLS = [
+        'https://cdn.jsdelivr.net/gh/AWMC/geodata@master/Cultural-Data/roads/roads.geojson',
+        'https://raw.githubusercontent.com/AWMC/geodata/master/Cultural-Data/roads/roads.geojson',
+        'https://cdn.jsdelivr.net/gh/AWMC/geodata@main/Cultural-Data/roads/roads.geojson',
+        'https://raw.githubusercontent.com/AWMC/geodata/main/Cultural-Data/roads/roads.geojson'
+    ];
+
+    // Offline / firewall fallback of major Biblical & Roman trade highways
+    const FALLBACK_ANCIENT_ROADS = [
+        { name: 'Via Maris (Way of the Sea)', coords: [[30.80, 31.83], [31.12, 33.80], [31.50, 34.47], [31.67, 34.57], [32.08, 34.78], [32.58, 35.18], [32.82, 35.53], [33.02, 35.57], [33.51, 36.28]] },
+        { name: "King's Highway (Transjordan)", coords: [[29.53, 35.00], [30.33, 35.44], [31.18, 35.70], [31.72, 35.79], [31.95, 35.93], [32.28, 35.89], [32.62, 36.10], [33.51, 36.28]] },
+        { name: 'Way of the Patriarchs (Ridge Route)', coords: [[31.25, 34.79], [31.52, 35.11], [31.70, 35.21], [31.78, 35.23], [31.94, 35.22], [32.21, 35.28], [32.58, 35.18]] },
+        { name: 'Via Egnatia (Macedonia)', coords: [[41.32, 19.45], [40.64, 22.94], [40.82, 23.85], [41.01, 24.29], [40.94, 24.41], [41.01, 28.98]] },
+        { name: 'Anatolian / Roman Highway (Asia Minor)', coords: [[37.94, 27.34], [38.42, 27.14], [38.49, 28.04], [37.84, 29.11], [38.31, 31.19], [37.87, 32.48], [37.35, 33.44], [36.92, 34.90], [36.20, 36.16]] },
+        { name: 'Via Appia (Rome to Puteoli & Brundisium)', coords: [[41.89, 12.49], [41.29, 13.25], [40.82, 14.12], [41.13, 14.78], [40.63, 17.94]] }
+    ];
     const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
     const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
 
@@ -1147,6 +1162,30 @@
         }
     }
 
+    function filterGeoJsonToBiblicalWorld(geo) {
+        if (!geo || !Array.isArray(geo.features)) return geo;
+        const inBox = (pt) => Array.isArray(pt) && pt.length >= 2 && pt[0] >= 8 && pt[0] <= 54 && pt[1] >= 24 && pt[1] <= 46;
+        const keep = [];
+        for (let i = 0; i < geo.features.length; i++) {
+            const f = geo.features[i];
+            const g = f && f.geometry;
+            if (!g || !g.coordinates) continue;
+            let hit = false;
+            if (g.type === 'LineString') {
+                for (let j = 0; j < g.coordinates.length; j += Math.max(1, Math.floor(g.coordinates.length / 4))) {
+                    if (inBox(g.coordinates[j])) { hit = true; break; }
+                }
+            } else if (g.type === 'MultiLineString') {
+                for (let k = 0; k < g.coordinates.length && !hit; k++) {
+                    const seg = g.coordinates[k];
+                    if (Array.isArray(seg) && seg.length && (inBox(seg[0]) || inBox(seg[seg.length - 1]))) hit = true;
+                }
+            }
+            if (hit) keep.push(f);
+        }
+        return { type: 'FeatureCollection', features: keep };
+    }
+
     async function toggleAwmcAncientRoads() {
         if (!state.map || !window.L) return;
         const btn = document.getElementById('lfAwmcRoadsBtn');
@@ -1157,29 +1196,63 @@
             if (state.awmcRoadsLayer && state.map.hasLayer(state.awmcRoadsLayer)) {
                 state.map.removeLayer(state.awmcRoadsLayer);
             }
+            updateStatusChip(`OpenBible.info Atlas · ${state.places.length.toLocaleString()} sites`);
             return;
         }
 
         if (state.awmcRoadsLayer) {
             state.awmcRoadsLayer.addTo(state.map);
+            updateStatusChip(`AWMC Ancient Roads Active · ${state.places.length.toLocaleString()} sites`);
             return;
         }
 
         updateStatusChip('Loading AWMC Ancient Roman Roads (ODbL 1.0)…');
+        let geo = null;
         try {
-            const res = await fetch(AWMC_ROADS_URL);
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            const geo = await res.json();
+            const cachedRoads = await idbGet('awmc_biblical_roads_v1');
+            if (cachedRoads && Array.isArray(cachedRoads.features) && cachedRoads.features.length > 50) {
+                geo = cachedRoads;
+            }
+        } catch (e) {}
+
+        if (!geo) {
+            for (let i = 0; i < AWMC_ROADS_URLS.length; i++) {
+                try {
+                    const res = await fetch(AWMC_ROADS_URLS[i]);
+                    if (!res.ok) continue;
+                    const raw = await res.json();
+                    if (raw && Array.isArray(raw.features) && raw.features.length > 0) {
+                        geo = filterGeoJsonToBiblicalWorld(raw);
+                        await idbSet('awmc_biblical_roads_v1', geo);
+                        break;
+                    }
+                } catch (e) {}
+            }
+        }
+
+        if (geo && Array.isArray(geo.features) && geo.features.length > 0) {
             state.awmcRoadsLayer = window.L.geoJSON(geo, {
-                style: { color: '#b45309', weight: 1.8, opacity: 0.72, dashArray: '4,4' },
+                style: { color: '#b45309', weight: 1.7, opacity: 0.78, dashArray: '4,4' },
                 interactive: false
             });
             if (state.awmcRoadsOn) state.awmcRoadsLayer.addTo(state.map);
-            updateStatusChip(`AWMC Ancient Roads Active · ${state.places.length.toLocaleString()} sites`);
-        } catch (err) {
-            state.awmcRoadsOn = false;
-            if (btn) btn.classList.remove('active');
-            updateStatusChip('Could not load AWMC roads layer (check connection)');
+            updateStatusChip(`AWMC Ancient Roads Active (${geo.features.length.toLocaleString()} segments · ODbL 1.0)`);
+        } else {
+            // Guaranteed built-in Biblical & Roman major highways fallback
+            const group = window.L.layerGroup();
+            FALLBACK_ANCIENT_ROADS.forEach((rd) => {
+                const line = window.L.polyline(rd.coords, {
+                    color: '#b45309',
+                    weight: 2.5,
+                    opacity: 0.85,
+                    dashArray: '6,5'
+                });
+                line.bindTooltip(rd.name, { sticky: true });
+                line.addTo(group);
+            });
+            state.awmcRoadsLayer = group;
+            if (state.awmcRoadsOn) state.awmcRoadsLayer.addTo(state.map);
+            updateStatusChip('Major Biblical & Roman Highways Active (Offline Fallback)');
         }
     }
 
@@ -1426,6 +1499,10 @@
         listEl.innerHTML = '';
         if (displayPlaces.length === 0) {
             const bookName = BOOK_NAMES_66[state.currentBookNum] || 'this passage';
+            const detailEl = document.getElementById('lfMapsPlaceDetail');
+            if (detailEl) {
+                detailEl.innerHTML = `<div style="font-size:12px;opacity:0.8;">No named geographic sites in <strong>${escapeHtml(bookName)}${state.scope === 'chapter' ? ' ' + state.currentChapter : ''}</strong>. Try <strong>Whole Book</strong>, <strong>Journeys &amp; Routes</strong>, or search any place above.</div>`;
+            }
             listEl.innerHTML = `
                 <div style="padding:14px;text-align:center;font-size:12px;opacity:0.75;">
                     No specific places named in <strong>${escapeHtml(bookName)} ${state.scope === 'chapter' ? state.currentChapter : ''}</strong>.
