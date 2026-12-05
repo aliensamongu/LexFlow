@@ -40,7 +40,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+Hebrew:wght@400;600;700&display=swap');
         
         body { 
             font-family: 'Inter', sans-serif; 
@@ -89,6 +89,56 @@
             font-size: 1.15rem;
             transition: margin-left 0.15s ease;
         }
+        /* Larger, crisp Biblical Hebrew typography in Original Language (WLC) mode without changing Greek/English */
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="1"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="2"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="3"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="4"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="5"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="6"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="7"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="8"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="9"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="10"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="11"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="12"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="13"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="14"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="15"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="16"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="17"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="18"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="19"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="20"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="21"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="22"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="23"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="24"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="25"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="26"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="27"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="28"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="29"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="30"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="31"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="32"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="33"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="34"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="35"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="36"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="37"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="38"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="39"]:not(.lex-chapter-banner) {
+            font-family: 'SBL Hebrew', 'Ezra SIL', 'Frank Ruhl Libre', 'Noto Serif Hebrew', 'Times New Roman', serif;
+            font-size: 1.65rem;
+            line-height: 2.05;
+        }
+        #parallelOriginalContent[dir="rtl"] {
+            font-family: 'SBL Hebrew', 'Ezra SIL', 'Frank Ruhl Libre', 'Noto Serif Hebrew', 'Times New Roman', serif;
+            font-size: 1.7rem !important;
+            line-height: 2.15 !important;
+        }
+
 
         #flowEditor .has-indent {
             position: relative;
@@ -4743,6 +4793,7 @@ async function loadSelectedTextFromMenu() {
 
         function renderFullCorpusIntoEditor(allVerses, corpusType) {
             if (!editor || !Array.isArray(allVerses) || allVerses.length === 0) return;
+            editor.dataset.corpus = corpusType || 'emtv';
 
             const savedMods = (projectModifiedChapters && projectModifiedChapters[corpusType]) ? projectModifiedChapters[corpusType] : {};
             const chapterOrder = [];
@@ -38316,7 +38367,7 @@ function showContextMenu(x, y) {
 	<script src="./js/lexflow-tablet-mode.js?v=13"></script>
 	<script src="./js/lexflow-fix.js"></script>
 	<script src="./js/lexflow-church-fathers.js?v=3"></script>
-	<script src="./js/lexflow-bible-maps.js?v=1"></script>
+	<script src="./js/lexflow-bible-maps.js?v=3"></script>
 
 </body>
 </html>
