@@ -3327,12 +3327,19 @@ async function loadSelectedTextFromMenu() {
                 endVerse: parseInt(anchorBlk.dataset.verseNum || '1', 10)
             } : null;
 
+            if (typeof markExplicitUserModification === 'function') {
+                try { markExplicitUserModification(); } catch (e) {}
+            }
+
             if (cleanSlug === 'SRGNT' || cleanSlug.startsWith('SRGNT')) {
                 wasOriginalLoadedBeforeParallel = true;
                 updateCorpusUIButtons('srgnt');
                 await loadScriptureIntoWorkspace('srgnt', { silent: false });
                 if (anchorRef) {
                     scrollToPassageInDocument(anchorRef, false);
+                }
+                if (typeof saveUniversalProfileState === 'function') {
+                    try { saveUniversalProfileState(); } catch (e) {}
                 }
                 return;
             }
@@ -3345,6 +3352,7 @@ async function loadSelectedTextFromMenu() {
             updateCorpusUIButtons('emtv');
 
             await loadScriptureIntoWorkspace('emtv', { silent: true });
+            updateCorpusUIButtons('emtv');
             if (anchorRef) {
                 scrollToPassageInDocument(anchorRef, false);
             }
@@ -3838,13 +3846,47 @@ async function loadSelectedTextFromMenu() {
             return [];
         }
 
+        function cleanBollsVerseText(rawText, slug = '') {
+            let txt = String(rawText || '');
+            // 1. Strip Strong's numbers, inline section headings, and ALL footnote / marginal-note tags WITH their content
+            txt = txt
+                .replace(/<S>\s*[GHgh]?\d+\s*<\/S>/gi, '')
+                .replace(/<h[1-6]?[^>]*>[\s\S]*?<\/h[1-6]?>/gi, ' ')
+                .replace(/<sup[^>]*>[\s\S]*?<\/sup>/gi, '')
+                .replace(/<f[^>]*>[\s\S]*?<\/f>/gi, '')
+                .replace(/<fn[^>]*>[\s\S]*?<\/fn>/gi, '')
+                .replace(/<note[^>]*>[\s\S]*?<\/note>/gi, '')
+                .replace(/<rf[^>]*>[\s\S]*?<\/rf>/gi, '')
+                .replace(/<small[^>]*>[\s\S]*?<\/small>/gi, '')
+                .replace(/<span[^>]*class=["'][^"']*(?:foot|note|marg|ref|strong)[^"']*["'][^>]*>[\s\S]*?<\/span>/gi, '')
+                .replace(/<br\s*\/?>\s*(?:[^<]*(?:Heb\.|Gr\.|Chald\.|Or,|or,)[\s\S]*)$/i, '');
+
+            // 2. Strip remaining formatting tags (e.g. <i>...</i>) while keeping the Scripture words inside
+            txt = txt
+                .replace(/<[^>]+>/g, ' ')
+                .replace(/&nbsp;/gi, ' ')
+                .replace(/&amp;/gi, '&')
+                .replace(/&quot;/gi, '"')
+                .replace(/&#39;|&apos;/gi, "'")
+                .replace(/\s+/g, ' ')
+                .replace(/\s+([,.;:?!])/g, '$1')
+                .trim();
+
+            // 3. Fallback strip for untagged KJV 1769 translator marginal notes appended after verse-end punctuation
+            //    (e.g. "...years: the day: Heb. between the day...", "...also. to rule the day: Heb. for the rule...", "...heaven. moving: or, creeping...")
+            if (!slug || String(slug).toUpperCase() === 'KJV') {
+                txt = txt.replace(/([.:;?!])\s+[A-Za-z][A-Za-z\s'’,\-]{0,42}:\s+(?:Heb\.|Gr\.|Chald\.|Or,|or,)\s+.*$/, '$1').trim();
+            }
+            return txt;
+        }
+
         async function getEnglishOldTestamentVerses() {
             if (scriptureDataCache.engOtVerses && scriptureDataCache.engOtVerses.length > 1000) {
                 return scriptureDataCache.engOtVerses;
             }
 
             const preferredSlug = currentOtVersionSlug || 'BSB';
-            const cacheKey = `eng_ot_verses_${preferredSlug}_v2`;
+            const cacheKey = `eng_ot_verses_${preferredSlug}_v3`;
 
             // 1. Check local ./ot.xml or ./ot.json in project folder
             try {
@@ -3914,11 +3956,7 @@ async function loadSelectedTextFromMenu() {
                         if (bNum < 1 || bNum > 66) continue;
                         const bookObj = bibleBooksList[bNum - 1];
                         if (!bookObj) continue;
-                        const cleanText = String(row.text || '')
-                            .replace(/<S>\d+<\/S>/gi, '')
-                            .replace(/<[^>]+>/g, ' ')
-                            .replace(/\s+/g, ' ')
-                            .trim();
+                        const cleanText = cleanBollsVerseText(row.text, slug);
                         if (!cleanText) continue;
                         const vObj = {
                             bookNum: bNum,
@@ -3990,7 +4028,7 @@ async function loadSelectedTextFromMenu() {
                 return scriptureDataCache.engFull66BySlug[cleanSlug];
             }
 
-            const cacheKey = `eng_full_66_${cleanSlug}_v1`;
+            const cacheKey = `eng_full_66_${cleanSlug}_v2`;
             const cached = await getCachedFileData(cacheKey);
             if (Array.isArray(cached) && cached.length > 20000) {
                 scriptureDataCache.engFull66BySlug[cleanSlug] = cached;
@@ -4011,11 +4049,7 @@ async function loadSelectedTextFromMenu() {
                     if (bNum < 1 || bNum > 66) continue;
                     const bookObj = bibleBooksList[bNum - 1];
                     if (!bookObj) continue;
-                    const cleanText = String(row.text || '')
-                        .replace(/<S>\d+<\/S>/gi, '')
-                        .replace(/<[^>]+>/g, ' ')
-                        .replace(/\s+/g, ' ')
-                        .trim();
+                    const cleanText = cleanBollsVerseText(row.text, cleanSlug);
                     if (!cleanText) continue;
                     all66.push({
                         bookNum: bNum,
@@ -4118,7 +4152,7 @@ async function loadSelectedTextFromMenu() {
         }
 
         async function fetchRemoteBibleFallback(sourceType) {
-            const cacheKey = 'remote_nt_' + sourceType;
+            const cacheKey = `remote_nt_${sourceType}_${currentOtVersionSlug || 'BSB'}_v2`;
             const cachedVerses = await getCachedFileData(cacheKey);
             if (Array.isArray(cachedVerses) && cachedVerses.length > 1000) {
                 return cachedVerses;
@@ -4143,11 +4177,7 @@ async function loadSelectedTextFromMenu() {
                         if (bNum < 40 || bNum > 66) continue;
                         const bookObj = bibleBooksList[bNum - 1];
                         if (!bookObj) continue;
-                        const cleanText = String(row.text || '')
-                            .replace(/<S>\d+<\/S>/gi, '')
-                            .replace(/<[^>]+>/g, ' ')
-                            .replace(/\s+/g, ' ')
-                            .trim();
+                        const cleanText = cleanBollsVerseText(row.text, slug);
                         if (cleanText) {
                             verses.push({
                                 bookNum: bNum,
@@ -12676,9 +12706,11 @@ function showContextMenu(x, y) {
                 if (themeIcon) themeIcon.className = "fa-solid fa-sun text-amber-500 w-4 text-center";
             }
             if (s.otVersion) {
-                currentOtVersionSlug = s.otVersion;
-                const otSel = document.getElementById('otVersionSelect');
-                if (otSel) otSel.value = currentOtVersionSlug;
+                const normVer = String(s.otVersion).trim().toUpperCase();
+                if (FULL_66_ENGLISH_SLUGS.includes(normVer) || normVer === 'EMTV') {
+                    currentOtVersionSlug = normVer;
+                }
+                updateCorpusUIButtons();
             }
             if (typeof s.isTextFlowHidden === 'boolean') {
                 toggleTextFlowVisibility(!s.isTextFlowHidden, false);
