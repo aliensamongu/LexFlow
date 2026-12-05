@@ -1434,8 +1434,25 @@
             </div>
             </div>
 
+            <!-- Book-Level Navigation Bar (Prev Book / 66-Book Picker / Next Book) -->
+            <div id="lfBookNavFooter" class="mt-8 pt-4 border-t border-indigo-200/60 dark:border-zinc-700/70 flex flex-wrap items-center justify-between gap-2.5 select-none print:hidden">
+                <button type="button" id="lfPrevBookBtn" onclick="stepRenderedBibleBook(-1)" class="glass-control px-3.5 py-2 text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-600 hover:text-white transition cursor-pointer flex items-center space-x-2">
+                    <i class="fa-solid fa-arrow-left text-[11px]"></i>
+                    <span id="lfPrevBookLabel">Previous Book</span>
+                </button>
+                <div class="flex items-center space-x-2">
+                    <span class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 hidden sm:inline">Jump Book:</span>
+                    <select id="lfQuickBookSelect" onchange="switchToBibleBook(parseInt(this.value, 10), 1, 1)" class="glass-control px-3 py-1.5 text-xs font-bold text-gray-800 dark:text-gray-100 outline-none cursor-pointer" title="Switch instantly to any of the 66 books of the Bible">
+                    </select>
+                </div>
+                <button type="button" id="lfNextBookBtn" onclick="stepRenderedBibleBook(1)" class="glass-control px-3.5 py-2 text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-600 hover:text-white transition cursor-pointer flex items-center space-x-2">
+                    <span id="lfNextBookLabel">Next Book</span>
+                    <i class="fa-solid fa-arrow-right text-[11px]"></i>
+                </button>
+            </div>
+
             <!-- Bottom Status Bar -->
-            <div class="pt-4 mt-8 border-t border-gray-100 dark:border-zinc-800 text-xs text-gray-400 flex justify-between items-center shrink-0">
+            <div class="pt-4 mt-4 border-t border-gray-100 dark:border-zinc-800 text-xs text-gray-400 flex justify-between items-center shrink-0">
                 <span id="wordCountDisplay">0 words</span>
                 <span class="italic hidden sm:inline">Tip: Highlight any EMTV English or SRGNT Greek word and click "Thayer's" on the pop-up bar.</span>
             </div>
@@ -2939,7 +2956,24 @@
                         </p>
                     </div>
 
-                    <!-- 11. Online Grammar & Layperson Pedagogy Trailblazers -->
+                    <!-- 11. Treasury of Scripture Knowledge (TSK) & OpenBible.info Cross-References -->
+                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-indigo-500 md:col-span-2">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">Treasury of Scripture Knowledge (TSK) &amp; OpenBible.info Cross-References</h4>
+                                <div class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">OpenBible.info &amp; Scrollmapper &bull; CC BY 4.0 / Public Domain</div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <a href="https://www.openbible.info/labs/cross-references/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300 font-bold hover:bg-indigo-600 hover:text-white transition">OpenBible &nearr;</a>
+                                <a href="https://github.com/scrollmapper/bible_databases" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300 font-bold hover:bg-indigo-600 hover:text-white transition">Scrollmapper &nearr;</a>
+                            </div>
+                        </div>
+                        <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                            Provides over 340,000 ranked cross-references across the Old and New Testaments (derived from the classic public-domain <em>Treasury of Scripture Knowledge</em> and community-voted relevance rankings by OpenBible.info, hosted via Scrollmapper&rsquo;s open Bible databases).
+                        </p>
+                    </div>
+
+                    <!-- 12. Online Grammar & Layperson Pedagogy Trailblazers -->
                     <div class="glass-subpanel p-4 space-y-2 border-l-4 border-rose-500 md:col-span-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
@@ -3134,14 +3168,22 @@
         let wordCountDebounceTimer = null;
         let preEnterBlockRef = null;
 
+        let currentRenderedBookNum = parseInt(localStorage.getItem('lexflow_last_book_num') || '1', 10) || 1;
+        window.currentRenderedBookNum = currentRenderedBookNum;
+
         const scriptureDataCache = {
             emtvDoc: null,
             srgntText: null,
             thayersEntries: null,
             bdbtCache: {},
             fullVerses: { emtv: null, srgnt: null },
+            versesByBook: { emtv: null, srgnt: null },
             srgntVerseTokensMap: null
         };
+
+        function isEditorPopulatedWithScripture() {
+            return Boolean(editor && editor.children && editor.children.length > 0 && editor.querySelector('.lex-chapter-banner, div[data-verse-num]'));
+        }
         
         const projectSelect = document.getElementById('projectSelect');
         const globalSaveStatus = document.getElementById('globalSaveStatus');
@@ -3465,6 +3507,7 @@ async function loadSelectedTextFromMenu() {
             localStorage.setItem('lexflow_ot_version', cleanSlug);
             scriptureDataCache.engOtVerses = null;
             scriptureDataCache.fullVerses.emtv = null;
+            scriptureDataCache.versesByBook.emtv = null;
             updateCorpusUIButtons('emtv');
 
             await loadScriptureIntoWorkspace('emtv', { silent: true });
@@ -3609,7 +3652,7 @@ async function loadSelectedTextFromMenu() {
             const savedVerseNum = anchorBlk ? parseInt(anchorBlk.dataset.verseNum || '1', 10) : null;
 
             const isSwitchingCorpus = (targetCorpus !== currentCorpusType);
-            if (editor && editor.children.length > 50 && isSwitchingCorpus) {
+            if (isEditorPopulatedWithScripture() && isSwitchingCorpus) {
                 captureModifiedChaptersFromDOM(currentCorpusType);
             }
 
@@ -3618,7 +3661,7 @@ async function loadSelectedTextFromMenu() {
             updateCorpusUIButtons(currentCorpusType);
 
             if (srgntStatus) {
-                srgntStatus.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i> Loading Entire ${currentCorpusType.toUpperCase()} Text...`;
+                srgntStatus.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i> Loading ${currentCorpusType.toUpperCase()} Text...`;
             }
 
             try {
@@ -3630,7 +3673,17 @@ async function loadSelectedTextFromMenu() {
                     return;
                 }
 
-                renderFullCorpusIntoEditor(allVerses, currentCorpusType);
+                const passageInputPre = document.getElementById('passageRefInput');
+                const parsedInputPre = (!options.skipPassageScroll && passageInputPre && passageInputPre.value.trim())
+                    ? parseScriptureReference(passageInputPre.value.trim())
+                    : null;
+                const initialBookNum = options.targetBookNum
+                    || (parsedInputPre && parsedInputPre.bookNum)
+                    || savedBookNum
+                    || currentRenderedBookNum
+                    || 1;
+
+                window.renderFullCorpusIntoEditor(allVerses, currentCorpusType, initialBookNum);
 
                 const passageInput = document.getElementById('passageRefInput');
                 const refStr = (!options.skipPassageScroll && passageInput) ? passageInput.value.trim() : '';
@@ -4791,16 +4844,125 @@ async function loadSelectedTextFromMenu() {
             return [];
         }
 
-        function renderFullCorpusIntoEditor(allVerses, corpusType) {
-            if (!editor || !Array.isArray(allVerses) || allVerses.length === 0) return;
-            editor.dataset.corpus = corpusType || 'emtv';
+        function indexCorpusVersesByBook(allVerses, corpusType) {
+            const key = corpusType || currentCorpusType || 'emtv';
+            const existing = scriptureDataCache.versesByBook[key];
+            if (existing && existing.__srcRef === allVerses && existing.size > 0) {
+                return existing;
+            }
+            const byBook = new Map();
+            for (let i = 0; i < allVerses.length; i++) {
+                const v = allVerses[i];
+                let list = byBook.get(v.bookNum);
+                if (!list) {
+                    list = [];
+                    byBook.set(v.bookNum, list);
+                }
+                list.push(v);
+            }
+            byBook.__srcRef = allVerses;
+            scriptureDataCache.versesByBook[key] = byBook;
+            return byBook;
+        }
 
-            const savedMods = (projectModifiedChapters && projectModifiedChapters[corpusType]) ? projectModifiedChapters[corpusType] : {};
+        function updateBookNavFooterUI(bookNum, byBookMap) {
+            const prevBtn = document.getElementById('lfPrevBookBtn');
+            const prevLbl = document.getElementById('lfPrevBookLabel');
+            const nextBtn = document.getElementById('lfNextBookBtn');
+            const nextLbl = document.getElementById('lfNextBookLabel');
+            const sel = document.getElementById('lfQuickBookSelect');
+
+            const availNums = byBookMap ? Array.from(byBookMap.keys()).sort((a, b) => a - b) : bibleBooksList.map(b => b.num);
+            if (sel && sel.options.length !== availNums.length) {
+                sel.innerHTML = availNums.map(n => {
+                    const bObj = bibleBooksList[n - 1];
+                    return `<option value="${n}">${bObj ? bObj.name : ('Book ' + n)}</option>`;
+                }).join('');
+            }
+            if (sel) sel.value = String(bookNum);
+
+            const idx = availNums.indexOf(bookNum);
+            const prevNum = idx > 0 ? availNums[idx - 1] : null;
+            const nextNum = (idx >= 0 && idx < availNums.length - 1) ? availNums[idx + 1] : null;
+
+            if (prevBtn && prevLbl) {
+                if (prevNum) {
+                    const pb = bibleBooksList[prevNum - 1];
+                    prevLbl.textContent = pb ? pb.name : 'Previous Book';
+                    prevBtn.disabled = false;
+                    prevBtn.style.opacity = '1';
+                    prevBtn.style.pointerEvents = 'auto';
+                } else {
+                    prevLbl.textContent = 'Start of Bible';
+                    prevBtn.disabled = true;
+                    prevBtn.style.opacity = '0.45';
+                    prevBtn.style.pointerEvents = 'none';
+                }
+            }
+            if (nextBtn && nextLbl) {
+                if (nextNum) {
+                    const nb = bibleBooksList[nextNum - 1];
+                    nextLbl.textContent = nb ? nb.name : 'Next Book';
+                    nextBtn.disabled = false;
+                    nextBtn.style.opacity = '1';
+                    nextBtn.style.pointerEvents = 'auto';
+                } else {
+                    nextLbl.textContent = 'End of Bible';
+                    nextBtn.disabled = true;
+                    nextBtn.style.opacity = '0.45';
+                    nextBtn.style.pointerEvents = 'none';
+                }
+            }
+        }
+
+        function switchToBibleBook(targetBookNum, targetChapter = 1, targetVerse = 1) {
+            const bNum = parseInt(targetBookNum, 10);
+            if (!bNum || bNum < 1 || bNum > 66) return false;
+            if (typeof window.lfAllowExplicitNavigation === 'function') {
+                window.lfAllowExplicitNavigation(4500);
+            }
+            return scrollToPassageInDocument({
+                bookNum: bNum,
+                chapter: parseInt(targetChapter, 10) || 1,
+                startVerse: parseInt(targetVerse, 10) || 1,
+                endVerse: parseInt(targetVerse, 10) || 1
+            }, false);
+        }
+
+        function stepRenderedBibleBook(delta) {
+            const byBook = scriptureDataCache.versesByBook[currentCorpusType];
+            const availNums = byBook ? Array.from(byBook.keys()).sort((a, b) => a - b) : bibleBooksList.map(b => b.num);
+            const curIdx = availNums.indexOf(currentRenderedBookNum);
+            const nextIdx = curIdx + delta;
+            if (nextIdx < 0 || nextIdx >= availNums.length) return;
+            switchToBibleBook(availNums[nextIdx], 1, 1);
+        }
+
+        function renderFullCorpusIntoEditor(allVerses, corpusType, targetBookNumOverride = null) {
+            if (!editor || !Array.isArray(allVerses) || allVerses.length === 0) return;
+            const activeCorpus = corpusType || currentCorpusType || 'emtv';
+            editor.dataset.corpus = activeCorpus;
+
+            const byBook = indexCorpusVersesByBook(allVerses, activeCorpus);
+            let bookNum = parseInt(targetBookNumOverride || '0', 10);
+            if (!bookNum || !byBook.has(bookNum)) {
+                bookNum = (currentRenderedBookNum && byBook.has(currentRenderedBookNum))
+                    ? currentRenderedBookNum
+                    : (byBook.has(1) ? 1 : Array.from(byBook.keys())[0]);
+            }
+
+            currentRenderedBookNum = bookNum;
+            window.currentRenderedBookNum = bookNum;
+            editor.dataset.renderedBookNum = String(bookNum);
+            try { localStorage.setItem('lexflow_last_book_num', String(bookNum)); } catch (e) {}
+
+            const bookVerses = byBook.get(bookNum) || [];
+            const savedMods = (projectModifiedChapters && projectModifiedChapters[activeCorpus]) ? projectModifiedChapters[activeCorpus] : {};
             const chapterOrder = [];
             const chaptersMap = new Map();
 
-            for (let i = 0; i < allVerses.length; i++) {
-                const v = allVerses[i];
+            for (let i = 0; i < bookVerses.length; i++) {
+                const v = bookVerses[i];
                 const chapKey = `${v.bookNum}_${v.chapter}`;
                 if (!chaptersMap.has(chapKey)) {
                     chaptersMap.set(chapKey, {
@@ -4836,9 +4998,13 @@ async function loadSelectedTextFromMenu() {
             }
 
             editor.innerHTML = htmlChunks.join('');
+            updateBookNavFooterUI(bookNum, byBook);
             refreshDocumentBlockAttributes();
             syncOverlayControls();
             scheduleWordCountUpdate();
+            try {
+                window.dispatchEvent(new CustomEvent('lexflow:bookRendered', { detail: { bookNum, corpusType: activeCorpus } }));
+            } catch (e) {}
         }
 
         function captureModifiedChaptersFromDOM(corpusType = currentCorpusType) {
@@ -4901,6 +5067,19 @@ async function loadSelectedTextFromMenu() {
         function scrollToPassageInDocument(parsedRef, highlightPulse = true) {
             if (!editor || !parsedRef) return false;
             const { bookNum, chapter, startVerse, endVerse } = parsedRef;
+
+            // Book-level rendering: if target book is not currently in #flowEditor, save outgoing edits & swap to target book!
+            if (bookNum && (currentRenderedBookNum !== bookNum || !editor.querySelector(`div[data-book-num="${bookNum}"]`))) {
+                const cachedCorpus = scriptureDataCache.fullVerses && scriptureDataCache.fullVerses[currentCorpusType];
+                if (Array.isArray(cachedCorpus) && cachedCorpus.length > 0) {
+                    if (isEditorPopulatedWithScripture()) {
+                        captureModifiedChaptersFromDOM(currentCorpusType);
+                    }
+                    window.renderFullCorpusIntoEditor(cachedCorpus, currentCorpusType, bookNum);
+                    const mainScrollReset = document.querySelector('main');
+                    if (mainScrollReset) mainScrollReset.scrollTop = 0;
+                }
+            }
 
             let targetEl = editor.querySelector(
                 `div[data-book-num="${bookNum}"][data-chapter-num="${chapter}"][data-verse-num="${startVerse}"]:not(.lex-chapter-banner)`
@@ -10887,8 +11066,32 @@ function showContextMenu(x, y) {
                 saveActiveNoteToBlock();
             }
             if (!editor) return;
-            const blocks = Array.from(editor.querySelectorAll('div[data-exegetical-notes]:not(.lex-chapter-banner)'));
-            const passageRef = document.getElementById('passageRefInput').value.trim() || 'Full New Testament';
+            if (isEditorPopulatedWithScripture()) {
+                captureModifiedChaptersFromDOM(currentCorpusType);
+            }
+            const blocks = [];
+            const savedMap = (projectModifiedChapters && projectModifiedChapters[currentCorpusType]) ? projectModifiedChapters[currentCorpusType] : {};
+            const sortedChapKeys = Object.keys(savedMap).sort((a, b) => {
+                const [ab, ac] = a.split('_').map(Number);
+                const [bb, bc] = b.split('_').map(Number);
+                return (ab - bb) || (ac - bc);
+            });
+            const parserBox = document.createElement('div');
+            const seenChapKeys = new Set();
+            sortedChapKeys.forEach(ck => {
+                const html = savedMap[ck];
+                if (!html || !html.includes('data-exegetical-notes')) return;
+                seenChapKeys.add(ck);
+                parserBox.innerHTML = html;
+                Array.from(parserBox.querySelectorAll('div[data-exegetical-notes]:not(.lex-chapter-banner)')).forEach(el => blocks.push(el));
+            });
+            // Also include any unsaved notes currently visible in #flowEditor
+            Array.from(editor.querySelectorAll('div[data-exegetical-notes]:not(.lex-chapter-banner)')).forEach(el => {
+                const ck = `${el.dataset.bookNum}_${el.dataset.chapterNum}`;
+                if (!seenChapKeys.has(ck)) blocks.push(el);
+            });
+
+            const passageRef = document.getElementById('passageRefInput').value.trim() || 'All Books';
             let compiledHTML = `<h2 style="font-size: 1.15rem; font-weight: bold; margin-bottom: 1rem; color: #6366f1; border-bottom: 1px solid rgba(156, 163, 175, 0.3); padding-bottom: 0.5rem;">${passageRef} &bull; Compiled Exegetical Notes</h2>`;
             let notesFound = 0;
 
@@ -10965,7 +11168,8 @@ function showContextMenu(x, y) {
                     return parseFloat(b.style.marginLeft || '0') > 0 || b.dataset.relation || b.dataset.splitVerse === 'true' || b.classList.contains('attach-down');
                 });
                 if (blocks.length === 0) {
-                    blocks = Array.from(editor.querySelectorAll('div[data-book-num="40"][data-chapter-num="1"]:not(.lex-chapter-banner)'));
+                    const activeBk = currentRenderedBookNum || 1;
+                    blocks = Array.from(editor.querySelectorAll(`div[data-book-num="${activeBk}"][data-chapter-num="1"]:not(.lex-chapter-banner)`));
                 }
             }
 
@@ -12704,7 +12908,7 @@ function showContextMenu(x, y) {
 
         function buildCompletePersonalProfileBundle(options = {}) {
             const skipDomCapture = Boolean(options && options.skipDomCapture);
-            const canCaptureLiveDom = !skipDomCapture && hasHydratedActiveProject && editor && editor.children.length > 50 && lastLoadedProjectKey === currentProjectKey;
+            const canCaptureLiveDom = !skipDomCapture && hasHydratedActiveProject && isEditorPopulatedWithScripture() && lastLoadedProjectKey === currentProjectKey;
 
             let storedCurrent = null;
             try {
@@ -12916,7 +13120,7 @@ function showContextMenu(x, y) {
 
         function saveActiveProjectData(showToast = false) {
             markExplicitUserModification();
-            if (editor && editor.children.length > 50) {
+            if (isEditorPopulatedWithScripture()) {
                 captureModifiedChaptersFromDOM(currentCorpusType);
             }
             const projectData = {
@@ -13082,7 +13286,7 @@ function showContextMenu(x, y) {
                     ? projectSelect.value
                     : currentProjectKey);
 
-            if (isExplicitUserSwitch && hasHydratedActiveProject && lastLoadedProjectKey && lastLoadedProjectKey !== targetKey && editor && editor.children.length > 50) {
+            if (isExplicitUserSwitch && hasHydratedActiveProject && lastLoadedProjectKey && lastLoadedProjectKey !== targetKey && isEditorPopulatedWithScripture()) {
                 const liveCat = getProjectsCatalog();
                 const delMap = getDeletedProjectsMap();
                 if (liveCat[lastLoadedProjectKey] && !delMap[lastLoadedProjectKey]) {
@@ -13257,7 +13461,8 @@ function showContextMenu(x, y) {
             }
 
             updateCorpusUIButtons();
-            await loadScriptureIntoWorkspace(currentCorpusType, { silent: true, skipPassageScroll: true });
+            const projInitialBookNum = (resolvedTargetRef && resolvedTargetRef.parsed && resolvedTargetRef.parsed.bookNum) ? resolvedTargetRef.parsed.bookNum : 1;
+            await loadScriptureIntoWorkspace(currentCorpusType, { silent: true, skipPassageScroll: true, targetBookNum: projInitialBookNum });
             if (myLoadSeq !== activeProjectLoadSeq) return;
             hasHydratedActiveProject = true;
 
@@ -24004,8 +24209,8 @@ function showContextMenu(x, y) {
         (function initOtInNtEngineHooks() {
             const origRenderCorpus = window.renderFullCorpusIntoEditor;
             if (typeof origRenderCorpus === 'function') {
-                window.renderFullCorpusIntoEditor = function(allVerses, corpusType) {
-                    origRenderCorpus(allVerses, corpusType);
+                window.renderFullCorpusIntoEditor = function(...args) {
+                    origRenderCorpus.apply(this, args);
                     setTimeout(() => {
                         if (typeof decorateEditorWithOtInNtBadges === 'function') decorateEditorWithOtInNtBadges();
                     }, 60);
@@ -29892,24 +30097,43 @@ function showContextMenu(x, y) {
 
     function readLiveVersesFromEditor(bookNum, chapterNum, startVerse, endVerse) {
         const ed = getEditor();
-        if (!ed) return '';
         const chunks = [];
-        for (let v = startVerse; v <= endVerse; v++) {
-            const blocks = ed.querySelectorAll(
-                `div[data-book-num="${bookNum}"][data-chapter-num="${chapterNum}"][data-verse-num="${v}"]:not(.lex-chapter-banner):not(.lex-thought-spacer)`
-            );
-            if (!blocks.length) continue;
-            const verseParts = [];
-            blocks.forEach((b) => {
-                const clone = b.cloneNode(true);
-                clone.querySelectorAll('.ot-in-nt-inline-badge, [data-lexflow-suggestion-hidden="1"], i, svg, button').forEach((n) => n.remove());
-                const t = (clone.textContent || '').replace(/\s+/g, ' ').trim();
-                if (t) verseParts.push(t);
-            });
-            if (verseParts.length) {
-                chunks.push(endVerse > startVerse ? `[v.${v}] ${verseParts.join(' ')}` : verseParts.join(' '));
+        const bNum = parseInt(bookNum, 10);
+        const cNum = parseInt(chapterNum, 10);
+        if (ed) {
+            for (let v = startVerse; v <= endVerse; v++) {
+                const blocks = ed.querySelectorAll(
+                    `div[data-book-num="${bNum}"][data-chapter-num="${cNum}"][data-verse-num="${v}"]:not(.lex-chapter-banner):not(.lex-thought-spacer)`
+                );
+                if (!blocks.length) continue;
+                const verseParts = [];
+                blocks.forEach((b) => {
+                    const clone = b.cloneNode(true);
+                    clone.querySelectorAll('.ot-in-nt-inline-badge, [data-lexflow-suggestion-hidden="1"], i, svg, button').forEach((n) => n.remove());
+                    const t = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+                    if (t) verseParts.push(t);
+                });
+                if (verseParts.length) {
+                    chunks.push(endVerse > startVerse ? `[v.${v}] ${verseParts.join(' ')}` : verseParts.join(' '));
+                }
             }
         }
+        if (chunks.length > 0) return chunks.join(' ');
+
+        // Book-level fallback: read instantaneously from full 66-book in-memory cache when target book is not currently in the DOM
+        try {
+            const corpusKey = (typeof currentCorpusType !== 'undefined' && currentCorpusType) ? currentCorpusType : 'emtv';
+            const byBook = scriptureDataCache && scriptureDataCache.versesByBook && scriptureDataCache.versesByBook[corpusKey];
+            const bookList = byBook ? byBook.get(bNum) : (scriptureDataCache && scriptureDataCache.fullVerses && scriptureDataCache.fullVerses[corpusKey]);
+            if (Array.isArray(bookList)) {
+                for (let i = 0; i < bookList.length; i++) {
+                    const row = bookList[i];
+                    if (row.bookNum === bNum && row.chapter === cNum && row.verse >= startVerse && row.verse <= endVerse) {
+                        chunks.push(endVerse > startVerse ? `[v.${row.verse}] ${row.text}` : row.text);
+                    }
+                }
+            }
+        } catch (e) {}
         return chunks.join(' ');
     }
 
@@ -30239,18 +30463,16 @@ function showContextMenu(x, y) {
     function jumpToOtPassage(bookNum, chapterNum, verseNum) {
         const overlay = document.getElementById('lfOtExpOverlay');
         if (overlay) overlay.classList.remove('open');
-        const ed = getEditor();
-        if (!ed) return;
-        const target = ed.querySelector(
-            `div[data-book-num="${bookNum}"][data-chapter-num="${chapterNum}"][data-verse-num="${verseNum}"]:not(.lex-chapter-banner)`
-        );
-        if (!target) return;
-        const mainEl = document.querySelector('main');
-        if (mainEl) {
-            const targetTop = target.getBoundingClientRect().top - mainEl.getBoundingClientRect().top + mainEl.scrollTop - 110;
-            const desc = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop') || Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollTop');
-            if (desc && desc.set) desc.set.call(mainEl, Math.max(0, targetTop));
-            else mainEl.scrollTop = Math.max(0, targetTop);
+        if (typeof window.lfAllowExplicitNavigation === 'function') {
+            window.lfAllowExplicitNavigation(4500);
+        }
+        if (typeof window.scrollToPassageInDocument === 'function') {
+            window.scrollToPassageInDocument({
+                bookNum: parseInt(bookNum, 10),
+                chapter: parseInt(chapterNum, 10),
+                startVerse: parseInt(verseNum || 1, 10),
+                endVerse: parseInt(verseNum || 1, 10)
+            }, true);
         }
     }
 
@@ -38368,6 +38590,7 @@ function showContextMenu(x, y) {
 	<script src="./js/lexflow-fix.js"></script>
 	<script src="./js/lexflow-church-fathers.js?v=3"></script>
 	<script src="./js/lexflow-bible-maps.js?v=3"></script>
+	<script src="./js/lexflow-power-suite.js?v=2"></script>
 
 </body>
 </html>
