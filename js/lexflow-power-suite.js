@@ -1,0 +1,1843 @@
+/* ============================================================================
+ * LexFlow Power Study Suite (js/lexflow-power-suite.js)
+ *
+ * Includes:
+ * 1. Dedicated Undo / Redo Phrasing Stack (Cmd/Ctrl+Z & Cmd/Ctrl+Shift+Z)
+ * 2. 1-Click Passage Briefing Panel (Repeated Roots, Imperatives, OT-in-NT,
+ *    Bible Maps & TSK Hotspots for the active chapter)
+ * 3. Inline 6-Version Verse Diff (BSB, KJV, WEB, ASV, YLT, EMTV) +
+ *    Treasury of Scripture Knowledge (TSK) Cross-References Workbench
+ *
+ * Open-Licensed Data & Attribution:
+ * - Cross-References: OpenBible.info / Treasury of Scripture Knowledge (CC BY 4.0)
+ *   via Scrollmapper (https://github.com/scrollmapper/bible_databases)
+ * - Public-Domain Bible Translations: BSB, KJV, WEB, ASV, YLT via Bolls.life & EMTV
+ * - Original Morphology: MorphGNT/SBLGNT (CC BY-SA) & OpenScriptures MorphHB (CC BY 4.0)
+ * ============================================================================ */
+
+(function () {
+    'use strict';
+
+    if (window.__lfPowerSuiteLoaded) return;
+    window.__lfPowerSuiteLoaded = true;
+
+    const BOOK_NAMES = [
+        '', 'Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy', 'Joshua', 'Judges', 'Ruth',
+        '1 Samuel', '2 Samuel', '1 Kings', '2 Kings', '1 Chronicles', '2 Chronicles', 'Ezra', 'Nehemiah',
+        'Esther', 'Job', 'Psalms', 'Proverbs', 'Ecclesiastes', 'Song of Solomon', 'Isaiah', 'Jeremiah',
+        'Lamentations', 'Ezekiel', 'Daniel', 'Hosea', 'Joel', 'Amos', 'Obadiah', 'Jonah', 'Micah', 'Nahum',
+        'Habakkuk', 'Zephaniah', 'Haggai', 'Zechariah', 'Malachi',
+        'Matthew', 'Mark', 'Luke', 'John', 'Acts', 'Romans', '1 Corinthians', '2 Corinthians', 'Galatians',
+        'Ephesians', 'Philippians', 'Colossians', '1 Thessalonians', '2 Thessalonians', '1 Timothy',
+        '2 Timothy', 'Titus', 'Philemon', 'Hebrews', 'James', '1 Peter', '2 Peter', '1 John', '2 John',
+        '3 John', 'Jude', 'Revelation'
+    ];
+
+    const OSIS_TO_BOOK = {
+        gen: 1, exod: 2, exo: 2, lev: 3, num: 4, deut: 5, deu: 5, josh: 6, jos: 6, judg: 7, jdg: 7, ruth: 8, rut: 8,
+        '1sam': 9, '1sa': 9, '2sam': 10, '2sa': 10, '1kgs': 11, '1ki': 11, '2kgs': 12, '2ki': 12,
+        '1chr': 13, '1ch': 13, '2chr': 14, '2ch': 14, ezra: 15, ezr: 15, neh: 16, esth: 17, est: 17,
+        job: 18, ps: 19, psa: 19, prov: 20, pro: 20, eccl: 21, ecc: 21, song: 22, sng: 22,
+        isa: 23, jer: 24, lam: 25, ezek: 26, ezk: 26, dan: 27, hos: 28, joel: 29, jol: 29, amos: 30, amo: 30,
+        obad: 31, oba: 31, jonah: 32, jon: 32, mic: 33, nah: 34, nam: 34, hab: 35, zeph: 36, zep: 36,
+        hag: 37, zech: 38, zec: 38, mal: 39,
+        matt: 40, mat: 40, mark: 41, mrk: 41, luke: 42, luk: 42, john: 43, jhn: 43, acts: 44, act: 44,
+        rom: 45, '1cor': 46, '1co': 46, '2cor': 47, '2co': 47, gal: 48, eph: 49, phil: 50, php: 50, col: 51,
+        '1thess': 52, '1th': 52, '2thess': 53, '2th': 53, '1tim': 54, '1ti': 54, '2tim': 55, '2ti': 55,
+        titus: 56, tit: 56, phlm: 57, phm: 57, heb: 58, jas: 59, jam: 59, '1pet': 60, '1pe': 60,
+        '2pet': 61, '2pe': 61, '1john': 62, '1jn': 62, '2john': 63, '2jn': 63, '3john': 64, '3jn': 64,
+        jude: 65, jud: 65, rev: 66
+    };
+
+    function getEditor() {
+        return document.getElementById('flowEditor') || document.getElementById('editor');
+    }
+
+    function escapeHtml(s) {
+        return String(s || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function showPowerToast(msg, durationMs = 2400) {
+        let el = document.getElementById('lfPowerToast');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'lfPowerToast';
+            el.style.cssText = 'position:fixed;bottom:76px;left:50%;transform:translateX(-50%);z-index:2147483595;padding:7px 15px;border-radius:999px;font-family:Inter,sans-serif;font-size:12px;font-weight:700;background:#1e293b;color:#fff;box-shadow:0 8px 22px rgba(0,0,0,0.28);pointer-events:none;transition:opacity 0.18s;max-width:92vw;text-align:center;';
+            document.body.appendChild(el);
+        }
+        el.textContent = msg;
+        el.style.opacity = '1';
+        clearTimeout(el.__t);
+        el.__t = setTimeout(() => { el.style.opacity = '0'; }, durationMs);
+    }
+
+    function getScriptureCache() {
+        try { if (typeof scriptureDataCache !== 'undefined' && scriptureDataCache) return scriptureDataCache; } catch (e) {}
+        return window.scriptureDataCache || null;
+    }
+    function getCorpusTypeSafe() {
+        try { if (typeof currentCorpusType !== 'undefined' && currentCorpusType) return currentCorpusType; } catch (e) {}
+        return window.currentCorpusType || 'emtv';
+    }
+    function getProjectKeySafe() {
+        try { if (typeof currentProjectKey !== 'undefined' && currentProjectKey) return currentProjectKey; } catch (e) {}
+        return window.currentProjectKey || 'lexflow_default';
+    }
+    function getOtInNtDbSafe() {
+        try { if (typeof otInNtMasterDatabase !== 'undefined' && otInNtMasterDatabase) return otInNtMasterDatabase; } catch (e) {}
+        return window.otInNtMasterDatabase || {};
+    }
+    function getStrongsDictSafe(isOt) {
+        try {
+            if (isOt && typeof strongsHebrewDictionary !== 'undefined') return strongsHebrewDictionary;
+            if (!isOt && typeof strongsGreekDictionary !== 'undefined') return strongsGreekDictionary;
+        } catch (e) {}
+        return isOt ? (window.strongsHebrewDictionary || null) : (window.strongsGreekDictionary || null);
+    }
+    function getRightClickedOrSelectedBlock() {
+        try { if (typeof rightClickedBlock !== 'undefined' && rightClickedBlock) return rightClickedBlock; } catch (e) {}
+        try { if (typeof lastSelectedBlock !== 'undefined' && lastSelectedBlock) return lastSelectedBlock; } catch (e) {}
+        return window.rightClickedBlock || window.lastSelectedBlock || null;
+    }
+
+    function getStickyClearanceBottomY() {
+        const mainEl = document.querySelector('main');
+        const mainTop = mainEl ? mainEl.getBoundingClientRect().top : 0;
+        const bar = document.getElementById('lfPowerQuickBar');
+        const tb = document.getElementById('thoughtFlowToolbarCard') || document.querySelector('#wordProcessorPane .sticky');
+        let bottomY = mainTop + 96;
+        if (tb) bottomY = Math.max(bottomY, tb.getBoundingClientRect().bottom);
+        if (bar) bottomY = Math.max(bottomY, bar.getBoundingClientRect().bottom);
+        return bottomY;
+    }
+
+    function getActiveVisibleRef() {
+        try {
+            const ed = getEditor();
+            if (ed && ed.children && ed.children.length > 0) {
+                const probeY = getStickyClearanceBottomY() + 18;
+                const kids = ed.children;
+                let lo = 0, hi = kids.length - 1, idx = 0;
+                while (lo <= hi) {
+                    const mid = (lo + hi) >> 1;
+                    if (kids[mid].getBoundingClientRect().bottom < probeY) {
+                        lo = mid + 1;
+                    } else {
+                        idx = mid;
+                        hi = mid - 1;
+                    }
+                }
+                const picked = kids[idx];
+                if (picked && picked.dataset && picked.dataset.bookNum) {
+                    return {
+                        bookNum: parseInt(picked.dataset.bookNum, 10) || 1,
+                        chapter: parseInt(picked.dataset.chapterNum || '1', 10) || 1,
+                        verse: parseInt(picked.dataset.verseNum || '1', 10) || 1
+                    };
+                }
+            }
+            const topBlk = typeof window.findTopVisibleVerseBlock === 'function' ? window.findTopVisibleVerseBlock() : null;
+            if (topBlk && topBlk.dataset && topBlk.dataset.bookNum) {
+                return {
+                    bookNum: parseInt(topBlk.dataset.bookNum, 10) || 1,
+                    chapter: parseInt(topBlk.dataset.chapterNum || '1', 10) || 1,
+                    verse: parseInt(topBlk.dataset.verseNum || '1', 10) || 1
+                };
+            }
+        } catch (e) {}
+        return { bookNum: window.currentRenderedBookNum || 1, chapter: 1, verse: 1 };
+    }
+
+    function getLocalVerseTextFromCache(bookNum, chapNum, verseNum, endVerseNum) {
+        const bNum = parseInt(bookNum, 10);
+        const cNum = parseInt(chapNum, 10);
+        const vStart = parseInt(verseNum, 10);
+        const vEnd = parseInt(endVerseNum || verseNum, 10);
+        const out = [];
+        try {
+            const cache = getScriptureCache();
+            const byBook = cache && cache.versesByBook && (cache.versesByBook.emtv || cache.versesByBook[getCorpusTypeSafe()]);
+            const list = byBook ? byBook.get(bNum) : (cache && cache.fullVerses && (cache.fullVerses.emtv || cache.fullVerses.srgnt));
+            if (Array.isArray(list)) {
+                for (let i = 0; i < list.length; i++) {
+                    const r = list[i];
+                    if (r.bookNum === bNum && r.chapter === cNum && r.verse >= vStart && r.verse <= vEnd) {
+                        out.push(vEnd > vStart ? `[v.${r.verse}] ${r.text}` : r.text);
+                    }
+                }
+            }
+        } catch (e) {}
+        return out.join(' ');
+    }
+
+    /* =========================================================================
+       SHARED STYLES FOR POWER SUITE (BRIEFING, WORKBENCH, UNDO/REDO)
+       ========================================================================= */
+    function ensurePowerStyles() {
+        if (document.getElementById('lfPowerSuiteStyles')) return;
+        const st = document.createElement('style');
+        st.id = 'lfPowerSuiteStyles';
+        st.textContent = `
+            .lf-ps-overlay {
+                position: fixed;
+                inset: 0;
+                z-index: 2147483582;
+                background: rgba(15, 23, 42, 0.62);
+                display: none;
+                align-items: center;
+                justify-content: center;
+                padding: 12px;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            }
+            .lf-ps-overlay.open { display: flex; }
+            .lf-ps-dialog {
+                width: min(1140px, 96vw);
+                max-height: 91dvh;
+                border-radius: 20px;
+                background: #ffffff;
+                color: #0f172a;
+                border: 2px solid rgba(99, 102, 241, 0.45);
+                box-shadow: 0 24px 64px rgba(15, 23, 42, 0.36);
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+            }
+            html.dark .lf-ps-dialog {
+                background: #111827;
+                color: #f3f4f6;
+                border-color: rgba(129, 140, 248, 0.45);
+            }
+            .lf-ps-header {
+                padding: 12px 18px;
+                background: linear-gradient(135deg, rgba(238, 242, 255, 0.96), rgba(240, 253, 250, 0.94));
+                border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                flex-shrink: 0;
+            }
+            html.dark .lf-ps-header {
+                background: linear-gradient(135deg, #1e1b4b, #0f172a);
+                border-bottom-color: #334155;
+            }
+            .lf-ps-body {
+                flex: 1 1 0%;
+                min-height: 0;
+                overflow-y: auto;
+                padding: 16px 18px;
+                display: flex;
+                flex-direction: column;
+                gap: 14px;
+            }
+            .lf-ps-footer {
+                padding: 8px 16px;
+                font-size: 11px;
+                color: #475569;
+                background: #f8fafc;
+                border-top: 1px solid rgba(148, 163, 184, 0.25);
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                flex-shrink: 0;
+            }
+            html.dark .lf-ps-footer {
+                background: #18181b;
+                color: #94a3b8;
+                border-top-color: #27272a;
+            }
+            .lf-ps-card {
+                border-radius: 14px;
+                border: 1px solid rgba(148, 163, 184, 0.28);
+                background: #f8fafc;
+                padding: 12px 14px;
+            }
+            html.dark .lf-ps-card {
+                background: #1f2937;
+                border-color: #374151;
+            }
+            .lf-ps-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                padding: 4px 10px;
+                border-radius: 999px;
+                font-size: 11.5px;
+                font-weight: 700;
+                border: 1px solid rgba(148, 163, 184, 0.35);
+                background: #ffffff;
+                color: #334155;
+                cursor: pointer;
+                white-space: nowrap;
+                transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+            }
+            html.dark .lf-ps-pill {
+                background: #27272a;
+                color: #e2e8f0;
+                border-color: #3f3f46;
+            }
+            .lf-ps-pill:hover, .lf-ps-pill.active {
+                background: #4f46e5;
+                color: #ffffff;
+                border-color: #4f46e5;
+            }
+            .lf-diff-word {
+                background: rgba(251, 191, 36, 0.30);
+                border-bottom: 1.5px solid rgba(217, 119, 6, 0.72);
+                border-radius: 3px;
+                padding: 0 2px;
+            }
+            html.dark .lf-diff-word {
+                background: rgba(245, 158, 11, 0.28);
+                border-bottom-color: rgba(251, 191, 36, 0.85);
+            }
+            .lf-wb-grid {
+                display: grid;
+                grid-template-columns: minmax(0, 1.2fr) minmax(290px, 0.95fr);
+                gap: 14px;
+                align-items: start;
+            }
+            @media (max-width: 880px) {
+                .lf-wb-grid { grid-template-columns: 1fr; }
+            }
+            .lf-wb-token {
+                display: inline-flex;
+                flex-direction: column;
+                align-items: center;
+                padding: 4px 8px;
+                border-radius: 10px;
+                background: #ffffff;
+                border: 1px solid rgba(99, 102, 241, 0.25);
+                cursor: pointer;
+                transition: transform 0.1s, border-color 0.12s, background-color 0.12s;
+            }
+            html.dark .lf-wb-token {
+                background: #111827;
+                border-color: rgba(129, 140, 248, 0.3);
+            }
+            .lf-wb-token:hover {
+                transform: translateY(-1px);
+                border-color: #4f46e5;
+                background: #eef2ff;
+            }
+            html.dark .lf-wb-token:hover {
+                background: #312e81;
+            }
+            .lf-undo-btn[disabled] {
+                opacity: 0.38 !important;
+                pointer-events: none !important;
+            }
+            .lf-briefing-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 12px;
+            }
+            @media (max-width: 820px) {
+                .lf-briefing-grid { grid-template-columns: 1fr; }
+            }
+        `;
+        document.head.appendChild(st);
+    }
+
+    /* =========================================================================
+       FEATURE 1: DEDICATED UNDO / REDO PHRASING STACK
+       ========================================================================= */
+    const MAX_UNDO = 45;
+    const undoState = {
+        past: [],
+        future: [],
+        bookSig: '',
+        restoring: false,
+        typingDebounce: 0,
+        lastSavedHtml: ''
+    };
+
+    function getCurrentBookSig() {
+        const ed = getEditor();
+        const b = (ed && ed.dataset && ed.dataset.renderedBookNum) || window.currentRenderedBookNum || 1;
+        const c = (ed && ed.dataset && ed.dataset.corpus) || getCorpusTypeSafe();
+        const p = getProjectKeySafe();
+        return `${p}|${c}|${b}`;
+    }
+
+    function captureCleanEditorSnapshotHtml() {
+        const ed = getEditor();
+        if (!ed) return '';
+        const clone = ed.cloneNode(true);
+        clone.querySelectorAll('.ot-in-nt-inline-badge, .lf-cf-inline-badge, .lf-chapter-map-wrap').forEach((n) => n.remove());
+        return clone.innerHTML;
+    }
+
+    function updateUndoRedoButtonsUI() {
+        const uBtn = document.getElementById('lfPhrasingUndoBtn');
+        const rBtn = document.getElementById('lfPhrasingRedoBtn');
+        if (uBtn) {
+            uBtn.disabled = undoState.past.length === 0;
+            const last = undoState.past[undoState.past.length - 1];
+            uBtn.title = last ? `Undo: ${last.label} (⌘/Ctrl+Z)` : 'Undo Phrasing (⌘/Ctrl+Z)';
+        }
+        if (rBtn) {
+            rBtn.disabled = undoState.future.length === 0;
+            const next = undoState.future[undoState.future.length - 1];
+            rBtn.title = next ? `Redo: ${next.label} (⌘/Ctrl+Shift+Z)` : 'Redo Phrasing (⌘/Ctrl+Shift+Z)';
+        }
+    }
+
+    function resetUndoStackForCurrentBook() {
+        undoState.past = [];
+        undoState.future = [];
+        undoState.bookSig = getCurrentBookSig();
+        undoState.lastSavedHtml = captureCleanEditorSnapshotHtml();
+        updateUndoRedoButtonsUI();
+    }
+
+    function recordPhrasingUndoSnapshot(label = 'Phrasing Edit') {
+        if (undoState.restoring) return;
+        const ed = getEditor();
+        if (!ed || !ed.children || !ed.children.length) return;
+        const sig = getCurrentBookSig();
+        if (sig !== undoState.bookSig) {
+            resetUndoStackForCurrentBook();
+        }
+        const html = captureCleanEditorSnapshotHtml();
+        if (undoState.past.length > 0 && undoState.past[undoState.past.length - 1].html === html) return;
+        const mainEl = document.querySelector('main');
+        undoState.past.push({
+            html,
+            scrollTop: mainEl ? mainEl.scrollTop : 0,
+            label,
+            ts: Date.now()
+        });
+        if (undoState.past.length > MAX_UNDO) undoState.past.shift();
+        undoState.future = [];
+        undoState.lastSavedHtml = html;
+        updateUndoRedoButtonsUI();
+    }
+
+    function applyRestoredSnapshot(snap, directionLabel) {
+        const ed = getEditor();
+        if (!ed || !snap) return;
+        undoState.restoring = true;
+        try {
+            ed.innerHTML = snap.html;
+            if (typeof window.refreshDocumentBlockAttributes === 'function') window.refreshDocumentBlockAttributes();
+            if (typeof window.syncOverlayControls === 'function') window.syncOverlayControls();
+            if (typeof window.decorateEditorWithOtInNtBadges === 'function') window.decorateEditorWithOtInNtBadges();
+            if (typeof window.decorateChapterBannersWithMapPills === 'function') window.decorateChapterBannersWithMapPills();
+            if (typeof window.scheduleSaveActiveProjectData === 'function') window.scheduleSaveActiveProjectData();
+            const mainEl = document.querySelector('main');
+            if (mainEl && typeof snap.scrollTop === 'number') {
+                mainEl.scrollTop = snap.scrollTop;
+            }
+            showPowerToast(`${directionLabel}: ${snap.label}`, 1700);
+        } finally {
+            setTimeout(() => { undoState.restoring = false; }, 60);
+            updateUndoRedoButtonsUI();
+        }
+    }
+
+    function performPhrasingUndo() {
+        const sig = getCurrentBookSig();
+        if (sig !== undoState.bookSig || undoState.past.length === 0) return false;
+        const mainEl = document.querySelector('main');
+        const currentHtml = captureCleanEditorSnapshotHtml();
+        const prev = undoState.past.pop();
+        undoState.future.push({
+            html: currentHtml,
+            scrollTop: mainEl ? mainEl.scrollTop : 0,
+            label: prev.label,
+            ts: Date.now()
+        });
+        applyRestoredSnapshot(prev, 'Undid');
+        return true;
+    }
+
+    function performPhrasingRedo() {
+        const sig = getCurrentBookSig();
+        if (sig !== undoState.bookSig || undoState.future.length === 0) return false;
+        const mainEl = document.querySelector('main');
+        const currentHtml = captureCleanEditorSnapshotHtml();
+        const next = undoState.future.pop();
+        undoState.past.push({
+            html: currentHtml,
+            scrollTop: mainEl ? mainEl.scrollTop : 0,
+            label: next.label,
+            ts: Date.now()
+        });
+        applyRestoredSnapshot(next, 'Redid');
+        return true;
+    }
+
+    function installUndoRedoHooks() {
+        // Wrap phrasing functions so every click/shortcut cleanly pushes an undo snapshot first
+        const fnLabels = [
+            ['indentLine', 'Indent Clause'],
+            ['outdentLine', 'Outdent Clause'],
+            ['toggleAttachDown', 'Attach Clause'],
+            ['applySemanticRelation', 'Semantic Label'],
+            ['clearClauseSemanticRelation', 'Clear Label'],
+            ['autoSplitPassageClauses', 'Auto-Split Clauses'],
+            ['applyUnderline', 'Underline'],
+            ['applyStrikethrough', 'Strikethrough'],
+            ['applyEllipsisCaret', 'Ellipsis & Caret'],
+            ['clearSelectionFormatting', 'Clear Formatting']
+        ];
+
+        fnLabels.forEach(([fnName, label]) => {
+            if (typeof window[fnName] === 'function' && !window[fnName].__lfUndoWrapped) {
+                const orig = window[fnName];
+                const wrapped = function (...args) {
+                    recordPhrasingUndoSnapshot(label);
+                    return orig.apply(this, args);
+                };
+                wrapped.__lfUndoWrapped = true;
+                window[fnName] = wrapped;
+            }
+        });
+
+        // Snapshot before drag-handle indentation / parallel alignment starts
+        document.addEventListener('pointerdown', (e) => {
+            if (e.target && e.target.closest && e.target.closest('.clause-drag-handle, .clause-parallel-handle')) {
+                recordPhrasingUndoSnapshot('Drag Clause Indent');
+            }
+        }, true);
+
+        // Snapshot before Enter / Backspace structural splits inside #flowEditor
+        document.addEventListener('keydown', (e) => {
+            const ed = getEditor();
+            const active = document.activeElement;
+            const inInput = active && (/^(INPUT|TEXTAREA|SELECT)$/i.test(active.tagName) || (active.isContentEditable && active !== ed));
+
+            // Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z / Ctrl+Y global phrasing undo/redo
+            if ((e.metaKey || e.ctrlKey) && !e.altKey && !inInput) {
+                const k = e.key.toLowerCase();
+                if (k === 'z' && !e.shiftKey) {
+                    if (undoState.past.length > 0) {
+                        e.preventDefault();
+                        performPhrasingUndo();
+                    }
+                    return;
+                }
+                if ((k === 'z' && e.shiftKey) || (k === 'y' && !e.shiftKey)) {
+                    if (undoState.future.length > 0) {
+                        e.preventDefault();
+                        performPhrasingRedo();
+                    }
+                    return;
+                }
+            }
+
+            if (ed && active === ed && (e.key === 'Enter' || e.key === 'Backspace' || e.key === 'Delete')) {
+                clearTimeout(undoState.typingDebounce);
+                recordPhrasingUndoSnapshot(e.key === 'Enter' ? 'Split Clause' : 'Edit Text');
+            }
+        }, true);
+
+        // Reset undo stack cleanly whenever book changes
+        window.addEventListener('lexflow:bookRendered', () => {
+            setTimeout(resetUndoStackForCurrentBook, 120);
+        });
+    }
+
+    window.performPhrasingUndo = performPhrasingUndo;
+    window.performPhrasingRedo = performPhrasingRedo;
+    window.recordPhrasingUndoSnapshot = recordPhrasingUndoSnapshot;
+
+    /* =========================================================================
+       TREASURY OF SCRIPTURE KNOWLEDGE (TSK) ENGINE (OPENBIBLE.INFO CC BY 4.0)
+       ========================================================================= */
+    const TSK_DB_NAME = 'LexFlowTskCacheV1';
+    const TSK_URLS = [
+        'https://cdn.jsdelivr.net/gh/scrollmapper/bible_databases@master/sources/extras/cross_references.txt',
+        'https://raw.githubusercontent.com/scrollmapper/bible_databases/master/sources/extras/cross_references.txt'
+    ];
+    const tskMemByBook = new Map(); // bookNum -> { "chap_verse": [ { toBook, toChap, toStart, toEnd, votes } ] }
+    let tskIndexPromise = null;
+
+    function openTskDb() {
+        return new Promise((resolve, reject) => {
+            const req = indexedDB.open(TSK_DB_NAME, 1);
+            req.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains('books')) db.createObjectStore('books');
+            };
+            req.onsuccess = (e) => resolve(e.target.result);
+            req.onerror = (e) => reject(e.target.error);
+        });
+    }
+
+    async function tskIdbGet(key) {
+        try {
+            const db = await openTskDb();
+            return await new Promise((resolve) => {
+                const tx = db.transaction('books', 'readonly');
+                const req = tx.objectStore('books').get(key);
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = () => resolve(null);
+            });
+        } catch (e) { return null; }
+    }
+
+    async function tskIdbSetAll(bookBuckets) {
+        try {
+            const db = await openTskDb();
+            return await new Promise((resolve) => {
+                const tx = db.transaction('books', 'readwrite');
+                const store = tx.objectStore('books');
+                bookBuckets.forEach((val, bNum) => store.put(val, `book_${bNum}`));
+                store.put({ ready: true, savedAt: Date.now() }, '_meta');
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => resolve(false);
+            });
+        } catch (e) { return false; }
+    }
+
+    function parseOsisPart(str) {
+        const m = String(str || '').trim().match(/^([1-3]?[A-Za-z]+)\.(\d+)\.(\d+)$/);
+        if (!m) return null;
+        const b = OSIS_TO_BOOK[m[1].toLowerCase()];
+        if (!b) return null;
+        return { bookNum: b, chap: parseInt(m[2], 10), verse: parseInt(m[3], 10) };
+    }
+
+    async function ensureTskBookLoaded(bookNum) {
+        const bNum = parseInt(bookNum, 10);
+        if (!bNum || bNum < 1 || bNum > 66) return {};
+        if (tskMemByBook.has(bNum)) return tskMemByBook.get(bNum);
+
+        // 1. Fast IndexedDB lookup (per book, < 5ms!)
+        const cachedBook = await tskIdbGet(`book_${bNum}`);
+        if (cachedBook && typeof cachedBook === 'object') {
+            tskMemByBook.set(bNum, cachedBook);
+            return cachedBook;
+        }
+
+        // 2. One-time download & parse of OpenBible.info / TSK cross_references.txt into 66 IndexedDB book buckets
+        if (!tskIndexPromise) {
+            tskIndexPromise = (async () => {
+                let rawTxt = null;
+                for (let i = 0; i < TSK_URLS.length; i++) {
+                    try {
+                        const res = await fetch(TSK_URLS[i]);
+                        if (res.ok) { rawTxt = await res.text(); break; }
+                    } catch (e) {}
+                }
+                if (!rawTxt) return false;
+
+                const buckets = new Map();
+                for (let b = 1; b <= 66; b++) buckets.set(b, {});
+
+                const lines = rawTxt.split(/\r?\n/);
+                for (let i = 1; i < lines.length; i++) {
+                    const ln = lines[i];
+                    if (!ln || ln[0] === '#') continue;
+                    const cols = ln.split('\t');
+                    if (cols.length < 3) continue;
+                    const votes = parseInt(cols[2], 10) || 0;
+                    if (votes < 1) continue; // Keep positive consensus TSK links
+
+                    const fromRef = parseOsisPart(cols[0]);
+                    if (!fromRef) continue;
+
+                    const toParts = cols[1].split('-');
+                    const toStart = parseOsisPart(toParts[0]);
+                    if (!toStart) continue;
+                    const toEnd = toParts[1] ? parseOsisPart(toParts[1]) : null;
+
+                    const bMap = buckets.get(fromRef.bookNum);
+                    const vKey = `${fromRef.chap}_${fromRef.verse}`;
+                    let arr = bMap[vKey];
+                    if (!arr) { arr = []; bMap[vKey] = arr; }
+                    arr.push([
+                        toStart.bookNum,
+                        toStart.chap,
+                        toStart.verse,
+                        (toEnd && toEnd.bookNum === toStart.bookNum && toEnd.chap === toStart.chap) ? toEnd.verse : toStart.verse,
+                        votes
+                    ]);
+                }
+
+                // Sort each verse's refs by vote descending & cap at top 18 strongest refs per verse for lean storage
+                buckets.forEach((bMap, bn) => {
+                    Object.keys(bMap).forEach((vk) => {
+                        bMap[vk].sort((a, b) => b[4] - a[4]);
+                        if (bMap[vk].length > 18) bMap[vk] = bMap[vk].slice(0, 18);
+                    });
+                    tskMemByBook.set(bn, bMap);
+                });
+
+                await tskIdbSetAll(buckets);
+                return true;
+            })();
+        }
+
+        await tskIndexPromise;
+        return tskMemByBook.get(bNum) || {};
+    }
+
+    /* =========================================================================
+       FEATURE 2: 6-VERSION VERSE DIFF + TSK CROSS-REFERENCES WORKBENCH
+       ========================================================================= */
+    const COMPARE_VERSIONS = [
+        { slug: 'BSB', name: 'Berean Standard Bible', badge: '#0284c7' },
+        { slug: 'KJV', name: 'King James Version', badge: '#b45309' },
+        { slug: 'WEB', name: 'World English Bible', badge: '#059669' },
+        { slug: 'ASV', name: 'American Standard Version', badge: '#7c3aed' },
+        { slug: 'YLT', name: "Young's Literal Translation", badge: '#db2777' },
+        { slug: 'EMTV', name: 'English Majority Text (NT)', badge: '#4f46e5' }
+    ];
+    const chapVersionCache = new Map(); // "SLUG_b_c" -> Map(verseNum -> text)
+    const wbState = {
+        bookNum: 1,
+        chapter: 1,
+        verse: 1,
+        sourceBlock: null,
+        highlightDiff: true
+    };
+
+    function cleanRemoteCompareText(rawText, slug) {
+        if (typeof window.cleanBollsVerseText === 'function') {
+            return window.cleanBollsVerseText(rawText, slug);
+        }
+        return String(rawText || '')
+            .replace(/<S>\s*[GHgh]?\d+\s*<\/S>/gi, '')
+            .replace(/<sup\b[^>]*>[\s\S]*?<\/sup>/gi, '')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    async function fetchSingleChapterForSlug(slug, bookNum, chapNum) {
+        const key = `${slug}_${bookNum}_${chapNum}`;
+        if (chapVersionCache.has(key)) return chapVersionCache.get(key);
+
+        // EMTV: NT only via local XML cache if available
+        if (slug === 'EMTV') {
+            if (bookNum < 40) return null;
+            try {
+                if (typeof window.getEmtvXmlDoc === 'function') {
+                    const doc = await window.getEmtvXmlDoc(true);
+                    if (doc && typeof window.extractVersesFromEmtvXml === 'function') {
+                        const rows = window.extractVersesFromEmtvXml(doc, { bookNum, chapter: chapNum, startVerse: 1, endVerse: 200 });
+                        if (rows && rows.length) {
+                            const m = new Map();
+                            rows.forEach((r) => m.set(r.verse, r.text));
+                            chapVersionCache.set(key, m);
+                            return m;
+                        }
+                    }
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        // Check in-memory 66-book cache first
+        try {
+            const _sc = getScriptureCache();
+            const full66 = _sc && _sc.engFull66BySlug && _sc.engFull66BySlug[slug];
+            if (Array.isArray(full66) && full66.length > 0) {
+                const m = new Map();
+                for (let i = 0; i < full66.length; i++) {
+                    const r = full66[i];
+                    if (r.bookNum === bookNum && r.chapter === chapNum) m.set(r.verse, r.text);
+                }
+                if (m.size > 0) {
+                    chapVersionCache.set(key, m);
+                    return m;
+                }
+            }
+        } catch (e) {}
+
+        // Fast single-chapter Bolls API fetch
+        try {
+            const res = await fetch(`https://bolls.life/get-text/${slug}/${bookNum}/${chapNum}/`);
+            if (res.ok) {
+                const data = await res.json();
+                if (Array.isArray(data) && data.length > 0) {
+                    const m = new Map();
+                    data.forEach((r) => {
+                        const v = parseInt(r.verse, 10);
+                        const txt = cleanRemoteCompareText(r.text, slug);
+                        if (v && txt) m.set(v, txt);
+                    });
+                    chapVersionCache.set(key, m);
+                    return m;
+                }
+            }
+        } catch (e) {}
+        return null;
+    }
+
+    function normalizeDiffWord(w) {
+        return String(w || '').toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '');
+    }
+
+    function highlightTranslationDivergence(text, consensusSet) {
+        if (!wbState.highlightDiff || !consensusSet || consensusSet.size === 0) return escapeHtml(text);
+        return String(text || '').split(/(\s+)/).map((tok) => {
+            if (/^\s+$/.test(tok)) return tok;
+            const norm = normalizeDiffWord(tok);
+            if (!norm || norm.length <= 2) return escapeHtml(tok);
+            if (!consensusSet.has(norm)) {
+                return `<span class="lf-diff-word" title="Word differs across translations">${escapeHtml(tok)}</span>`;
+            }
+            return escapeHtml(tok);
+        }).join('');
+    }
+
+    function getGlossForStrong(code, isOt) {
+        if (!code) return '';
+        const norm = String(code).toUpperCase().replace(/^([GH])0+/, '$1');
+        const dict = getStrongsDictSafe(isOt);
+        if (!dict) return '';
+        const item = dict[norm] || dict[norm.replace(/^([GH])(\d+)$/, (_, p, n) => p + n.padStart(4, '0'))];
+        if (!item) return '';
+        const raw = (item.kjv_def || item.strongs_def || '').replace(/^:\s*--+/, '').trim();
+        return raw.split(/[;,]/)[0].trim().slice(0, 38);
+    }
+
+    function decodeMorphShort(morph, isOt) {
+        if (!morph) return '';
+        const raw = String(morph).trim();
+        if (!isOt) {
+            const [pos, p] = raw.split(':');
+            const posMap = { 'V-': 'Verb', 'N-': 'Noun', 'A-': 'Adj', 'D-': 'Adv', 'C-': 'Conj', 'P-': 'Prep', 'RA': 'Art', 'RP': 'Pron', 'RD': 'Dem', 'RR': 'Rel', 'RI': 'Interr', 'X-': 'Part' };
+            if (!p) return posMap[pos] || raw;
+            const person = { '1': '1st', '2': '2nd', '3': '3rd' }[p[0]] || '';
+            const tense = { 'P': 'Present', 'I': 'Imperfect', 'F': 'Future', 'A': 'Aorist', 'X': 'Perfect', 'Y': 'Pluperfect' }[p[1]] || '';
+            const voice = { 'A': 'Active', 'M': 'Middle', 'P': 'Passive' }[p[2]] || '';
+            const mood = { 'I': 'Indicative', 'D': 'Imperative', 'S': 'Subjunctive', 'O': 'Optative', 'N': 'Infinitive', 'P': 'Participle' }[p[3]] || '';
+            const kase = { 'N': 'Nom', 'G': 'Gen', 'D': 'Dat', 'A': 'Acc', 'V': 'Voc' }[p[4]] || '';
+            const num = { 'S': 'Sg', 'P': 'Pl' }[p[5]] || '';
+            const gen = { 'M': 'Masc', 'F': 'Fem', 'N': 'Neut' }[p[6]] || '';
+            const parts = [tense, voice, mood, person, kase, gen, num].filter(Boolean);
+            return parts.length ? `${posMap[pos] || pos} · ${parts.join(' ')}` : (posMap[pos] || raw);
+        } else {
+            const clean = raw.replace(/^H/, '').split('/').pop() || raw;
+            if (clean[0] === 'V') {
+                const stem = { q: 'Qal', N: 'Niphal', p: 'Piel', P: 'Pual', h: 'Hiphil', H: 'Hophal', t: 'Hithpael' }[clean[1]] || '';
+                const conj = { p: 'Perfect', q: 'Weqatal', i: 'Imperfect', w: 'Wayyiqtol', v: 'Imperative', j: 'Jussive', h: 'Cohortative', r: 'Participle', s: 'Pass. Part.', a: 'Inf. Abs.', c: 'Inf. Const.' }[clean[2]] || '';
+                const per = { '1': '1st', '2': '2nd', '3': '3rd' }[clean[3]] || '';
+                const gen = { m: 'm', f: 'f', c: 'c' }[clean[4]] || '';
+                const num = { s: 's', p: 'p' }[clean[5]] || '';
+                return ['Verb', stem, conj, per ? (per + gen + num) : ''].filter(Boolean).join(' ');
+            }
+            if (clean[0] === 'N') {
+                const state = clean.endsWith('c') ? 'Construct' : (clean.endsWith('a') ? 'Absolute' : '');
+                return ['Noun', state].filter(Boolean).join(' · ');
+            }
+            return raw;
+        }
+    }
+
+    function ensureVerseWorkbenchDom() {
+        let ov = document.getElementById('lfVerseWorkbenchOverlay');
+        if (ov) return ov;
+        ensurePowerStyles();
+
+        ov = document.createElement('div');
+        ov.id = 'lfVerseWorkbenchOverlay';
+        ov.className = 'lf-ps-overlay';
+        ov.innerHTML = `
+            <div class="lf-ps-dialog" role="dialog" aria-modal="true" aria-label="6-Version Verse Diff & TSK Cross-References">
+                <div class="lf-ps-header">
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#4f46e5,#0284c7);color:#fff;display:flex;align-items:center;justify-content:center;">
+                            <i class="fa-solid fa-code-compare"></i>
+                        </div>
+                        <div>
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <strong style="font-size:15px;">Verse Workbench · 6-Version Diff &amp; TSK</strong>
+                                <span id="lfWbRefBadge" style="padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:#e0e7ff;color:#3730a3;">Genesis 1:1</span>
+                            </div>
+                            <div style="font-size:11px;opacity:0.74;">Compare 6 English translations against Original Greek/Hebrew tokens &amp; Treasury of Scripture Knowledge cross-references</div>
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <button type="button" id="lfWbPrevBtn" class="lf-ps-pill" title="Previous Verse">&larr; Prev</button>
+                        <button type="button" id="lfWbNextBtn" class="lf-ps-pill" title="Next Verse">Next &rarr;</button>
+                        <button type="button" id="lfWbDiffToggle" class="lf-ps-pill active" title="Highlight words that differ across translations">Diff Highlight: On</button>
+                        <button type="button" id="lfWbRenumberBtn" class="lf-ps-pill" style="display:none;" title="Manually change this clause's verse badge number">Renumber v#</button>
+                        <button type="button" id="lfWbCloseBtn" style="border:none;background:transparent;font-size:19px;font-weight:800;cursor:pointer;color:inherit;padding:2px 8px;" title="Close (Esc)">✕</button>
+                    </div>
+                </div>
+
+                <div class="lf-ps-body">
+                    <!-- Original Language Interactive Token Ribbon -->
+                    <div class="lf-ps-card">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;">
+                            <strong id="lfWbOrigTitle" style="font-size:11.5px;text-transform:uppercase;letter-spacing:0.04em;color:#4f46e5;">Original Language Tokens (Click any word for Lexicon)</strong>
+                            <span style="font-size:10.5px;opacity:0.7;">Hover for parsing · Click to open Thayer's / BDB</span>
+                        </div>
+                        <div id="lfWbOrigTokens" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+                    </div>
+
+                    <!-- Two-Column Split: 6-Version Parallel Diff + TSK Cross-References -->
+                    <div class="lf-wb-grid">
+                        <div class="lf-ps-card" style="display:flex;flex-direction:column;gap:8px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;">
+                                <strong style="font-size:12.5px;"><i class="fa-solid fa-layer-group" style="color:#0284c7;margin-right:5px;"></i>6-Version Translation Diff</strong>
+                                <span style="font-size:10.5px;opacity:0.7;">Highlighted words diverge from majority wording</span>
+                            </div>
+                            <div id="lfWbVersionsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+                        </div>
+
+                        <div class="lf-ps-card" style="display:flex;flex-direction:column;gap:8px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;">
+                                <strong style="font-size:12.5px;"><i class="fa-solid fa-diagram-project" style="color:#d97706;margin-right:5px;"></i>TSK Cross-References</strong>
+                                <span id="lfWbTskCount" style="font-size:10.5px;font-weight:700;opacity:0.75;">Loading…</span>
+                            </div>
+                            <div id="lfWbTskList" style="display:flex;flex-direction:column;gap:7px;max-height:460px;overflow-y:auto;padding-right:2px;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lf-ps-footer">
+                    <div>
+                        <strong>Credits:</strong>
+                        Cross-References via <a href="https://www.openbible.info/labs/cross-references/" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;text-decoration:underline;font-weight:600;">OpenBible.info / Treasury of Scripture Knowledge</a> (CC BY 4.0 · hosted via <a href="https://github.com/scrollmapper/bible_databases" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;text-decoration:underline;">Scrollmapper</a>) &bull;
+                        Translations: BSB, KJV, WEB, ASV, YLT (Public Domain via Bolls.life) &amp; EMTV
+                    </div>
+                    <button type="button" id="lfWbAddNoteBtn" class="lf-ps-pill" style="font-size:11px;">
+                        <i class="fa-solid fa-note-sticky" style="color:#d97706;"></i>Save Verse Study to Notes
+                    </button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(ov);
+
+        ov.addEventListener('click', (e) => { if (e.target === ov) closeVerseWorkbenchModal(); });
+        ov.querySelector('#lfWbCloseBtn').addEventListener('click', closeVerseWorkbenchModal);
+        ov.querySelector('#lfWbPrevBtn').addEventListener('click', () => {
+            if (wbState.verse > 1) openVerseWorkbenchModal(wbState.bookNum, wbState.chapter, wbState.verse - 1, null);
+        });
+        ov.querySelector('#lfWbNextBtn').addEventListener('click', () => {
+            openVerseWorkbenchModal(wbState.bookNum, wbState.chapter, wbState.verse + 1, null);
+        });
+        ov.querySelector('#lfWbDiffToggle').addEventListener('click', () => {
+            wbState.highlightDiff = !wbState.highlightDiff;
+            const btn = ov.querySelector('#lfWbDiffToggle');
+            btn.classList.toggle('active', wbState.highlightDiff);
+            btn.textContent = wbState.highlightDiff ? 'Diff Highlight: On' : 'Diff Highlight: Off';
+            renderWorkbenchContent();
+        });
+        ov.querySelector('#lfWbRenumberBtn').addEventListener('click', () => {
+            if (!wbState.sourceBlock) return;
+            const newV = prompt('Enter verse number for this clause:', wbState.sourceBlock.dataset.verseNum || String(wbState.verse));
+            if (newV !== null && !isNaN(newV) && newV.trim() !== '') {
+                recordPhrasingUndoSnapshot('Renumber Verse');
+                wbState.sourceBlock.dataset.verseNum = String(parseInt(newV, 10));
+                if (typeof window.refreshDocumentBlockAttributes === 'function') window.refreshDocumentBlockAttributes();
+                if (typeof window.scheduleSaveActiveProjectData === 'function') window.scheduleSaveActiveProjectData();
+                if (typeof window.syncOverlayControls === 'function') window.syncOverlayControls();
+                closeVerseWorkbenchModal();
+            }
+        });
+        ov.querySelector('#lfWbAddNoteBtn').addEventListener('click', () => {
+            const refTitle = `${BOOK_NAMES[wbState.bookNum] || ''} ${wbState.chapter}:${wbState.verse}`;
+            const masterEd = document.getElementById('masterNoteEditor');
+            const vBox = document.getElementById('lfWbVersionsList');
+            const tskBox = document.getElementById('lfWbTskList');
+            if (masterEd && vBox) {
+                const topTsk = Array.from(tskBox ? tskBox.querySelectorAll('[data-tsk-ref]') : []).slice(0, 6).map((el) => el.dataset.tskRef).join('; ');
+                masterEd.innerHTML += `<p><strong>⚖ Verse Workbench (${escapeHtml(refTitle)}):</strong> ${escapeHtml(getLocalVerseTextFromCache(wbState.bookNum, wbState.chapter, wbState.verse))}${topTsk ? `<br><em>Key TSK Cross-Refs:</em> ${escapeHtml(topTsk)}` : ''}</p>`;
+                if (typeof window.saveActiveProjectData === 'function') window.saveActiveProjectData(false);
+                showPowerToast(`Saved ${refTitle} study note to Master Notes!`);
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && ov.classList.contains('open')) closeVerseWorkbenchModal();
+        });
+
+        return ov;
+    }
+
+    async function renderWorkbenchContent() {
+        const { bookNum, chapter, verse } = wbState;
+        const isOt = bookNum <= 39;
+        const refLabel = `${BOOK_NAMES[bookNum] || 'Book'} ${chapter}:${verse}`;
+        const badge = document.getElementById('lfWbRefBadge');
+        if (badge) badge.textContent = refLabel;
+
+        const renumBtn = document.getElementById('lfWbRenumberBtn');
+        if (renumBtn) renumBtn.style.display = wbState.sourceBlock ? 'inline-flex' : 'none';
+
+        const origTitle = document.getElementById('lfWbOrigTitle');
+        const origSlot = document.getElementById('lfWbOrigTokens');
+        const verSlot = document.getElementById('lfWbVersionsList');
+        const tskSlot = document.getElementById('lfWbTskList');
+        const tskCount = document.getElementById('lfWbTskCount');
+
+        if (origTitle) {
+            origTitle.textContent = isOt
+                ? 'Original Hebrew (WLC / MorphHB — Click any word for BDB)'
+                : 'Original Greek (SRGNT / MorphGNT — Click any word for Thayer\'s)';
+        }
+        if (origSlot) origSlot.innerHTML = '<span style="font-size:11.5px;opacity:0.7;"><i class="fa-solid fa-spinner fa-spin"></i> Loading original tokens…</span>';
+        if (verSlot) verSlot.innerHTML = '<span style="font-size:11.5px;opacity:0.7;"><i class="fa-solid fa-spinner fa-spin"></i> Loading 6 public-domain translations…</span>';
+        if (tskSlot) tskSlot.innerHTML = '<span style="font-size:11.5px;opacity:0.7;"><i class="fa-solid fa-spinner fa-spin"></i> Loading Treasury of Scripture Knowledge…</span>';
+
+        const reqToken = `${bookNum}_${chapter}_${verse}_${Date.now()}`;
+        wbState._activeReq = reqToken;
+
+        // 1. Original Language Tokens (Async)
+        (async () => {
+            let tokens = [];
+            try {
+                if (isOt) {
+                    if (typeof window.fetchHebrewBookVerses === 'function') await window.fetchHebrewBookVerses(bookNum);
+                    const _sc2 = getScriptureCache();
+                    const map = _sc2 && _sc2.wlcVerseTokensMap;
+                    if (map && map.has(`${bookNum}_${chapter}_${verse}`)) tokens = map.get(`${bookNum}_${chapter}_${verse}`);
+                } else {
+                    if (typeof window.getSrgntTokensForSingleVerse === 'function') {
+                        tokens = await window.getSrgntTokensForSingleVerse(bookNum, chapter, verse);
+                    }
+                }
+            } catch (e) {}
+
+            if (wbState._activeReq !== reqToken || !origSlot) return;
+            origSlot.style.direction = isOt ? 'rtl' : 'ltr';
+            if (!tokens || !tokens.length) {
+                origSlot.innerHTML = '<span style="font-size:11.5px;opacity:0.65;font-style:italic;" dir="ltr">Original language tokens not available offline for this verse.</span>';
+                return;
+            }
+
+            origSlot.innerHTML = '';
+            tokens.forEach((tok) => {
+                const surf = tok.displaySurface || tok.surface || '';
+                if (!surf) return;
+                const gloss = getGlossForStrong(tok.strongs, isOt);
+                const parsedMorph = decodeMorphShort(tok.morph, isOt);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'lf-wb-token';
+                btn.title = `${tok.lemma || surf}${tok.strongs ? ' · ' + tok.strongs : ''}${parsedMorph ? ' · ' + parsedMorph : ''}${gloss ? ' — ' + gloss : ''}`;
+                btn.innerHTML = `
+                    <span style="font-family:${isOt ? "'SBL Hebrew','Frank Ruhl Libre',serif;font-size:19px;" : "'SBL Greek',Georgia,serif;font-size:15.5px;"}font-weight:700;line-height:1.3;">${escapeHtml(surf)}</span>
+                    ${tok.strongs || gloss ? `<span dir="ltr" style="font-size:9.5px;opacity:0.75;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(gloss || tok.strongs)}</span>` : ''}
+                `;
+                btn.addEventListener('click', () => {
+                    const q = tok.strongs || tok.lemma || surf;
+                    if (isOt && typeof window.openBdbModal === 'function') window.openBdbModal(q);
+                    else if (!isOt && typeof window.openThayersModal === 'function') window.openThayersModal(q);
+                });
+                origSlot.appendChild(btn);
+            });
+        })();
+
+        // 2. 6-Version Parallel Diff (Async)
+        (async () => {
+            const activeList = COMPARE_VERSIONS.filter((v) => !(v.slug === 'EMTV' && isOt));
+            const maps = await Promise.all(activeList.map((v) => fetchSingleChapterForSlug(v.slug, bookNum, chapter)));
+            if (wbState._activeReq !== reqToken || !verSlot) return;
+
+            const rows = [];
+            activeList.forEach((v, idx) => {
+                const txt = maps[idx] && maps[idx].get(verse);
+                if (txt) rows.push({ meta: v, text: txt });
+            });
+
+            if (!rows.length) {
+                verSlot.innerHTML = '<div style="font-size:12px;opacity:0.7;">Could not load comparison translations for this verse (check internet connection).</div>';
+                return;
+            }
+
+            // Build consensus word set (words appearing in at least half of loaded translations)
+            const wordDocFreq = new Map();
+            rows.forEach((r) => {
+                const uniq = new Set();
+                String(r.text).split(/\s+/).forEach((tok) => {
+                    const n = normalizeDiffWord(tok);
+                    if (n.length > 2) uniq.add(n);
+                });
+                uniq.forEach((w) => wordDocFreq.set(w, (wordDocFreq.get(w) || 0) + 1));
+            });
+            const threshold = Math.max(2, Math.ceil(rows.length * 0.5));
+            const consensus = new Set();
+            wordDocFreq.forEach((cnt, w) => { if (cnt >= threshold) consensus.add(w); });
+
+            verSlot.innerHTML = rows.map((r) => `
+                <div style="padding:9px 11px;border-radius:11px;background:rgba(255,255,255,0.75);border:1px solid rgba(148,163,184,0.28);" class="dark:!bg-zinc-900/80">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+                        <span style="padding:1px 7px;border-radius:6px;font-size:10px;font-weight:800;color:#fff;background:${r.meta.badge};">${r.meta.slug}</span>
+                        <span style="font-size:10.5px;opacity:0.68;">${escapeHtml(r.meta.name)}</span>
+                    </div>
+                    <div style="font-family:Georgia,serif;font-size:15px;line-height:1.65;">
+                        ${highlightTranslationDivergence(r.text, consensus)}
+                    </div>
+                </div>
+            `).join('');
+        })();
+
+        // 3. Treasury of Scripture Knowledge Cross-References (Async)
+        (async () => {
+            const bookTsk = await ensureTskBookLoaded(bookNum);
+            if (wbState._activeReq !== reqToken || !tskSlot) return;
+
+            const refs = bookTsk[`${chapter}_${verse}`] || [];
+            if (tskCount) tskCount.textContent = `${refs.length} cross-ref${refs.length === 1 ? '' : 's'}`;
+
+            if (!refs.length) {
+                tskSlot.innerHTML = '<div style="font-size:12px;opacity:0.7;font-style:italic;">No high-consensus TSK cross-references indexed for this verse.</div>';
+                return;
+            }
+
+            tskSlot.innerHTML = '';
+            refs.forEach((entry) => {
+                const [tb, tc, tv1, tv2, votes] = entry;
+                const bName = BOOK_NAMES[tb] || `Book ${tb}`;
+                const refStr = tv2 > tv1 ? `${bName} ${tc}:${tv1}-${tv2}` : `${bName} ${tc}:${tv1}`;
+                const isTargetOt = tb <= 39;
+                const preview = getLocalVerseTextFromCache(tb, tc, tv1, tv2);
+
+                const item = document.createElement('div');
+                item.dataset.tskRef = refStr;
+                item.style.cssText = 'padding:8px 10px;border-radius:11px;border:1px solid rgba(148,163,184,0.28);background:rgba(255,255,255,0.75);';
+                item.className = 'dark:!bg-zinc-900/80';
+                item.innerHTML = `
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+                        <div style="display:flex;align-items:center;gap:5px;">
+                            <span style="padding:1px 6px;border-radius:999px;font-size:9.5px;font-weight:800;${isTargetOt ? 'background:#ccfbf1;color:#115e59;' : 'background:#e0e7ff;color:#3730a3;'}">${isTargetOt ? 'OT' : 'NT'}</span>
+                            <strong style="font-size:12px;">${escapeHtml(refStr)}</strong>
+                            <span style="font-size:10px;opacity:0.6;" title="Scholarly relevance votes">(${votes})</span>
+                        </div>
+                        <button type="button" class="lf-ps-pill" data-jump-tsk="1" style="padding:2px 8px;font-size:10.5px;">Jump &rarr;</button>
+                    </div>
+                    <div style="font-family:Georgia,serif;font-size:12.5px;line-height:1.5;opacity:0.88;">
+                        ${preview ? escapeHtml(preview.slice(0, 260)) + (preview.length > 260 ? '…' : '') : '<em style="opacity:0.6;">Tap Jump to read in workspace</em>'}
+                    </div>
+                `;
+                item.querySelector('[data-jump-tsk]').addEventListener('click', () => {
+                    closeVerseWorkbenchModal();
+                    if (typeof window.lfAllowExplicitNavigation === 'function') window.lfAllowExplicitNavigation(4500);
+                    if (typeof window.scrollToPassageInDocument === 'function') {
+                        window.scrollToPassageInDocument({ bookNum: tb, chapter: tc, startVerse: tv1, endVerse: tv2 }, true);
+                    }
+                });
+                tskSlot.appendChild(item);
+            });
+        })();
+    }
+
+    function openVerseWorkbenchModal(bookNum = null, chapNum = null, verseNum = null, sourceBlock = null) {
+        const ref = (bookNum && chapNum) ? { bookNum: parseInt(bookNum, 10), chapter: parseInt(chapNum, 10), verse: parseInt(verseNum || 1, 10) } : getActiveVisibleRef();
+        wbState.bookNum = ref.bookNum;
+        wbState.chapter = ref.chapter;
+        wbState.verse = ref.verse;
+        wbState.sourceBlock = sourceBlock || null;
+        const ov = ensureVerseWorkbenchDom();
+        ov.classList.add('open');
+        renderWorkbenchContent();
+    }
+
+    function closeVerseWorkbenchModal() {
+        const ov = document.getElementById('lfVerseWorkbenchOverlay');
+        if (ov) ov.classList.remove('open');
+    }
+
+    window.openVerseWorkbenchModal = openVerseWorkbenchModal;
+    window.closeVerseWorkbenchModal = closeVerseWorkbenchModal;
+
+    /* =========================================================================
+       FEATURE 3: 1-CLICK PASSAGE BRIEFING PANEL
+       ========================================================================= */
+    const GREEK_STOP_LEMMAS = new Set([
+        'ο', 'και', 'δε', 'εν', 'εισ', 'αυτοσ', 'ουτοσ', 'εγω', 'συ', 'οσ', 'οτι', 'εκ', 'επι', 'προσ',
+        'εαν', 'ει', 'γαρ', 'αλλα', 'μη', 'ου', 'ουκ', 'ουχ', 'μεν', 'ουν', 'δια', 'μετα', 'κατα', 'απο',
+        'υπο', 'περι', 'παρα', 'ωσ', 'ειμι', 'τις', 'τισ', 'πασ', 'τε', 'η', 'ουδε', 'μηδε', 'αν', 'συν',
+        'εαυτου', 'εκεινοσ', 'ιδου', 'οταν', 'ινα', 'αλλ', 'ουτε', 'μητε', 'καθωσ', 'νυν', 'τοτε'
+    ]);
+    const HEBREW_STOP_STRONGS = new Set([
+        'H853', 'H834', 'H3588', 'H3808', 'H5921', 'H413', 'H4480', 'H3605', 'H1961', 'H559', 'H1931',
+        'H2088', 'H5973', 'H1571', 'H310', 'H5704', 'H408', 'H518', 'H3651', 'H6258', 'H2009', 'H3820'
+    ]);
+
+    const briefingState = { bookNum: 1, chapter: 1 };
+
+    function normGrkLemma(str) {
+        return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ς/g, 'σ').replace(/[^\u0370-\u03ff]/g, '');
+    }
+
+    function ensurePassageBriefingDom() {
+        let ov = document.getElementById('lfPassageBriefingOverlay');
+        if (ov) return ov;
+        ensurePowerStyles();
+
+        ov = document.createElement('div');
+        ov.id = 'lfPassageBriefingOverlay';
+        ov.className = 'lf-ps-overlay';
+        ov.innerHTML = `
+            <div class="lf-ps-dialog" role="dialog" aria-modal="true" aria-label="Chapter Passage Briefing">
+                <div class="lf-ps-header">
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#0f766e,#4f46e5);color:#fff;display:flex;align-items:center;justify-content:center;">
+                            <i class="fa-solid fa-compass-drafting"></i>
+                        </div>
+                        <div>
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <strong style="font-size:15px;">Passage Briefing</strong>
+                                <span id="lfBriefRefBadge" style="padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:#ccfbf1;color:#115e59;">Genesis 1</span>
+                            </div>
+                            <div style="font-size:11px;opacity:0.74;">Repeated original roots, commands (imperatives), OT-in-NT links, biblical places &amp; cross-reference hotspots</div>
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <button type="button" id="lfBriefPrevCh" class="lf-ps-pill">&larr; Prev Ch</button>
+                        <button type="button" id="lfBriefNextCh" class="lf-ps-pill">Next Ch &rarr;</button>
+                        <button type="button" id="lfBriefInsertBtn" class="lf-ps-pill" title="Copy this chapter briefing into Master Notes"><i class="fa-solid fa-file-pen" style="color:#059669;"></i>Send to Notes</button>
+                        <button type="button" id="lfBriefCloseBtn" style="border:none;background:transparent;font-size:19px;font-weight:800;cursor:pointer;color:inherit;padding:2px 8px;" title="Close (Esc)">✕</button>
+                    </div>
+                </div>
+                <div id="lfBriefBody" class="lf-ps-body"></div>
+                <div class="lf-ps-footer">
+                    <span>Analyzed live from MorphGNT / MorphHB, OpenBible.info Atlas, OT-in-NT Database &amp; Treasury of Scripture Knowledge</span>
+                    <button type="button" id="lfBriefOpenMapBtn" class="lf-ps-pill" style="font-size:11px;"><i class="fa-solid fa-map-location-dot" style="color:#0284c7;"></i>Open Chapter Map</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(ov);
+
+        ov.addEventListener('click', (e) => { if (e.target === ov) closePassageBriefingModal(); });
+        ov.querySelector('#lfBriefCloseBtn').addEventListener('click', closePassageBriefingModal);
+        ov.querySelector('#lfBriefPrevCh').addEventListener('click', () => {
+            if (briefingState.chapter > 1) openPassageBriefingModal(briefingState.bookNum, briefingState.chapter - 1);
+        });
+        ov.querySelector('#lfBriefNextCh').addEventListener('click', () => {
+            openPassageBriefingModal(briefingState.bookNum, briefingState.chapter + 1);
+        });
+        ov.querySelector('#lfBriefOpenMapBtn').addEventListener('click', () => {
+            closePassageBriefingModal();
+            if (typeof window.openBibleMapsModal === 'function') window.openBibleMapsModal(briefingState.bookNum, briefingState.chapter);
+        });
+        ov.querySelector('#lfBriefInsertBtn').addEventListener('click', () => {
+            const masterEd = document.getElementById('masterNoteEditor');
+            const summaryHtml = briefingState.lastNotesHtml;
+            if (masterEd && summaryHtml) {
+                masterEd.innerHTML += summaryHtml;
+                if (typeof window.saveActiveProjectData === 'function') window.saveActiveProjectData(false);
+                showPowerToast(`Inserted ${BOOK_NAMES[briefingState.bookNum]} ${briefingState.chapter} Briefing into Master Notes!`);
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && ov.classList.contains('open')) closePassageBriefingModal();
+        });
+
+        return ov;
+    }
+
+    async function renderPassageBriefing() {
+        const { bookNum, chapter } = briefingState;
+        const isOt = bookNum <= 39;
+        const bookName = BOOK_NAMES[bookNum] || 'Book';
+        const badge = document.getElementById('lfBriefRefBadge');
+        if (badge) badge.textContent = `${bookName} ${chapter}`;
+
+        const body = document.getElementById('lfBriefBody');
+        if (!body) return;
+        body.innerHTML = `<div style="padding:28px;text-align:center;font-size:13px;opacity:0.75;"><i class="fa-solid fa-spinner fa-spin" style="margin-right:6px;"></i>Analyzing ${escapeHtml(bookName)} ${chapter} morphology, repeated roots, commands &amp; links…</div>`;
+
+        const reqId = `${bookNum}_${chapter}_${Date.now()}`;
+        briefingState._reqId = reqId;
+
+        // 1. Ensure book tokens are loaded
+        let tokMap = null;
+        try {
+            if (isOt) {
+                if (typeof window.fetchHebrewBookVerses === 'function') await window.fetchHebrewBookVerses(bookNum);
+                const _sc3 = getScriptureCache();
+                tokMap = _sc3 && _sc3.wlcVerseTokensMap;
+            } else {
+                if (typeof window.fetchGreekNtBookVerses === 'function') await window.fetchGreekNtBookVerses(bookNum);
+                const _sc4 = getScriptureCache();
+                tokMap = _sc4 && _sc4.srgntVerseTokensMap;
+            }
+        } catch (e) {}
+
+        if (briefingState._reqId !== reqId) return;
+
+        // Collect chapter verses from tokMap
+        const prefix = `${bookNum}_${chapter}_`;
+        const chapterVerseNums = [];
+        if (tokMap && typeof tokMap.forEach === 'function') {
+            tokMap.forEach((_, k) => {
+                if (k.startsWith(prefix)) {
+                    const vn = parseInt(k.slice(prefix.length), 10);
+                    if (vn) chapterVerseNums.push(vn);
+                }
+            });
+        }
+        chapterVerseNums.sort((a, b) => a - b);
+
+        // Analyze Repeated Roots & Imperatives / Commands
+        const rootStats = new Map();
+        const commands = [];
+
+        chapterVerseNums.forEach((vNum) => {
+            const toks = tokMap.get(`${bookNum}_${chapter}_${vNum}`) || [];
+            toks.forEach((t) => {
+                const morph = String(t.morph || '');
+                const surf = t.displaySurface || t.surface || '';
+                const strongs = String(t.strongs || '').toUpperCase();
+
+                // Detect Imperatives / Commands
+                if (!isOt) {
+                    // MorphGNT format: "V-:2PAI----" (pos="V-", mood at parseCode index 3 = 'D' Imperative)
+                    const mParts = morph.split(':');
+                    const pos = mParts[0] || '';
+                    const parse = mParts[1] || '';
+                    if (pos === 'V-' && parse[3] === 'D') {
+                        commands.push({
+                            verse: vNum,
+                            surface: surf,
+                            lemma: t.lemma || surf,
+                            strongs,
+                            morphDesc: decodeMorphShort(morph, false),
+                            gloss: getGlossForStrong(strongs, false)
+                        });
+                    }
+                    // Repeated content roots (N-, V-, A-)
+                    if (pos === 'N-' || pos === 'V-' || pos === 'A-') {
+                        const norm = normGrkLemma(t.lemma || surf);
+                        if (norm && norm.length >= 2 && !GREEK_STOP_LEMMAS.has(norm)) {
+                            let rec = rootStats.get(norm);
+                            if (!rec) {
+                                rec = { key: norm, display: t.lemma || surf, strongs, count: 0, verses: new Set(), gloss: getGlossForStrong(strongs, false) };
+                                rootStats.set(norm, rec);
+                            }
+                            if (!rec.strongs && strongs) {
+                                rec.strongs = strongs;
+                                rec.gloss = getGlossForStrong(strongs, false);
+                            }
+                            rec.count++;
+                            rec.verses.add(vNum);
+                        }
+                    }
+                } else {
+                    // MorphHB format: e.g. "HVqv2ms" (v = imperative, j = jussive, h = cohortative)
+                    const cleanM = morph.replace(/^H/, '');
+                    const isImp = /V[a-z][vjh]/i.test(cleanM);
+                    if (isImp) {
+                        commands.push({
+                            verse: vNum,
+                            surface: surf,
+                            lemma: strongs || surf,
+                            strongs,
+                            morphDesc: decodeMorphShort(morph, true),
+                            gloss: getGlossForStrong(strongs, true)
+                        });
+                    }
+                    // Repeated content roots (Nouns & Verbs with Strong's H#)
+                    const isContent = /(?:^|\/)(?:N|V|A)/i.test(cleanM);
+                    if (strongs && isContent && !HEBREW_STOP_STRONGS.has(strongs)) {
+                        let rec = rootStats.get(strongs);
+                        if (!rec) {
+                            const _hd = getStrongsDictSafe(true);
+                            const hDict = _hd && (_hd[strongs] || _hd[strongs.replace(/^H(\d+)$/, (_, n) => 'H' + n.padStart(4, '0'))]);
+                            rec = {
+                                key: strongs,
+                                display: (hDict && hDict.lemma) ? hDict.lemma : surf,
+                                strongs,
+                                count: 0,
+                                verses: new Set(),
+                                gloss: getGlossForStrong(strongs, true)
+                            };
+                            rootStats.set(strongs, rec);
+                        }
+                        rec.count++;
+                        rec.verses.add(vNum);
+                    }
+                }
+            });
+        });
+
+        const repeatedRoots = Array.from(rootStats.values())
+            .filter((r) => r.count >= 2)
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 12);
+
+        // OT-in-NT Links in this chapter
+        const otNtLinks = [];
+        const otDb = getOtInNtDbSafe();
+        if (!isOt) {
+            Object.keys(otDb).forEach((vk) => {
+                if (vk.startsWith(prefix)) {
+                    const vNum = parseInt(vk.slice(prefix.length), 10);
+                    const arr = otDb[vk];
+                    if (Array.isArray(arr) && arr.length) {
+                        otNtLinks.push({ vKey: vk, verse: vNum, quotes: arr });
+                    }
+                }
+            });
+            otNtLinks.sort((a, b) => a.verse - b.verse);
+        }
+
+        // TSK Cross-Reference Hotspots in this chapter
+        const bookTsk = await ensureTskBookLoaded(bookNum);
+        const tskHotspots = [];
+        Object.keys(bookTsk || {}).forEach((k) => {
+            if (k.startsWith(`${chapter}_`)) {
+                const vNum = parseInt(k.split('_')[1], 10);
+                const list = bookTsk[k] || [];
+                if (list.length > 0) {
+                    const topVote = list[0][4] || 0;
+                    tskHotspots.push({ verse: vNum, count: list.length, topVote, topRef: list[0] });
+                }
+            }
+        });
+        tskHotspots.sort((a, b) => (b.count * 10 + b.topVote) - (a.count * 10 + a.topVote));
+        const topHotspots = tskHotspots.slice(0, 8);
+
+        // Build Notes export HTML
+        briefingState.lastNotesHtml = `
+            <div style="margin:10px 0;padding:10px;border-left:3px solid #4f46e5;background:rgba(99,102,241,0.06);">
+                <strong>🧭 Passage Briefing: ${escapeHtml(bookName)} ${chapter}</strong><br>
+                <strong>Top Repeated Roots:</strong> ${repeatedRoots.slice(0, 6).map((r) => `${escapeHtml(r.display)} (${r.count}×${r.gloss ? ' — ' + escapeHtml(r.gloss) : ''})`).join('; ') || 'None ≥2×'}<br>
+                <strong>Commands / Imperatives (${commands.length}):</strong> ${commands.slice(0, 8).map((c) => `v${c.verse} ${escapeHtml(c.surface)}${c.gloss ? ' (' + escapeHtml(c.gloss) + ')' : ''}`).join('; ') || 'None in this chapter'}
+            </div>
+        `;
+
+        // Render Briefing UI
+        body.innerHTML = `
+            <!-- KPI Summary Strip -->
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;">
+                <div class="lf-ps-card" style="padding:10px 12px;">
+                    <div style="font-size:10.5px;font-weight:700;opacity:0.7;text-transform:uppercase;">Repeated Roots</div>
+                    <div style="font-size:20px;font-weight:800;color:#4f46e5;">${repeatedRoots.length}</div>
+                    <div style="font-size:10.5px;opacity:0.68;">appearing 2+ times</div>
+                </div>
+                <div class="lf-ps-card" style="padding:10px 12px;">
+                    <div style="font-size:10.5px;font-weight:700;opacity:0.7;text-transform:uppercase;">Commands</div>
+                    <div style="font-size:20px;font-weight:800;color:#e11d48;">${commands.length}</div>
+                    <div style="font-size:10.5px;opacity:0.68;">${isOt ? 'imperatives / jussives' : 'Greek imperatives'}</div>
+                </div>
+                <div class="lf-ps-card" style="padding:10px 12px;">
+                    <div style="font-size:10.5px;font-weight:700;opacity:0.7;text-transform:uppercase;">${isOt ? 'TSK Hotspots' : 'OT-in-NT Links'}</div>
+                    <div style="font-size:20px;font-weight:800;color:#d97706;">${isOt ? topHotspots.length : otNtLinks.length}</div>
+                    <div style="font-size:10.5px;opacity:0.68;">${isOt ? 'high-density verses' : 'quotes & allusions'}</div>
+                </div>
+                <div class="lf-ps-card" style="padding:10px 12px;cursor:pointer;" id="lfBriefMapKpiCard">
+                    <div style="font-size:10.5px;font-weight:700;opacity:0.7;text-transform:uppercase;">Biblical Atlas</div>
+                    <div style="font-size:16px;font-weight:800;color:#0284c7;margin-top:3px;"><i class="fa-solid fa-map-location-dot" style="margin-right:4px;"></i>Open Map &rarr;</div>
+                    <div style="font-size:10.5px;opacity:0.68;">Places &amp; site photos</div>
+                </div>
+            </div>
+
+            <div class="lf-briefing-grid">
+                <!-- 1. Repeated Original Roots -->
+                <div class="lf-ps-card" style="display:flex;flex-direction:column;gap:8px;">
+                    <strong style="font-size:13px;color:#4f46e5;"><i class="fa-solid fa-repeat" style="margin-right:6px;"></i>Top Repeated ${isOt ? 'Hebrew' : 'Greek'} Roots</strong>
+                    <div id="lfBriefRootsSlot" style="display:flex;flex-direction:column;gap:6px;">
+                        ${repeatedRoots.length === 0 ? '<div style="font-size:12px;opacity:0.65;font-style:italic;">No content roots repeated 2+ times in this chapter.</div>' : repeatedRoots.map((r) => `
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:10px;background:rgba(255,255,255,0.75);border:1px solid rgba(148,163,184,0.24);" class="dark:!bg-zinc-900/80">
+                                <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                                    <button type="button" data-lex-q="${escapeHtml(r.strongs || r.display)}" style="border:none;background:transparent;padding:0;cursor:pointer;font-family:${isOt ? "'SBL Hebrew','Frank Ruhl Libre',serif;font-size:19px;" : "'SBL Greek',Georgia,serif;font-size:15.5px;"}font-weight:800;color:inherit;" title="Open in ${isOt ? 'BDB' : "Thayer's"} Lexicon">${escapeHtml(r.display)}</button>
+                                    <span style="padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:#e0e7ff;color:#3730a3;">${r.count}&times;</span>
+                                    ${r.gloss ? `<span style="font-size:11.5px;opacity:0.8;">${escapeHtml(r.gloss)}</span>` : ''}
+                                </div>
+                                <div style="display:flex;flex-wrap:wrap;gap:3px;">
+                                    ${Array.from(r.verses).sort((a, b) => a - b).slice(0, 7).map((vn) => `<button type="button" class="lf-ps-pill" data-brief-jump="${vn}" style="padding:1px 7px;font-size:10.5px;">v${vn}</button>`).join('')}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <!-- 2. Imperatives / Commands -->
+                <div class="lf-ps-card" style="display:flex;flex-direction:column;gap:8px;">
+                    <strong style="font-size:13px;color:#e11d48;"><i class="fa-solid fa-bolt" style="margin-right:6px;"></i>Commands &amp; Imperatives (${commands.length})</strong>
+                    <div id="lfBriefCommandsSlot" style="display:flex;flex-direction:column;gap:6px;max-height:360px;overflow-y:auto;">
+                        ${commands.length === 0 ? '<div style="font-size:12px;opacity:0.65;font-style:italic;">No imperatives / direct commands found in this chapter.</div>' : commands.slice(0, 30).map((c) => `
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;background:rgba(255,255,255,0.75);border:1px solid rgba(244,63,94,0.22);" class="dark:!bg-zinc-900/80">
+                                <div style="min-width:0;">
+                                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                        <span style="font-family:${isOt ? "'SBL Hebrew','Frank Ruhl Libre',serif;font-size:18px;" : "'SBL Greek',Georgia,serif;font-size:15px;"}font-weight:800;">${escapeHtml(c.surface)}</span>
+                                        ${c.gloss ? `<span style="font-size:11.5px;font-weight:600;opacity:0.85;">“${escapeHtml(c.gloss)}”</span>` : ''}
+                                    </div>
+                                    <div style="font-size:10px;opacity:0.7;">${escapeHtml(c.morphDesc)}</div>
+                                </div>
+                                <button type="button" class="lf-ps-pill" data-brief-jump="${c.verse}" style="padding:2px 8px;font-size:10.5px;flex-shrink:0;">v${c.verse} &rarr;</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Connected Study Data: OT-in-NT & TSK Hotspots -->
+            <div class="lf-briefing-grid">
+                ${!isOt ? `
+                <div class="lf-ps-card" style="display:flex;flex-direction:column;gap:7px;">
+                    <strong style="font-size:13px;color:#d97706;"><i class="fa-solid fa-scroll" style="margin-right:6px;"></i>OT Quotes &amp; Allusions in ${escapeHtml(bookName)} ${chapter}</strong>
+                    ${otNtLinks.length === 0 ? '<div style="font-size:12px;opacity:0.65;font-style:italic;">No OT-in-NT quotes/allusions indexed in this chapter.</div>' : otNtLinks.map((item) => `
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:10px;background:rgba(255,255,255,0.75);border:1px solid rgba(245,158,11,0.28);" class="dark:!bg-zinc-900/80">
+                            <div style="font-size:12px;">
+                                <strong>v${item.verse}:</strong> ${escapeHtml(item.quotes.map((q) => q.otRef).join(' • '))}
+                            </div>
+                            <button type="button" class="lf-ps-pill" data-brief-otnt="${escapeHtml(item.vKey)}" style="padding:2px 8px;font-size:10.5px;">Compare &rarr;</button>
+                        </div>
+                    `).join('')}
+                </div>` : ''}
+
+                <div class="lf-ps-card" style="display:flex;flex-direction:column;gap:7px;${isOt ? 'grid-column:span 2;' : ''}">
+                    <strong style="font-size:13px;color:#0284c7;"><i class="fa-solid fa-code-compare" style="margin-right:6px;"></i>Cross-Reference Hotspots (Open 6-Version Diff &amp; TSK)</strong>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                        ${topHotspots.length === 0 ? '<span style="font-size:12px;opacity:0.65;font-style:italic;">Open any verse to load TSK cross-references.</span>' : topHotspots.map((h) => `
+                            <button type="button" class="lf-ps-pill" data-brief-wb="${h.verse}" title="Open 6-Version Diff &amp; ${h.count} TSK cross-references for ${escapeHtml(bookName)} ${chapter}:${h.verse}">
+                                <span>${escapeHtml(bookName)} ${chapter}:${h.verse}</span>
+                                <span style="padding:1px 6px;border-radius:999px;font-size:10px;background:rgba(2,132,199,0.16);color:#0369a1;">${h.count} refs</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            </div>
+        `;
+
+        // Wire interactive actions inside Briefing
+        body.querySelector('#lfBriefMapKpiCard')?.addEventListener('click', () => {
+            closePassageBriefingModal();
+            if (typeof window.openBibleMapsModal === 'function') window.openBibleMapsModal(bookNum, chapter);
+        });
+        body.querySelectorAll('[data-brief-jump]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const v = parseInt(btn.getAttribute('data-brief-jump'), 10);
+                closePassageBriefingModal();
+                if (typeof window.scrollToPassageInDocument === 'function') {
+                    window.scrollToPassageInDocument({ bookNum, chapter, startVerse: v, endVerse: v }, true);
+                }
+            });
+        });
+        body.querySelectorAll('[data-lex-q]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const q = btn.getAttribute('data-lex-q');
+                if (isOt && typeof window.openBdbModal === 'function') window.openBdbModal(q);
+                else if (!isOt && typeof window.openThayersModal === 'function') window.openThayersModal(q);
+            });
+        });
+        body.querySelectorAll('[data-brief-otnt]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const vk = btn.getAttribute('data-brief-otnt');
+                closePassageBriefingModal();
+                if (typeof window.openOtInNtModalForVerseKey === 'function') window.openOtInNtModalForVerseKey(vk);
+            });
+        });
+        body.querySelectorAll('[data-brief-wb]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const v = parseInt(btn.getAttribute('data-brief-wb'), 10);
+                closePassageBriefingModal();
+                openVerseWorkbenchModal(bookNum, chapter, v, null);
+            });
+        });
+    }
+
+    function openPassageBriefingModal(explicitBookNum = null, explicitChapter = null) {
+        const ref = (explicitBookNum && explicitChapter)
+            ? { bookNum: parseInt(explicitBookNum, 10), chapter: parseInt(explicitChapter, 10) }
+            : getActiveVisibleRef();
+        briefingState.bookNum = ref.bookNum;
+        briefingState.chapter = ref.chapter;
+        const ov = ensurePassageBriefingDom();
+        ov.classList.add('open');
+        renderPassageBriefing();
+    }
+
+    function closePassageBriefingModal() {
+        const ov = document.getElementById('lfPassageBriefingOverlay');
+        if (ov) ov.classList.remove('open');
+    }
+
+    window.openPassageBriefingModal = openPassageBriefingModal;
+    window.closePassageBriefingModal = closePassageBriefingModal;
+
+    /* =========================================================================
+       QUICK CHAPTER STEPPER & STATIONARY BAR HELPERS (← Prev / [Ch ▾] / Next →)
+       ========================================================================= */
+    function scrollTargetBelowStickyBars(targetEl) {
+        const mainEl = document.querySelector('main');
+        if (!mainEl || !targetEl) return;
+        const desiredTopY = getStickyClearanceBottomY() + 12;
+        const curTopY = targetEl.getBoundingClientRect().top;
+        const delta = curTopY - desiredTopY;
+        if (Math.abs(delta) > 1) {
+            mainEl.scrollTop += delta;
+        }
+    }
+
+    function jumpToChapterInCurrentBook(bookNum, chapNum) {
+        const bNum = parseInt(bookNum, 10) || window.currentRenderedBookNum || 1;
+        const cNum = parseInt(chapNum, 10) || 1;
+        if (typeof window.lfAllowExplicitNavigation === 'function') window.lfAllowExplicitNavigation(3500);
+        if (typeof window.scrollToPassageInDocument === 'function') {
+            window.scrollToPassageInDocument({ bookNum: bNum, chapter: cNum, startVerse: 1, endVerse: 1 }, false);
+        }
+        const ed = getEditor();
+        const banner = ed && ed.querySelector(`.lex-chapter-banner[data-book-num="${bNum}"][data-chapter-num="${cNum}"]`);
+        if (banner) {
+            scrollTargetBelowStickyBars(banner);
+            requestAnimationFrame(() => scrollTargetBelowStickyBars(banner));
+        }
+        syncLiveChapterSelectorUI(bNum, cNum);
+    }
+
+    function stepVisibleChapterInWorkspace(delta) {
+        const ref = getActiveVisibleRef();
+        const ed = getEditor();
+        if (!ed) return;
+        const banners = Array.from(ed.querySelectorAll(':scope > .lex-chapter-banner'));
+        const curIdx = banners.findIndex(
+            (b) => parseInt(b.dataset.bookNum || '0', 10) === ref.bookNum &&
+                   parseInt(b.dataset.chapterNum || '0', 10) === ref.chapter
+        );
+        const targetIdx = curIdx + delta;
+        if (curIdx >= 0 && targetIdx >= 0 && targetIdx < banners.length) {
+            const tb = parseInt(banners[targetIdx].dataset.bookNum, 10);
+            const tc = parseInt(banners[targetIdx].dataset.chapterNum, 10);
+            jumpToChapterInCurrentBook(tb, tc);
+            return;
+        }
+        // Crossing book boundary cleanly
+        if (delta > 0 && typeof window.stepRenderedBibleBook === 'function') {
+            window.stepRenderedBibleBook(1);
+        } else if (delta < 0 && typeof window.stepRenderedBibleBook === 'function') {
+            window.stepRenderedBibleBook(-1);
+        }
+    }
+    window.stepVisibleChapterInWorkspace = stepVisibleChapterInWorkspace;
+
+    function populateLiveChapterSelectForRenderedBook() {
+        const sel = document.getElementById('lfQuickChapterSelect');
+        const ed = getEditor();
+        if (!sel || !ed) return;
+        const banners = Array.from(ed.querySelectorAll(':scope > .lex-chapter-banner'));
+        if (!banners.length) return;
+        const bNum = parseInt(banners[0].dataset.bookNum || '1', 10);
+        const sig = `${bNum}_${banners.length}`;
+        if (sel.dataset.bookSig !== sig) {
+            sel.dataset.bookSig = sig;
+            const bName = BOOK_NAMES[bNum] || banners[0].dataset.bookName || 'Ch.';
+            sel.innerHTML = banners.map((b) => {
+                const c = parseInt(b.dataset.chapterNum || '1', 10);
+                return `<option value="${c}">${escapeHtml(bName)} ${c}</option>`;
+            }).join('');
+        }
+        const ref = getActiveVisibleRef();
+        if (ref && ref.bookNum === bNum) {
+            sel.value = String(ref.chapter);
+        }
+    }
+
+    function syncLiveChapterSelectorUI(explicitBookNum = null, explicitChapNum = null) {
+        const sel = document.getElementById('lfQuickChapterSelect');
+        if (!sel) return;
+        populateLiveChapterSelectForRenderedBook();
+        const ref = (explicitBookNum && explicitChapNum)
+            ? { bookNum: explicitBookNum, chapter: explicitChapNum }
+            : getActiveVisibleRef();
+        if (ref && ref.chapter && sel.value !== String(ref.chapter)) {
+            sel.value = String(ref.chapter);
+        }
+    }
+
+    function syncStickyBarTopOffset() {
+        const bar = document.getElementById('lfPowerQuickBar');
+        const tb = document.getElementById('thoughtFlowToolbarCard') || document.querySelector('#wordProcessorPane .sticky');
+        if (!bar || !tb) return;
+        const h = Math.ceil(tb.getBoundingClientRect().height || tb.offsetHeight || 52);
+        bar.style.top = (h + 6) + 'px';
+    }
+
+    /* =========================================================================
+       CLEAN UI WIRING: STATIONARY STICKY QUICK BAR, VERSE BADGE & SIDEBAR
+       ========================================================================= */
+    function injectPowerSuiteControls() {
+        ensurePowerStyles();
+
+        // 1. Stationary (position: sticky) Power Study Bar docked right beneath the sticky Thought Flow Document bar
+        const wpPane = document.getElementById('wordProcessorPane');
+        const toolbar = document.getElementById('thoughtFlowToolbarCard') || document.querySelector('#wordProcessorPane .sticky');
+        if (wpPane && toolbar && !document.getElementById('lfPowerQuickBar')) {
+            const bar = document.createElement('div');
+            bar.id = 'lfPowerQuickBar';
+            bar.className = 'glass-subpanel sticky z-[28] mb-4 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs select-none print:hidden';
+            bar.style.top = '58px';
+            bar.innerHTML = `
+                <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;" id="lfPowerBarLeft">
+                    <button type="button" id="lfQuickBriefingToolbarBtn" class="glass-control inline-flex items-center space-x-1.5 cursor-pointer px-2.5 py-1 text-teal-700 dark:text-teal-300 font-bold text-xs" title="Open 1-Click Chapter Briefing (Repeated Roots, Imperatives, OT-in-NT &amp; TSK Hotspots)">
+                        <i class="fa-solid fa-compass-drafting text-teal-500"></i><span>Chapter Briefing</span>
+                    </button>
+                    <button type="button" id="lfQuickVerseWbToolbarBtn" class="glass-control inline-flex items-center space-x-1.5 cursor-pointer px-2.5 py-1 text-indigo-700 dark:text-indigo-300 font-bold text-xs" title="Open 6-Version Verse Diff &amp; Treasury of Scripture Knowledge (TSK) Cross-References">
+                        <i class="fa-solid fa-code-compare text-indigo-500"></i><span>Compare &amp; TSK</span>
+                    </button>
+                </div>
+                <div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px;" id="lfPowerBarRight">
+                    <button type="button" id="lfPhrasingUndoBtn" class="glass-control lf-undo-btn px-2 py-1 text-gray-700 dark:text-gray-200 font-bold text-xs cursor-pointer" disabled title="Undo Phrasing (⌘/Ctrl+Z)">
+                        <i class="fa-solid fa-rotate-left"></i>
+                    </button>
+                    <button type="button" id="lfPhrasingRedoBtn" class="glass-control lf-undo-btn px-2 py-1 text-gray-700 dark:text-gray-200 font-bold text-xs cursor-pointer" disabled title="Redo Phrasing (⌘/Ctrl+Shift+Z)">
+                        <i class="fa-solid fa-rotate-right"></i>
+                    </button>
+                    <span style="width:1px;height:16px;background:rgba(148,163,184,0.35);margin:0 2px;"></span>
+                    <button type="button" id="lfQuickPrevChapBtn" class="glass-control px-2 py-1 text-indigo-700 dark:text-indigo-300 font-bold text-xs cursor-pointer" title="Jump to Previous Chapter">
+                        &larr; Prev Ch
+                    </button>
+                    <select id="lfQuickChapterSelect" class="glass-control px-2 py-1 text-xs font-bold text-gray-800 dark:text-gray-100 outline-none cursor-pointer" title="Jump directly to any chapter in this book">
+                        <option value="1">Chapter 1</option>
+                    </select>
+                    <button type="button" id="lfQuickNextChapBtn" class="glass-control px-2 py-1 text-indigo-700 dark:text-indigo-300 font-bold text-xs cursor-pointer" title="Jump to Next Chapter">
+                        Next Ch &rarr;
+                    </button>
+                </div>
+            `;
+
+            if (toolbar.nextSibling) {
+                toolbar.parentNode.insertBefore(bar, toolbar.nextSibling);
+            } else {
+                wpPane.insertBefore(bar, wpPane.firstChild);
+            }
+
+            // Keep sticky top offset cleanly docked right below #thoughtFlowToolbarCard (collapsed OR expanded!)
+            syncStickyBarTopOffset();
+            setTimeout(syncStickyBarTopOffset, 350);
+            if (typeof ResizeObserver !== 'undefined') {
+                const ro = new ResizeObserver(() => syncStickyBarTopOffset());
+                ro.observe(toolbar);
+            }
+            window.addEventListener('resize', syncStickyBarTopOffset, { passive: true });
+
+            // Keep live chapter dropdown synced while scrolling or changing books
+            const mainEl = document.querySelector('main');
+            if (mainEl && !mainEl.__lfChapterSyncBound) {
+                mainEl.__lfChapterSyncBound = true;
+                let scrollRaf = 0;
+                mainEl.addEventListener('scroll', () => {
+                    if (scrollRaf) return;
+                    scrollRaf = requestAnimationFrame(() => {
+                        scrollRaf = 0;
+                        syncLiveChapterSelectorUI();
+                    });
+                }, { passive: true });
+            }
+            window.addEventListener('lexflow:bookRendered', () => {
+                setTimeout(() => {
+                    populateLiveChapterSelectForRenderedBook();
+                    syncStickyBarTopOffset();
+                }, 60);
+            });
+            setTimeout(populateLiveChapterSelectForRenderedBook, 300);
+
+            bar.querySelector('#lfQuickBriefingToolbarBtn').addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openPassageBriefingModal();
+            });
+            bar.querySelector('#lfQuickVerseWbToolbarBtn').addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openVerseWorkbenchModal();
+            });
+            bar.querySelector('#lfPhrasingUndoBtn').addEventListener('mousedown', (e) => e.preventDefault());
+            bar.querySelector('#lfPhrasingUndoBtn').addEventListener('click', (e) => { e.preventDefault(); performPhrasingUndo(); });
+            bar.querySelector('#lfPhrasingRedoBtn').addEventListener('mousedown', (e) => e.preventDefault());
+            bar.querySelector('#lfPhrasingRedoBtn').addEventListener('click', (e) => { e.preventDefault(); performPhrasingRedo(); });
+            bar.querySelector('#lfQuickPrevChapBtn').addEventListener('click', (e) => { e.preventDefault(); stepVisibleChapterInWorkspace(-1); });
+            bar.querySelector('#lfQuickNextChapBtn').addEventListener('click', (e) => { e.preventDefault(); stepVisibleChapterInWorkspace(1); });
+            bar.querySelector('#lfQuickChapterSelect').addEventListener('change', (e) => {
+                const targetChap = parseInt(e.target.value, 10) || 1;
+                jumpToChapterInCurrentBook(window.currentRenderedBookNum || 1, targetChap);
+            });
+
+            // Cleanly move Maps & Photos button onto this bar if it got nested inside #lfLxxOpenBtn
+            const rescueMapsBtn = () => {
+                const mapsBtn = document.getElementById('lfQuickMapsToolbarBtn');
+                const leftSlot = document.getElementById('lfPowerBarLeft');
+                if (mapsBtn && leftSlot && mapsBtn.parentElement !== leftSlot) {
+                    leftSlot.appendChild(mapsBtn);
+                }
+            };
+            rescueMapsBtn();
+            setTimeout(rescueMapsBtn, 500);
+        }
+
+        // 2. Add Passage Briefing & 6-Version Diff/TSK buttons to Left Tools Sidebar
+        const mapsSideBtn = document.getElementById('sidebarBibleMapsBtn');
+        if (mapsSideBtn && !document.getElementById('sidebarBriefingBtn')) {
+            const bSide = document.createElement('button');
+            bSide.type = 'button';
+            bSide.id = 'sidebarBriefingBtn';
+            bSide.className = 'glass-control w-full text-teal-700 dark:text-teal-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between';
+            bSide.title = 'Open 1-Click Chapter Briefing for the current chapter';
+            bSide.innerHTML = '<span class="flex items-center space-x-2.5"><i class="fa-solid fa-compass-drafting text-teal-500 w-4 text-center"></i><span>Chapter Briefing</span></span><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300">Ch.</span>';
+            bSide.addEventListener('click', () => openPassageBriefingModal());
+            mapsSideBtn.parentNode.insertBefore(bSide, mapsSideBtn.nextSibling);
+
+            const wSide = document.createElement('button');
+            wSide.type = 'button';
+            wSide.id = 'sidebarVerseWbBtn';
+            wSide.className = 'glass-control w-full text-indigo-700 dark:text-indigo-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between';
+            wSide.title = 'Compare 6 English Versions + Treasury of Scripture Knowledge Cross-References';
+            wSide.innerHTML = '<span class="flex items-center space-x-2.5"><i class="fa-solid fa-code-compare text-indigo-500 w-4 text-center"></i><span>6-Version Diff &amp; TSK</span></span><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">Diff</span>';
+            wSide.addEventListener('click', () => openVerseWorkbenchModal());
+            bSide.parentNode.insertBefore(wSide, bSide.nextSibling);
+        }
+
+        // 3. Add "Compare 6 Versions & TSK Cross-Refs" item to Right-Click Context Menu
+        const ctxMenu = document.getElementById('contextMenu');
+        if (ctxMenu && !document.getElementById('ctxItemVerseWorkbench')) {
+            const item = document.createElement('div');
+            item.id = 'ctxItemVerseWorkbench';
+            item.className = 'ctx-item text-indigo-600 dark:text-indigo-400 font-semibold';
+            item.innerHTML = '<i class="fa-solid fa-code-compare text-xs"></i><span>Compare 6 Versions &amp; TSK Cross-Refs</span>';
+            item.addEventListener('click', () => {
+                if (typeof window.hideContextMenu === 'function') window.hideContextMenu();
+                const blk = getRightClickedOrSelectedBlock() || (typeof window.findTopVisibleVerseBlock === 'function' && window.findTopVisibleVerseBlock());
+                if (blk && blk.dataset && blk.dataset.bookNum) {
+                    openVerseWorkbenchModal(blk.dataset.bookNum, blk.dataset.chapterNum || 1, blk.dataset.verseNum || 1, blk);
+                } else {
+                    openVerseWorkbenchModal();
+                }
+            });
+            ctxMenu.insertBefore(item, ctxMenu.firstChild);
+        }
+
+        // 4. Intercept clicks on .verse-badge in #controlsOverlay so tapping `v16` opens the 6-Version Diff & TSK Workbench!
+        const overlayEl = document.getElementById('controlsOverlay');
+        if (overlayEl && !overlayEl.__lfWbIntercepted) {
+            overlayEl.__lfWbIntercepted = true;
+            overlayEl.addEventListener('click', (e) => {
+                const vb = e.target && e.target.closest && e.target.closest('.verse-badge');
+                if (!vb) return;
+                const m = String(vb.title || '').match(/^([1-3]?\s*[A-Za-z\s]+?)\s+(\d+):(\d+)/);
+                const vTextNum = parseInt(String(vb.textContent || '').replace(/[^\d]/g, ''), 10);
+                let bNum = window.currentRenderedBookNum || 1, cNum = 1, vNum = vTextNum || 1;
+                if (m) {
+                    const parsed = typeof window.parseScriptureReference === 'function' ? window.parseScriptureReference(`${m[1]} ${m[2]}:${m[3]}`) : null;
+                    if (parsed) { bNum = parsed.bookNum; cNum = parsed.chapter; vNum = parsed.startVerse; }
+                }
+                const ed = getEditor();
+                const matchedBlk = ed ? ed.querySelector(`div[data-book-num="${bNum}"][data-chapter-num="${cNum}"][data-verse-num="${vNum}"]:not(.lex-chapter-banner)`) : null;
+                e.preventDefault();
+                e.stopPropagation();
+                openVerseWorkbenchModal(bNum, cNum, vNum, matchedBlk);
+            }, true);
+        }
+    }
+
+    function bootPowerSuite() {
+        installUndoRedoHooks();
+        injectPowerSuiteControls();
+        resetUndoStackForCurrentBook();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => setTimeout(bootPowerSuite, 420));
+    } else {
+        setTimeout(bootPowerSuite, 420);
+    }
+})();
