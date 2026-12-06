@@ -1270,7 +1270,28 @@
                         </span>
                         <i class="fa-solid fa-chevron-right text-[10px] opacity-60"></i>
                     </button>
+                </div>
 
+                <!-- Devotional Section (Underneath Kudos & Credits, Before Export) -->
+                <div class="space-y-2 pt-2 border-t border-gray-300/40 dark:border-zinc-700/50">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 px-1">Devotional</div>
+                    <button type="button" id="sidebarLiturgicalPlanBtn" onclick="if(typeof openLiturgicalPlanModal==='function') openLiturgicalPlanModal();" class="glass-control w-full text-blue-800 dark:text-blue-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between cursor-pointer" title="Open WELS Christian Worship Liturgical Reading Plan Mosaic &amp; Live Daily Devotions">
+                        <span class="flex items-center space-x-2.5">
+                            <span id="sidebarLitSeasonDot" class="w-2.5 h-2.5 rounded-full shrink-0" style="background:#1d4ed8;"></span>
+                            <span>WELS Liturgical Plan</span>
+                        </span>
+                        <span id="sidebarLitSeasonBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">Church Yr</span>
+                    </button>
+                    <button type="button" onclick="if(typeof openLiturgicalPlanModal==='function') openLiturgicalPlanModal('wels_live');" class="glass-control w-full text-indigo-700 dark:text-indigo-300 text-xs font-semibold px-3.5 py-2 flex items-center justify-between cursor-pointer" title="Read Live WELS Through My Bible &amp; Daily Devotions feeds with clickable LexFlow links">
+                        <span class="flex items-center space-x-2.5">
+                            <i class="fa-solid fa-rss text-indigo-500 w-4 text-center"></i>
+                            <span>WELS Daily Feeds</span>
+                        </span>
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">Live</span>
+                    </button>
+                </div>
+
+                <div class="space-y-2 pt-2 border-t border-gray-300/40 dark:border-zinc-700/50">
                     <button onclick="exportCleanPDF()" class="glass-control w-full !bg-emerald-600/85 hover:!bg-emerald-500 text-white text-xs font-semibold px-3.5 py-2.5 flex items-center space-x-2.5 shadow" title="Export Clean PDF (Text, Indents & Subordination Lines)">
                         <i class="fa-solid fa-file-pdf w-4 text-center"></i>
                         <span>Export PDF</span>
@@ -2973,7 +2994,24 @@
                         </p>
                     </div>
 
-                    <!-- 12. Online Grammar & Layperson Pedagogy Trailblazers -->
+                    <!-- 12. WELS Christian Worship & Wartburg Project Daily Lectionary -->
+                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-blue-600 md:col-span-2">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">WELS Christian Worship, Daily Devotions &amp; The Wartburg Project</h4>
+                                <div class="text-[11px] font-semibold text-blue-700 dark:text-blue-400">Wisconsin Evangelical Lutheran Synod (WELS) &bull; Northwestern Publishing House &bull; Wartburg Project</div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <a href="https://wels.net/serving-you/bible/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 font-bold hover:bg-blue-600 hover:text-white transition">WELS &nearr;</a>
+                                <a href="https://wartburgproject.org/daily" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 font-bold hover:bg-blue-600 hover:text-white transition">Wartburg &nearr;</a>
+                            </div>
+                        </div>
+                        <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                            Liturgical church year seasons, colors, and three-year lectionary structure follow WELS <em>Christian Worship</em>, paired with live RSS feeds from WELS <em>Through My Bible in Three Years</em> and <em>WELS Daily Devotions</em> plus direct reference to the Wartburg Project Daily Lectionary.
+                        </p>
+                    </div>
+
+                    <!-- 13. Online Grammar & Layperson Pedagogy Trailblazers -->
                     <div class="glass-subpanel p-4 space-y-2 border-l-4 border-rose-500 md:col-span-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
@@ -38590,7 +38628,8 @@ function showContextMenu(x, y) {
 	<script src="./js/lexflow-fix.js"></script>
 	<script src="./js/lexflow-church-fathers.js?v=3"></script>
 	<script src="./js/lexflow-bible-maps.js?v=3"></script>
-	<script src="./js/lexflow-power-suite.js?v=2"></script>
+	<script src="./js/lexflow-power-suite.js?v=3"></script>
+	<script src="./js/lexflow-liturgical-plan.js?v=1"></script>
 
 </body>
 </html>
