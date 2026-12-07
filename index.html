@@ -1289,6 +1289,20 @@
                         </span>
                         <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">Live</span>
                     </button>
+                    <button type="button" id="sidebarHornerPlanBtn" onclick="if(typeof openHornerPlanModal==='function') openHornerPlanModal();" class="glass-control w-full text-amber-800 dark:text-amber-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between cursor-pointer" title="Open Professor Grant Horner's 10-List Bible Reading System (10 chapters/day across 10 rotating genre lists)">
+                        <span class="flex items-center space-x-2.5">
+                            <i class="fa-solid fa-layer-group text-amber-500 w-4 text-center"></i>
+                            <span>Grant Horner 10-List</span>
+                        </span>
+                        <span id="sidebarHornerDayBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">Day 1</span>
+                    </button>
+                    <button type="button" id="sidebarBible365PlanBtn" onclick="if(typeof openBible365PlanModal==='function') openBible365PlanModal();" class="glass-control w-full text-emerald-800 dark:text-emerald-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between cursor-pointer" title="Open 365-Day Through-the-Bible Reading Plan (Canonical &amp; Balanced OT+NT modes)">
+                        <span class="flex items-center space-x-2.5">
+                            <i class="fa-solid fa-calendar-check text-emerald-500 w-4 text-center"></i>
+                            <span>365-Day Bible Plan</span>
+                        </span>
+                        <span id="sidebarBible365Badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">365d</span>
+                    </button>
                 </div>
 
                 <div class="space-y-2 pt-2 border-t border-gray-300/40 dark:border-zinc-700/50">
@@ -38629,7 +38643,7 @@ function showContextMenu(x, y) {
 	<script src="./js/lexflow-church-fathers.js?v=3"></script>
 	<script src="./js/lexflow-bible-maps.js?v=3"></script>
 	<script src="./js/lexflow-power-suite.js?v=3"></script>
-	<script src="./js/lexflow-liturgical-plan.js?v=1"></script>
+	<script src="./js/lexflow-liturgical-plan.js?v=2"></script>
 
 </body>
 </html>
