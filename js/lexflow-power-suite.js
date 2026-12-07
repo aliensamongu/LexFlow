@@ -1668,10 +1668,15 @@
             if (bSel.value !== String(bNum)) bSel.value = String(bNum);
         });
 
-        // Show NT Syntax Split button automatically on New Testament books (Matthew 40 -> Revelation 66)
+        // Ensure NT Syntax Split button is always present & visible in the Quick Bar (highlighted on NT, clearly available on OT too)
+        ensureNtSplitToolbarButton();
         const ntSplitBtn = document.getElementById('lfQuickNtSplitToolbarBtn');
         if (ntSplitBtn) {
-            ntSplitBtn.style.display = bNum >= 40 ? 'inline-flex' : 'none';
+            ntSplitBtn.style.display = 'inline-flex';
+            ntSplitBtn.style.opacity = bNum >= 40 ? '1' : '0.68';
+            ntSplitBtn.title = bNum >= 40
+                ? 'Auto-split & subordinate New Testament clauses using MACULA Greek syntax trees (Editable + Undoable)'
+                : 'NT Syntax Split (for Matthew–Revelation; click to open or switch to an NT passage)';
         }
 
         // Sync prev/next book button enabled state
@@ -1754,7 +1759,7 @@
                     <button type="button" id="lfQuickVerseWbToolbarBtn" class="glass-control inline-flex items-center space-x-1.5 cursor-pointer px-2.5 py-1 text-indigo-700 dark:text-indigo-300 font-bold text-xs" title="Open 6-Version Verse Diff &amp; Treasury of Scripture Knowledge (TSK) Cross-References">
                         <i class="fa-solid fa-code-compare text-indigo-500"></i><span>Compare &amp; TSK</span>
                     </button>
-                    <button type="button" id="lfQuickNtSplitToolbarBtn" class="glass-control inline-flex items-center space-x-1.5 cursor-pointer px-2.5 py-1 text-emerald-700 dark:text-emerald-300 font-bold text-xs" style="display:none;" title="Auto-split &amp; subordinate New Testament clauses using MACULA Greek syntax trees (Editable + Undoable)">
+                    <button type="button" id="lfQuickNtSplitToolbarBtn" class="glass-control inline-flex items-center space-x-1.5 cursor-pointer px-2.5 py-1 text-emerald-700 dark:text-emerald-300 font-bold text-xs" title="Auto-split &amp; subordinate New Testament clauses using MACULA Greek syntax trees (Editable + Undoable)">
                         <i class="fa-solid fa-diagram-next text-emerald-500"></i><span>NT Syntax Split</span>
                     </button>
                 </div>
@@ -1888,6 +1893,17 @@
             wSide.innerHTML = '<span class="flex items-center space-x-2.5"><i class="fa-solid fa-code-compare text-indigo-500 w-4 text-center"></i><span>6-Version Diff &amp; TSK</span></span><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">Diff</span>';
             wSide.addEventListener('click', () => openVerseWorkbenchModal());
             bSide.parentNode.insertBefore(wSide, bSide.nextSibling);
+
+            if (!document.getElementById('sidebarNtSyntaxSplitBtn')) {
+                const ntSide = document.createElement('button');
+                ntSide.type = 'button';
+                ntSide.id = 'sidebarNtSyntaxSplitBtn';
+                ntSide.className = 'glass-control w-full text-emerald-700 dark:text-emerald-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between cursor-pointer';
+                ntSide.title = 'Auto-split & subordinate New Testament clauses using MACULA Greek syntax trees';
+                ntSide.innerHTML = '<span class="flex items-center space-x-2.5"><i class="fa-solid fa-diagram-next text-emerald-500 w-4 text-center"></i><span>NT Syntax Split</span></span><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">NT</span>';
+                ntSide.addEventListener('click', () => openNtSyntaxSplitModal());
+                wSide.parentNode.insertBefore(ntSide, wSide.nextSibling);
+            }
         }
 
         // 3. Add "Compare 6 Versions & TSK Cross-Refs" item to Right-Click Context Menu
@@ -3820,6 +3836,49 @@
     window.openNtSyntaxSplitModal = openNtSyntaxSplitModal;
     window.closeNtSyntaxSplitModal = closeNtSyntaxSplitModal;
 
+    function ensureNtSplitToolbarButton() {
+        const leftSlot = document.getElementById('lfPowerBarLeft');
+        if (!leftSlot) return null;
+        let btn = document.getElementById('lfQuickNtSplitToolbarBtn');
+        if (!btn) {
+            btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'lfQuickNtSplitToolbarBtn';
+            btn.className = 'glass-control inline-flex items-center space-x-1.5 cursor-pointer px-2.5 py-1 text-emerald-700 dark:text-emerald-300 font-bold text-xs';
+            btn.title = 'Auto-split & subordinate New Testament clauses using MACULA Greek syntax trees (Editable + Undoable)';
+            btn.innerHTML = '<i class="fa-solid fa-diagram-next text-emerald-500"></i><span>NT Syntax Split</span>';
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openNtSyntaxSplitModal();
+            });
+            const wbBtn = document.getElementById('lfQuickVerseWbToolbarBtn');
+            if (wbBtn && wbBtn.parentElement === leftSlot) {
+                leftSlot.insertBefore(btn, wbBtn.nextSibling);
+            } else {
+                leftSlot.appendChild(btn);
+            }
+        } else if (btn.parentElement !== leftSlot) {
+            const wbBtn = document.getElementById('lfQuickVerseWbToolbarBtn');
+            if (wbBtn && wbBtn.parentElement === leftSlot) {
+                leftSlot.insertBefore(btn, wbBtn.nextSibling);
+            } else {
+                leftSlot.appendChild(btn);
+            }
+        }
+        btn.style.display = 'inline-flex';
+        if (leftSlot && !leftSlot.__lfNtSplitGuard && typeof MutationObserver !== 'undefined') {
+            leftSlot.__lfNtSplitGuard = true;
+            const guardMo = new MutationObserver(() => {
+                if (!document.getElementById('lfQuickNtSplitToolbarBtn')) {
+                    ensureNtSplitToolbarButton();
+                }
+            });
+            guardMo.observe(leftSlot, { childList: true });
+        }
+        return btn;
+    }
+
     // Wire Study Dock `Brief` tab (injects `NT Syntax Split` right beside `Cantillation Split`!) & upgrade `Tools -> Auto-Split Clauses` for NT
     function installNtSyntaxSplitEntryPoints() {
         // 1. Upgrade Tools -> Auto-Split Clauses so NT books launch NT Syntax Split Studio while OT keeps existing behavior
@@ -3887,10 +3946,20 @@
     function bootPowerSuite() {
         installUndoRedoHooks();
         injectPowerSuiteControls();
+        ensureNtSplitToolbarButton();
         resetUndoStackForCurrentBook();
         initPhoneUnifiedSwipeBar();
         initCursorWordParallelDot();
         installNtSyntaxSplitEntryPoints();
+        setTimeout(() => {
+            injectPowerSuiteControls();
+            ensureNtSplitToolbarButton();
+            populateLiveChapterSelectForRenderedBook();
+        }, 900);
+        setTimeout(() => {
+            ensureNtSplitToolbarButton();
+            populateLiveChapterSelectForRenderedBook();
+        }, 2000);
     }
 
     if (document.readyState === 'loading') {
