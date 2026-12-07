@@ -1611,38 +1611,111 @@
     }
     window.stepVisibleChapterInWorkspace = stepVisibleChapterInWorkspace;
 
+    function buildAll66BooksOptionsHtml() {
+        const opts = [];
+        for (let b = 1; b <= 66; b++) {
+            opts.push(`<option value="${b}">${escapeHtml(BOOK_NAMES[b])}</option>`);
+        }
+        return opts.join('');
+    }
+
+    function switchToBookFromPowerBar(targetBookNum) {
+        const bNum = parseInt(targetBookNum, 10);
+        if (!bNum || bNum < 1 || bNum > 66) return;
+        if (typeof window.lfAllowExplicitNavigation === 'function') window.lfAllowExplicitNavigation(4500);
+        if (typeof window.switchToBibleBook === 'function') {
+            window.switchToBibleBook(bNum, 1, 1);
+        } else if (typeof window.scrollToPassageInDocument === 'function') {
+            window.scrollToPassageInDocument({ bookNum: bNum, chapter: 1, startVerse: 1, endVerse: 1 }, false);
+        }
+        setTimeout(() => {
+            populateLiveChapterSelectForRenderedBook();
+            syncLiveChapterSelectorUI(bNum, 1);
+            const ed = getEditor();
+            const banner = ed && ed.querySelector(`.lex-chapter-banner[data-book-num="${bNum}"][data-chapter-num="1"]`);
+            if (banner) scrollTargetBelowStickyBars(banner);
+        }, 70);
+    }
+
+    function stepBookFromPowerBar(delta) {
+        const curBook = parseInt(window.currentRenderedBookNum || getActiveVisibleRef().bookNum || '1', 10) || 1;
+        const nextBook = curBook + delta;
+        if (nextBook < 1 || nextBook > 66) return;
+        if (typeof window.stepRenderedBibleBook === 'function') {
+            window.stepRenderedBibleBook(delta);
+            setTimeout(() => {
+                populateLiveChapterSelectForRenderedBook();
+                syncLiveChapterSelectorUI(window.currentRenderedBookNum || nextBook, 1);
+            }, 80);
+        } else {
+            switchToBookFromPowerBar(nextBook);
+        }
+    }
+
     function populateLiveChapterSelectForRenderedBook() {
-        const sel = document.getElementById('lfQuickChapterSelect');
         const ed = getEditor();
-        if (!sel || !ed) return;
+        if (!ed) return;
         const banners = Array.from(ed.querySelectorAll(':scope > .lex-chapter-banner'));
         if (!banners.length) return;
         const bNum = parseInt(banners[0].dataset.bookNum || '1', 10);
         const sig = `${bNum}_${banners.length}`;
-        if (sel.dataset.bookSig !== sig) {
-            sel.dataset.bookSig = sig;
-            const bName = BOOK_NAMES[bNum] || banners[0].dataset.bookName || 'Ch.';
-            sel.innerHTML = banners.map((b) => {
-                const c = parseInt(b.dataset.chapterNum || '1', 10);
-                return `<option value="${c}">${escapeHtml(bName)} ${c}</option>`;
-            }).join('');
+
+        // Sync both 66-book dropdowns (Quick Bar + Collapsed Phone Strip)
+        ['lfQuickTopBookSelect', 'lfPhoneBookSelect'].forEach((id) => {
+            const bSel = document.getElementById(id);
+            if (!bSel) return;
+            if (bSel.options.length < 66) bSel.innerHTML = buildAll66BooksOptionsHtml();
+            if (bSel.value !== String(bNum)) bSel.value = String(bNum);
+        });
+
+        // Sync prev/next book button enabled state
+        const prevBkBtn = document.getElementById('lfQuickPrevBookBtn');
+        const nextBkBtn = document.getElementById('lfQuickNextBookBtn');
+        if (prevBkBtn) {
+            prevBkBtn.disabled = bNum <= 1;
+            prevBkBtn.style.opacity = bNum <= 1 ? '0.4' : '1';
         }
+        if (nextBkBtn) {
+            nextBkBtn.disabled = bNum >= 66;
+            nextBkBtn.style.opacity = bNum >= 66 ? '0.4' : '1';
+        }
+
+        // Sync both chapter dropdowns (Quick Bar + Collapsed Phone Strip)
         const ref = getActiveVisibleRef();
-        if (ref && ref.bookNum === bNum) {
-            sel.value = String(ref.chapter);
-        }
+        ['lfQuickChapterSelect', 'lfPhoneChapterSelect'].forEach((id) => {
+            const sel = document.getElementById(id);
+            if (!sel) return;
+            if (sel.dataset.bookSig !== sig) {
+                sel.dataset.bookSig = sig;
+                sel.innerHTML = banners.map((b) => {
+                    const c = parseInt(b.dataset.chapterNum || '1', 10);
+                    return `<option value="${c}">Ch ${c}</option>`;
+                }).join('');
+            }
+            if (ref && ref.bookNum === bNum) {
+                sel.value = String(ref.chapter);
+            }
+        });
     }
 
     function syncLiveChapterSelectorUI(explicitBookNum = null, explicitChapNum = null) {
-        const sel = document.getElementById('lfQuickChapterSelect');
-        if (!sel) return;
         populateLiveChapterSelectForRenderedBook();
         const ref = (explicitBookNum && explicitChapNum)
             ? { bookNum: explicitBookNum, chapter: explicitChapNum }
             : getActiveVisibleRef();
-        if (ref && ref.chapter && sel.value !== String(ref.chapter)) {
-            sel.value = String(ref.chapter);
-        }
+        if (!ref) return;
+        ['lfQuickTopBookSelect', 'lfPhoneBookSelect'].forEach((id) => {
+            const bSel = document.getElementById(id);
+            if (bSel && ref.bookNum && bSel.value !== String(ref.bookNum)) {
+                bSel.value = String(ref.bookNum);
+            }
+        });
+        ['lfQuickChapterSelect', 'lfPhoneChapterSelect'].forEach((id) => {
+            const cSel = document.getElementById(id);
+            if (cSel && ref.chapter && cSel.value !== String(ref.chapter)) {
+                cSel.value = String(ref.chapter);
+            }
+        });
     }
 
     function syncStickyBarTopOffset() {
@@ -1683,16 +1756,26 @@
                     <button type="button" id="lfPhrasingRedoBtn" class="glass-control lf-undo-btn px-2 py-1 text-gray-700 dark:text-gray-200 font-bold text-xs cursor-pointer" disabled title="Redo Phrasing (⌘/Ctrl+Shift+Z)">
                         <i class="fa-solid fa-rotate-right"></i>
                     </button>
-                    <span style="width:1px;height:16px;background:rgba(148,163,184,0.35);margin:0 2px;"></span>
-                    <button type="button" id="lfQuickPrevChapBtn" class="glass-control px-2 py-1 text-indigo-700 dark:text-indigo-300 font-bold text-xs cursor-pointer" title="Jump to Previous Chapter">
-                        &larr; Prev Ch
-                    </button>
-                    <select id="lfQuickChapterSelect" class="glass-control px-2 py-1 text-xs font-bold text-gray-800 dark:text-gray-100 outline-none cursor-pointer" title="Jump directly to any chapter in this book">
-                        <option value="1">Chapter 1</option>
-                    </select>
-                    <button type="button" id="lfQuickNextChapBtn" class="glass-control px-2 py-1 text-indigo-700 dark:text-indigo-300 font-bold text-xs cursor-pointer" title="Jump to Next Chapter">
-                        Next Ch &rarr;
-                    </button>
+                    <span style="width:1px;height:16px;background:rgba(148,163,184,0.35);margin:0 1px;"></span>
+                    <div style="display:inline-flex;align-items:center;gap:3px;">
+                        <button type="button" id="lfQuickPrevBookBtn" class="glass-control px-2 py-1 text-sky-700 dark:text-sky-300 font-bold text-xs cursor-pointer" title="Previous Book">&laquo;</button>
+                        <select id="lfQuickTopBookSelect" class="glass-control px-2 py-1 text-xs font-bold text-gray-800 dark:text-gray-100 outline-none cursor-pointer" style="max-width:138px;" title="Jump directly to any of the 66 books of the Bible">
+                            <option value="1">Genesis</option>
+                        </select>
+                        <button type="button" id="lfQuickNextBookBtn" class="glass-control px-2 py-1 text-sky-700 dark:text-sky-300 font-bold text-xs cursor-pointer" title="Next Book">&raquo;</button>
+                    </div>
+                    <span style="width:1px;height:16px;background:rgba(148,163,184,0.35);margin:0 1px;"></span>
+                    <div style="display:inline-flex;align-items:center;gap:3px;">
+                        <button type="button" id="lfQuickPrevChapBtn" class="glass-control px-2 py-1 text-indigo-700 dark:text-indigo-300 font-bold text-xs cursor-pointer" title="Jump to Previous Chapter">
+                            &larr; Ch
+                        </button>
+                        <select id="lfQuickChapterSelect" class="glass-control px-2 py-1 text-xs font-bold text-gray-800 dark:text-gray-100 outline-none cursor-pointer" title="Jump directly to any chapter in this book">
+                            <option value="1">Ch 1</option>
+                        </select>
+                        <button type="button" id="lfQuickNextChapBtn" class="glass-control px-2 py-1 text-indigo-700 dark:text-indigo-300 font-bold text-xs cursor-pointer" title="Jump to Next Chapter">
+                            Ch &rarr;
+                        </button>
+                    </div>
                 </div>
             `;
 
@@ -1746,6 +1829,12 @@
             bar.querySelector('#lfPhrasingUndoBtn').addEventListener('click', (e) => { e.preventDefault(); performPhrasingUndo(); });
             bar.querySelector('#lfPhrasingRedoBtn').addEventListener('mousedown', (e) => e.preventDefault());
             bar.querySelector('#lfPhrasingRedoBtn').addEventListener('click', (e) => { e.preventDefault(); performPhrasingRedo(); });
+            bar.querySelector('#lfQuickPrevBookBtn').addEventListener('click', (e) => { e.preventDefault(); stepBookFromPowerBar(-1); });
+            bar.querySelector('#lfQuickNextBookBtn').addEventListener('click', (e) => { e.preventDefault(); stepBookFromPowerBar(1); });
+            bar.querySelector('#lfQuickTopBookSelect').addEventListener('change', (e) => {
+                const targetBook = parseInt(e.target.value, 10) || 1;
+                switchToBookFromPowerBar(targetBook);
+            });
             bar.querySelector('#lfQuickPrevChapBtn').addEventListener('click', (e) => { e.preventDefault(); stepVisibleChapterInWorkspace(-1); });
             bar.querySelector('#lfQuickNextChapBtn').addEventListener('click', (e) => { e.preventDefault(); stepVisibleChapterInWorkspace(1); });
             bar.querySelector('#lfQuickChapterSelect').addEventListener('change', (e) => {
@@ -1964,6 +2053,11 @@
                     background: #94a3b8;
                     margin: 2px auto 0 auto;
                 }
+                html.dark #lfPhoneBookSelect,
+                html.dark #lfPhoneChapterSelect {
+                    color: #e0e7ff !important;
+                    background: rgba(30, 41, 59, 0.85) !important;
+                }
             }
 
             /* =================================================================
@@ -2035,11 +2129,7 @@
     let phoneBarsCollapsed = true;
 
     function updatePhoneUnifiedChapterLabel() {
-        const lbl = document.getElementById('lfPhoneBarChapterLabel');
-        if (!lbl) return;
-        const ref = getActiveVisibleRef();
-        const bName = BOOK_NAMES[ref.bookNum] || 'Bible';
-        lbl.textContent = `${bName} ${ref.chapter}`;
+        syncLiveChapterSelectorUI();
     }
 
     function setPhoneUnifiedBarsCollapsed(collapsed) {
@@ -2083,20 +2173,24 @@
     function initPhoneUnifiedSwipeBar() {
         ensureMobilePhoneAndCursorStyles();
 
-        // 1. Slim top bar (visible ONLY on phone when collapsed)
+        // 1. Slim top bar (visible ONLY on phone when collapsed) with 1-tap 66-Book & Chapter pickers!
         if (!document.getElementById('lfPhoneUnifiedHandleBar')) {
             const topBar = document.createElement('div');
             topBar.id = 'lfPhoneUnifiedHandleBar';
             topBar.innerHTML = `
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
-                    <div style="display:flex;align-items:center;gap:7px;min-width:0;">
-                        <button type="button" id="lfPhoneQuickToolsBtn" style="border:1px solid rgba(148,163,184,0.45);background:rgba(241,245,249,0.85);color:#334155;width:30px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;" title="Open Tools Sidebar">
-                            <i class="fa-solid fa-bars text-xs"></i>
-                        </button>
-                        <strong style="font-size:13px;color:#1e293b;white-space:nowrap;" class="dark:!text-white">Lex<span style="color:#4f46e5;">Flow</span></strong>
-                        <span id="lfPhoneBarChapterLabel" style="padding:1px 8px;border-radius:999px;font-size:11px;font-weight:800;background:#e0e7ff;color:#3730a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Genesis 1</span>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;">
+                    <button type="button" id="lfPhoneQuickToolsBtn" style="border:1px solid rgba(148,163,184,0.45);background:rgba(241,245,249,0.85);color:#334155;width:30px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;" title="Open Tools Sidebar">
+                        <i class="fa-solid fa-bars text-xs"></i>
+                    </button>
+                    <div style="display:flex;align-items:center;gap:4px;flex:1;min-width:0;justify-content:center;">
+                        <select id="lfPhoneBookSelect" class="glass-control" style="padding:3px 6px;font-size:11.5px;font-weight:800;color:#1e3a8a;max-width:136px;min-width:78px;flex:1 1 auto;outline:none;cursor:pointer;" title="Switch Bible Book">
+                            ${buildAll66BooksOptionsHtml()}
+                        </select>
+                        <select id="lfPhoneChapterSelect" class="glass-control" style="padding:3px 5px;font-size:11.5px;font-weight:800;color:#4338ca;width:62px;flex-shrink:0;outline:none;cursor:pointer;" title="Switch Chapter">
+                            <option value="1">Ch 1</option>
+                        </select>
                     </div>
-                    <button type="button" id="lfPhoneExpandBtn" style="border:1px solid rgba(99,102,241,0.35);background:rgba(238,242,255,0.9);color:#4338ca;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;">
+                    <button type="button" id="lfPhoneExpandBtn" style="border:1px solid rgba(99,102,241,0.35);background:rgba(238,242,255,0.9);color:#4338ca;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800;display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;flex-shrink:0;">
                         <span>Controls</span>
                         <i class="fa-solid fa-chevron-down text-[10px]"></i>
                     </button>
@@ -2109,15 +2203,30 @@
                 e.stopPropagation();
                 if (typeof window.toggleToolsSidebar === 'function') window.toggleToolsSidebar();
             });
+            const pBookSel = topBar.querySelector('#lfPhoneBookSelect');
+            const pChapSel = topBar.querySelector('#lfPhoneChapterSelect');
+            [pBookSel, pChapSel].forEach((sel) => {
+                sel.addEventListener('click', (e) => e.stopPropagation());
+                sel.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+            });
+            pBookSel.addEventListener('change', (e) => {
+                const targetBook = parseInt(e.target.value, 10) || 1;
+                switchToBookFromPowerBar(targetBook);
+            });
+            pChapSel.addEventListener('change', (e) => {
+                const targetChap = parseInt(e.target.value, 10) || 1;
+                jumpToChapterInCurrentBook(window.currentRenderedBookNum || 1, targetChap);
+            });
             topBar.querySelector('#lfPhoneExpandBtn').addEventListener('click', (e) => {
                 e.stopPropagation();
                 setPhoneUnifiedBarsCollapsed(false);
             });
             topBar.addEventListener('click', (e) => {
-                if (e.target.closest('#lfPhoneQuickToolsBtn')) return;
+                if (e.target.closest('#lfPhoneQuickToolsBtn, #lfPhoneBookSelect, #lfPhoneChapterSelect')) return;
                 setPhoneUnifiedBarsCollapsed(false);
             });
             attachVerticalSwipe(topBar, 'down', () => setPhoneUnifiedBarsCollapsed(false));
+            setTimeout(populateLiveChapterSelectForRenderedBook, 320);
         }
 
         // 2. Single Swipe-Up Bar placed right beneath #lfPowerQuickBar (visible ONLY on phone when expanded)
