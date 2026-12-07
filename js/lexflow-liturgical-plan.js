@@ -735,10 +735,16 @@
             .replace(/\bSong of Songs\b/gi, 'Song of Solomon')
             .replace(/\bPsalm\s+/gi, 'Psalms ');
 
-        // Handle multi-chapter ranges like "Isaiah 52:13-53:12" -> jump cleanly to start chapter & verse "Isaiah 52:13-50"
+        // Handle multi-chapter verse ranges like "Isaiah 52:13-53:12" -> jump cleanly to start chapter & verse
         const multiChap = cleaned.match(/^(.+?)\s+(\d+):(\d+)\s*-\s*\d+:\d+$/);
         if (multiChap) {
             cleaned = `${multiChap[1]} ${multiChap[2]}:${multiChap[3]}-200`;
+        } else {
+            // Handle chapter-only ranges like "Genesis 1-3" -> jump cleanly to start chapter ("Genesis 1")
+            const chapRange = cleaned.match(/^([1-3]?\s*[A-Za-z][A-Za-z\s\.]+?)\s+(\d+)\s*-\s*\d+$/);
+            if (chapRange) {
+                cleaned = `${chapRange[1].trim()} ${chapRange[2]}`;
+            }
         }
 
         if (typeof window.parseScriptureReference === 'function') {
@@ -753,6 +759,8 @@
         if (!res || !res.parsed) return;
 
         closeLiturgicalPlanModal();
+        if (typeof closeHornerPlanModal === 'function') closeHornerPlanModal();
+        if (typeof closeBible365PlanModal === 'function') closeBible365PlanModal();
         const inp = document.getElementById('passageRefInput');
         if (inp) inp.value = String(refStr || '').trim();
 
@@ -1357,9 +1365,902 @@
     window.closeLiturgicalPlanModal = closeLiturgicalPlanModal;
 
     /* =========================================================================
-       9. SIDEBAR LIVE SEASON BADGE HYDRATION (INSIDE 'DEVOTIONAL' SECTION)
+       9. COMPLETE 66-BOOK CHAPTER INDEX (1,189 CHAPTERS) FOR READING PLANS
        ========================================================================= */
-    function hydrateDevotionalSidebarBadge() {
+    const CANON_BOOKS = [
+        { name: 'Genesis', ch: 50, sec: 'pentateuch' }, { name: 'Exodus', ch: 40, sec: 'pentateuch' },
+        { name: 'Leviticus', ch: 27, sec: 'pentateuch' }, { name: 'Numbers', ch: 36, sec: 'pentateuch' },
+        { name: 'Deuteronomy', ch: 34, sec: 'pentateuch' },
+        { name: 'Joshua', ch: 24, sec: 'history' }, { name: 'Judges', ch: 21, sec: 'history' },
+        { name: 'Ruth', ch: 4, sec: 'history' }, { name: '1 Samuel', ch: 31, sec: 'history' },
+        { name: '2 Samuel', ch: 24, sec: 'history' }, { name: '1 Kings', ch: 22, sec: 'history' },
+        { name: '2 Kings', ch: 25, sec: 'history' }, { name: '1 Chronicles', ch: 29, sec: 'history' },
+        { name: '2 Chronicles', ch: 36, sec: 'history' }, { name: 'Ezra', ch: 10, sec: 'history' },
+        { name: 'Nehemiah', ch: 13, sec: 'history' }, { name: 'Esther', ch: 10, sec: 'history' },
+        { name: 'Job', ch: 42, sec: 'poetry' }, { name: 'Psalms', ch: 150, sec: 'poetry' },
+        { name: 'Proverbs', ch: 31, sec: 'poetry' }, { name: 'Ecclesiastes', ch: 12, sec: 'poetry' },
+        { name: 'Song of Solomon', ch: 8, sec: 'poetry' },
+        { name: 'Isaiah', ch: 66, sec: 'major' }, { name: 'Jeremiah', ch: 52, sec: 'major' },
+        { name: 'Lamentations', ch: 5, sec: 'major' }, { name: 'Ezekiel', ch: 48, sec: 'major' },
+        { name: 'Daniel', ch: 12, sec: 'major' },
+        { name: 'Hosea', ch: 14, sec: 'minor' }, { name: 'Joel', ch: 3, sec: 'minor' },
+        { name: 'Amos', ch: 9, sec: 'minor' }, { name: 'Obadiah', ch: 1, sec: 'minor' },
+        { name: 'Jonah', ch: 4, sec: 'minor' }, { name: 'Micah', ch: 7, sec: 'minor' },
+        { name: 'Nahum', ch: 3, sec: 'minor' }, { name: 'Habakkuk', ch: 3, sec: 'minor' },
+        { name: 'Zephaniah', ch: 3, sec: 'minor' }, { name: 'Haggai', ch: 2, sec: 'minor' },
+        { name: 'Zechariah', ch: 14, sec: 'minor' }, { name: 'Malachi', ch: 4, sec: 'minor' },
+        { name: 'Matthew', ch: 28, sec: 'gospels' }, { name: 'Mark', ch: 16, sec: 'gospels' },
+        { name: 'Luke', ch: 24, sec: 'gospels' }, { name: 'John', ch: 21, sec: 'gospels' },
+        { name: 'Acts', ch: 28, sec: 'gospels' },
+        { name: 'Romans', ch: 16, sec: 'paul' }, { name: '1 Corinthians', ch: 16, sec: 'paul' },
+        { name: '2 Corinthians', ch: 13, sec: 'paul' }, { name: 'Galatians', ch: 6, sec: 'paul' },
+        { name: 'Ephesians', ch: 6, sec: 'paul' }, { name: 'Philippians', ch: 4, sec: 'paul' },
+        { name: 'Colossians', ch: 4, sec: 'paul' }, { name: '1 Thessalonians', ch: 5, sec: 'paul' },
+        { name: '2 Thessalonians', ch: 3, sec: 'paul' }, { name: '1 Timothy', ch: 6, sec: 'paul' },
+        { name: '2 Timothy', ch: 4, sec: 'paul' }, { name: 'Titus', ch: 3, sec: 'paul' },
+        { name: 'Philemon', ch: 1, sec: 'paul' },
+        { name: 'Hebrews', ch: 13, sec: 'general' }, { name: 'James', ch: 5, sec: 'general' },
+        { name: '1 Peter', ch: 5, sec: 'general' }, { name: '2 Peter', ch: 3, sec: 'general' },
+        { name: '1 John', ch: 5, sec: 'general' }, { name: '2 John', ch: 1, sec: 'general' },
+        { name: '3 John', ch: 1, sec: 'general' }, { name: 'Jude', ch: 1, sec: 'general' },
+        { name: 'Revelation', ch: 22, sec: 'general' }
+    ];
+    const CANON_CH_MAP = Object.fromEntries(CANON_BOOKS.map((b) => [b.name, b.ch]));
+
+    function expandBookListToChapters(bookNames) {
+        const list = [];
+        bookNames.forEach((bName) => {
+            const total = CANON_CH_MAP[bName] || 1;
+            for (let c = 1; c <= total; c++) {
+                list.push({ book: bName, ch: c, ref: `${bName} ${c}` });
+            }
+        });
+        return list;
+    }
+
+    function collapseChaptersToRanges(chapterItems) {
+        if (!chapterItems || !chapterItems.length) return [];
+        const groups = [];
+        chapterItems.forEach((item) => {
+            const last = groups[groups.length - 1];
+            if (last && last.book === item.book && last.endCh + 1 === item.ch) {
+                last.endCh = item.ch;
+            } else {
+                groups.push({ book: item.book, startCh: item.ch, endCh: item.ch, sec: item.sec || '' });
+            }
+        });
+        return groups.map((g) => ({
+            book: g.book,
+            startCh: g.startCh,
+            endCh: g.endCh,
+            sec: g.sec,
+            ref: g.startCh === g.endCh ? `${g.book} ${g.startCh}` : `${g.book} ${g.startCh}-${g.endCh}`
+        }));
+    }
+
+    /* =========================================================================
+       10. PROFESSOR GRANT HORNER'S 10-LIST BIBLE READING SYSTEM
+       ========================================================================= */
+    const HORNER_STORAGE_KEY = 'lexflow_grant_horner_state_v1';
+    const HORNER_LISTS = [
+        { id: 1,  name: 'Gospels',        short: 'List 1 · Gospels',      books: ['Matthew', 'Mark', 'Luke', 'John'],
+          bg: 'linear-gradient(135deg, #be123c, #881337)', solid: '#be123c', border: '#fda4af' },
+        { id: 2,  name: 'Pentateuch',     short: 'List 2 · Pentateuch',   books: ['Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy'],
+          bg: 'linear-gradient(135deg, #4338ca, #312e81)', solid: '#4338ca', border: '#a5b4fc' },
+        { id: 3,  name: 'Epistles I',     short: 'List 3 · Epistles I',   books: ['Romans', '1 Corinthians', '2 Corinthians', 'Galatians', 'Ephesians', 'Philippians', 'Colossians', 'Hebrews'],
+          bg: 'linear-gradient(135deg, #1d4ed8, #1e3a8a)', solid: '#1d4ed8', border: '#93c5fd' },
+        { id: 4,  name: 'Epistles II',    short: 'List 4 · Epistles II',  books: ['1 Thessalonians', '2 Thessalonians', '1 Timothy', '2 Timothy', 'Titus', 'Philemon', 'James', '1 Peter', '2 Peter', '1 John', '2 John', '3 John', 'Jude', 'Revelation'],
+          bg: 'linear-gradient(135deg, #7c3aed, #4c1d95)', solid: '#7c3aed', border: '#ddd6fe' },
+        { id: 5,  name: 'Wisdom',         short: 'List 5 · Wisdom',       books: ['Job', 'Ecclesiastes', 'Song of Solomon'],
+          bg: 'linear-gradient(135deg, #d97706, #92400e)', solid: '#d97706', border: '#fde68a' },
+        { id: 6,  name: 'Psalms',         short: 'List 6 · Psalms',       books: ['Psalms'],
+          bg: 'linear-gradient(135deg, #0d9488, #115e59)', solid: '#0d9488', border: '#99f6e4' },
+        { id: 7,  name: 'Proverbs',       short: 'List 7 · Proverbs',     books: ['Proverbs'],
+          bg: 'linear-gradient(135deg, #ea580c, #9a3412)', solid: '#ea580c', border: '#fed7aa' },
+        { id: 8,  name: 'OT History',     short: 'List 8 · OT History',   books: ['Joshua', 'Judges', 'Ruth', '1 Samuel', '2 Samuel', '1 Kings', '2 Kings', '1 Chronicles', '2 Chronicles', 'Ezra', 'Nehemiah', 'Esther'],
+          bg: 'linear-gradient(135deg, #059669, #065f46)', solid: '#059669', border: '#6ee7b7' },
+        { id: 9,  name: 'Prophets',       short: 'List 9 · Prophets',     books: ['Isaiah', 'Jeremiah', 'Lamentations', 'Ezekiel', 'Daniel', 'Hosea', 'Joel', 'Amos', 'Obadiah', 'Jonah', 'Micah', 'Nahum', 'Habakkuk', 'Zephaniah', 'Haggai', 'Zechariah', 'Malachi'],
+          bg: 'linear-gradient(135deg, #9f1239, #4c0519)', solid: '#9f1239', border: '#fecdd3' },
+        { id: 10, name: 'Acts',           short: 'List 10 · Acts',        books: ['Acts'],
+          bg: 'linear-gradient(135deg, #0284c7, #075985)', solid: '#0284c7', border: '#bae6fd' }
+    ].map((l) => {
+        const chapters = expandBookListToChapters(l.books);
+        return { ...l, chapters, total: chapters.length };
+    });
+
+    function loadHornerState() {
+        try {
+            const raw = localStorage.getItem(HORNER_STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed.currentDay === 'number') return parsed;
+            }
+        } catch (e) {}
+        return { currentDay: 1, checkedByDay: {}, selectedListId: '__all__' };
+    }
+
+    function saveHornerState(st) {
+        try { localStorage.setItem(HORNER_STORAGE_KEY, JSON.stringify(st)); } catch (e) {}
+        hydrateDevotionalSidebarBadges();
+    }
+
+    let hornerState = loadHornerState();
+
+    function getHornerReadingForListOnDay(listObj, dayNum) {
+        const zeroIdx = Math.max(0, dayNum - 1);
+        const pos = zeroIdx % listObj.total;
+        const cycle = Math.floor(zeroIdx / listObj.total) + 1;
+        return {
+            chapterObj: listObj.chapters[pos],
+            posInCycle: pos + 1,
+            cycle
+        };
+    }
+
+    function ensureHornerModalDom() {
+        let modal = document.getElementById('hornerPlanModal');
+        if (modal) return modal;
+
+        const html = `
+            <div id="hornerPlanModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 hidden" style="z-index:2147483569;">
+                <div class="glass-panel w-full max-w-6xl h-[92vh] flex flex-col relative overflow-hidden">
+                    <!-- Header -->
+                    <div class="px-5 py-3.5 bg-gradient-to-r from-amber-50/95 via-white/95 to-indigo-50/95 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-800 border-b border-indigo-200/80 dark:border-zinc-700 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                        <div class="flex items-center space-x-3">
+                            <div class="p-2 rounded-xl text-white shadow-sm" style="background: linear-gradient(135deg, #d97706, #4338ca);">
+                                <i class="fa-solid fa-layer-group text-sm"></i>
+                            </div>
+                            <div>
+                                <div class="flex items-center flex-wrap gap-2">
+                                    <h3 class="text-base font-bold text-gray-900 dark:text-white">Professor Grant Horner&rsquo;s 10-List Reading System</h3>
+                                    <span id="hornerDayBadge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">Day 1</span>
+                                    <span id="hornerTodayCountBadge" class="px-2 py-0.5 text-[11px] font-mono font-bold rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">0/10 chapters</span>
+                                </div>
+                                <p class="text-xs text-gray-600 dark:text-gray-300 mt-0.5">10 chapters/day across 10 rotating genre lists (never repeats the exact same combination!) &bull; Click any chapter to jump straight into LexFlow</p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center flex-wrap gap-1.5">
+                            <button type="button" id="hornerPrevDayBtn" class="glass-control px-2.5 py-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer">&larr; Prev Day</button>
+                            <div class="flex items-center bg-white/90 dark:bg-zinc-800 rounded-xl px-2 py-1 border border-gray-300 dark:border-zinc-700 space-x-1">
+                                <span class="text-[11px] font-bold text-gray-500">Day</span>
+                                <input type="number" id="hornerDayJumpInput" min="1" max="9999" value="1" class="select-text w-14 bg-transparent text-xs font-mono font-bold text-gray-900 dark:text-white outline-none text-center">
+                                <button type="button" id="hornerDayJumpGoBtn" class="px-2 py-0.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold cursor-pointer">Go</button>
+                            </div>
+                            <button type="button" id="hornerNextDayBtn" class="glass-control px-2.5 py-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer">Next Day &rarr;</button>
+                            <button type="button" id="hornerCloseBtn" class="text-gray-400 hover:text-red-500 dark:hover:text-gray-200 text-lg font-bold px-2 py-0.5 rounded transition cursor-pointer" title="Close (Esc)">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Scrollable Body -->
+                    <div class="flex-1 p-4 sm:p-5 overflow-y-auto custom-scrollbar space-y-4 bg-gray-50/70 dark:bg-zinc-900/70">
+                        <div id="hornerMosaicContainer" class="p-4 rounded-2xl bg-white/95 dark:bg-zinc-800/95 border border-gray-200/90 dark:border-zinc-700 shadow-sm space-y-3"></div>
+                        <div id="hornerReadingsContainer" class="space-y-2.5"></div>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', html);
+        modal = document.getElementById('hornerPlanModal');
+
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeHornerPlanModal(); });
+        modal.querySelector('#hornerCloseBtn').addEventListener('click', closeHornerPlanModal);
+        modal.querySelector('#hornerPrevDayBtn').addEventListener('click', () => {
+            hornerState.currentDay = Math.max(1, (hornerState.currentDay || 1) - 1);
+            saveHornerState(hornerState);
+            renderHornerModalUI();
+        });
+        modal.querySelector('#hornerNextDayBtn').addEventListener('click', () => {
+            hornerState.currentDay = (hornerState.currentDay || 1) + 1;
+            saveHornerState(hornerState);
+            renderHornerModalUI();
+        });
+        const jumpFn = () => {
+            const v = parseInt(modal.querySelector('#hornerDayJumpInput').value, 10);
+            if (v && v >= 1) {
+                hornerState.currentDay = v;
+                saveHornerState(hornerState);
+                renderHornerModalUI();
+            }
+        };
+        modal.querySelector('#hornerDayJumpGoBtn').addEventListener('click', jumpFn);
+        modal.querySelector('#hornerDayJumpInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); jumpFn(); }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) closeHornerPlanModal();
+        });
+
+        return modal;
+    }
+
+    window.selectHornerListSlice = function (listKey) {
+        hornerState.selectedListId = listKey;
+        renderHornerModalUI();
+    };
+
+    window.toggleHornerListChecked = function (listId) {
+        const dKey = String(hornerState.currentDay || 1);
+        if (!hornerState.checkedByDay) hornerState.checkedByDay = {};
+        if (!hornerState.checkedByDay[dKey]) hornerState.checkedByDay[dKey] = {};
+        if (hornerState.checkedByDay[dKey][listId]) delete hornerState.checkedByDay[dKey][listId];
+        else hornerState.checkedByDay[dKey][listId] = true;
+        saveHornerState(hornerState);
+        renderHornerModalUI();
+    };
+
+    window.completeAllHornerDayAndAdvance = function () {
+        const dKey = String(hornerState.currentDay || 1);
+        if (!hornerState.checkedByDay) hornerState.checkedByDay = {};
+        hornerState.checkedByDay[dKey] = {};
+        HORNER_LISTS.forEach((l) => { hornerState.checkedByDay[dKey][l.id] = true; });
+        hornerState.currentDay = (hornerState.currentDay || 1) + 1;
+        hornerState.selectedListId = '__all__';
+        saveHornerState(hornerState);
+        renderHornerModalUI();
+    };
+
+    function renderHornerModalUI() {
+        const modal = document.getElementById('hornerPlanModal');
+        if (!modal) return;
+        const dayNum = Math.max(1, hornerState.currentDay || 1);
+        const dKey = String(dayNum);
+        const dayChecked = (hornerState.checkedByDay && hornerState.checkedByDay[dKey]) ? hornerState.checkedByDay[dKey] : {};
+        const checkedCount = HORNER_LISTS.reduce((s, l) => s + (dayChecked[l.id] ? 1 : 0), 0);
+
+        const dayBadge = document.getElementById('hornerDayBadge');
+        const cntBadge = document.getElementById('hornerTodayCountBadge');
+        const jumpInp = document.getElementById('hornerDayJumpInput');
+        if (dayBadge) dayBadge.textContent = `Day ${dayNum}`;
+        if (cntBadge) cntBadge.textContent = `${checkedCount}/10 chapters`;
+        if (jumpInp) jumpInp.value = String(dayNum);
+
+        // 1. Proportional 2D Mosaic of Grant Horner's 10 Genre Lists
+        const mosaicBox = document.getElementById('hornerMosaicContainer');
+        if (mosaicBox) {
+            const weighted = HORNER_LISTS.map((l) => {
+                const info = getHornerReadingForListOnDay(l, dayNum);
+                return {
+                    ...l,
+                    info,
+                    checked: Boolean(dayChecked[l.id]),
+                    weight: Math.max(58, l.total)
+                };
+            });
+            const tiles = computeChurchYearTreemap(weighted, 0, 0, 100, 100);
+
+            const spectrumHtml = weighted.map((l) => {
+                const pct = ((l.total / 1189) * 100).toFixed(1);
+                const isSel = String(hornerState.selectedListId) === String(l.id);
+                return `
+                    <div onclick="selectHornerListSlice('${l.id}')"
+                         style="width:${Math.max(2.5, parseFloat(pct))}%;background:${l.bg};"
+                         class="h-full transition-all cursor-pointer ${isSel ? 'ring-2 ring-white z-10 brightness-110' : 'opacity-90 hover:opacity-100'}"
+                         title="${escapeHtml(l.short)} (${l.total} chapters) — Day ${dayNum}: ${escapeHtml(l.info.chapterObj.ref)}">
+                    </div>
+                `;
+            }).join('');
+
+            const tilesHtml = tiles.map((tile) => {
+                const isSel = String(hornerState.selectedListId) === String(tile.id);
+                const isCompact = tile.w < 17 || tile.h < 32;
+                return `
+                    <div onclick="selectHornerListSlice('${tile.id}')"
+                         style="left:${tile.x}%;top:${tile.y}%;width:${tile.w}%;height:${tile.h}%;padding:3px;"
+                         class="absolute transition-all duration-150 cursor-pointer select-none">
+                        <div style="background:${tile.bg};border:2px solid ${isSel ? '#ffffff' : tile.border};"
+                             class="w-full h-full rounded-xl p-2 flex flex-col justify-between overflow-hidden shadow-sm transition transform hover:scale-[1.01] ${isSel ? 'ring-4 ring-amber-400/90 shadow-lg z-10' : 'opacity-95 hover:opacity-100'}"
+                             title="${escapeHtml(tile.short)}: ${escapeHtml(tile.info.chapterObj.ref)} (Cycle #${tile.info.cycle}, Day ${tile.info.posInCycle}/${tile.total})">
+                            <div class="flex items-start justify-between gap-1 min-w-0">
+                                <div class="min-w-0">
+                                    <div class="font-extrabold ${isCompact ? 'text-[11px]' : 'text-xs sm:text-sm'} text-white truncate leading-tight">
+                                        ${tile.id}. ${escapeHtml(tile.name)}
+                                    </div>
+                                    <div class="text-[10.5px] font-bold text-amber-200 truncate">${escapeHtml(tile.info.chapterObj.ref)}</div>
+                                </div>
+                                ${tile.checked ? '<i class="fa-solid fa-circle-check text-emerald-300 text-xs shrink-0"></i>' : ''}
+                            </div>
+                            <div class="flex items-baseline justify-between gap-1 mt-auto pt-1">
+                                <span class="text-[9.5px] font-mono text-white/85 truncate">Cycle ${tile.info.cycle}</span>
+                                <span class="px-1.5 py-0.5 rounded bg-black/25 text-white/95 font-mono text-[9.5px] font-bold shrink-0">${tile.info.posInCycle}/${tile.total}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const filterPills = [
+                `<button type="button" onclick="selectHornerListSlice('__all__')" class="px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer ${hornerState.selectedListId === '__all__' ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 shadow-sm' : 'bg-gray-100 dark:bg-zinc-900 text-gray-700 dark:text-gray-300 hover:bg-gray-200'}">All 10 Lists (Day ${dayNum})</button>`,
+                ...HORNER_LISTS.map((l) => {
+                    const isSel = String(hornerState.selectedListId) === String(l.id);
+                    return `
+                        <button type="button" onclick="selectHornerListSlice('${l.id}')"
+                                style="${isSel ? `background:${l.bg};color:#fff;border-color:${l.border};` : ''}"
+                                class="px-2.5 py-1 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center space-x-1.5 ${isSel ? 'shadow-sm' : 'bg-white dark:bg-zinc-900 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-zinc-700'}">
+                            <span class="w-2 h-2 rounded-full" style="background:${l.solid};"></span>
+                            <span>${l.id}. ${escapeHtml(l.name)}</span>
+                        </button>
+                    `;
+                })
+            ].join('');
+
+            mosaicBox.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-xs font-bold text-gray-800 dark:text-gray-100 flex items-center space-x-2">
+                        <i class="fa-solid fa-table-cells-large text-amber-500"></i>
+                        <span>Grant Horner 10-List Genre Mosaic (1,189 Chapters Total)</span>
+                    </div>
+                    <button type="button" onclick="completeAllHornerDayAndAdvance()" class="px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition cursor-pointer flex items-center space-x-1.5">
+                        <i class="fa-solid fa-check-double text-[10px]"></i>
+                        <span>Complete Day ${dayNum} &amp; Advance to Day ${dayNum + 1} &rarr;</span>
+                    </button>
+                </div>
+                <div class="w-full h-3.5 rounded-full overflow-hidden flex shadow-inner bg-gray-200 dark:bg-zinc-900">${spectrumHtml}</div>
+                <div class="relative w-full h-52 sm:h-60 rounded-2xl bg-gray-100/80 dark:bg-zinc-900/90 border border-gray-200 dark:border-zinc-700 overflow-hidden">${tilesHtml}</div>
+                <div class="flex items-center flex-wrap gap-1.5 pt-1">${filterPills}</div>
+            `;
+        }
+
+        // 2. Readings List (All 10 Chapters for Current Day, or Upcoming 14 Days of a Selected List)
+        const box = document.getElementById('hornerReadingsContainer');
+        if (!box) return;
+
+        if (hornerState.selectedListId !== '__all__') {
+            const listObj = HORNER_LISTS.find((l) => String(l.id) === String(hornerState.selectedListId));
+            if (listObj) {
+                const upcoming = [];
+                for (let d = dayNum; d < dayNum + 14; d++) {
+                    const inf = getHornerReadingForListOnDay(listObj, d);
+                    upcoming.push({ day: d, ...inf });
+                }
+                box.innerHTML = `
+                    <div class="p-3 rounded-xl text-white flex flex-wrap items-center justify-between gap-2 shadow-sm" style="background:${listObj.bg};">
+                        <div>
+                            <div class="font-extrabold text-sm">${escapeHtml(listObj.short)} &bull; ${listObj.total}-Day Continuous Loop</div>
+                            <div class="text-xs text-white/90">Books: ${escapeHtml(listObj.books.join(', '))}</div>
+                        </div>
+                        <button type="button" onclick="selectHornerListSlice('__all__')" class="px-2.5 py-1 rounded-lg bg-black/25 hover:bg-black/40 text-white text-xs font-bold cursor-pointer">&larr; Back to All 10 Lists</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        ${upcoming.map((u) => `
+                            <div class="p-3 rounded-2xl bg-white/95 dark:bg-zinc-800/95 border ${u.day === dayNum ? 'border-amber-400 ring-2 ring-amber-300/60' : 'border-gray-200/90 dark:border-zinc-700'} flex items-center justify-between gap-2">
+                                <div>
+                                    <div class="text-xs font-bold text-gray-900 dark:text-white">Day ${u.day} ${u.day === dayNum ? '<span class="ml-1 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[9px]">TODAY</span>' : ''}</div>
+                                    <div class="text-[10.5px] text-gray-500 dark:text-gray-400">Cycle #${u.cycle} &bull; Ch ${u.posInCycle}/${listObj.total}</div>
+                                </div>
+                                ${renderPassageLinkPill(u.chapterObj.ref, '', 'rgba(79,70,229,0.13)', '#4338ca')}
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                return;
+            }
+        }
+
+        // All 10 lists for the active day (2-column checklist grid)
+        box.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                ${HORNER_LISTS.map((l) => {
+                    const info = getHornerReadingForListOnDay(l, dayNum);
+                    const isDone = Boolean(dayChecked[l.id]);
+                    return `
+                        <div class="p-3 rounded-2xl bg-white/95 dark:bg-zinc-800/95 border border-gray-200/90 dark:border-zinc-700 shadow-2xs flex items-center justify-between gap-2.5 transition ${isDone ? 'opacity-75' : ''}">
+                            <div class="flex items-start space-x-3 min-w-0">
+                                <button type="button" onclick="toggleHornerListChecked(${l.id})"
+                                        class="mt-0.5 w-5 h-5 rounded-md border-2 flex items-center justify-center transition cursor-pointer shrink-0 ${isDone ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-gray-300 dark:border-zinc-600 hover:border-emerald-500'}"
+                                        title="${isDone ? 'Mark unread' : 'Mark chapter read'}">
+                                    ${isDone ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}
+                                </button>
+                                <div class="min-w-0">
+                                    <div class="flex items-center space-x-1.5">
+                                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${l.solid};"></span>
+                                        <span class="font-bold text-xs sm:text-sm text-gray-900 dark:text-white truncate ${isDone ? 'line-through opacity-75' : ''}">${escapeHtml(l.short)}</span>
+                                    </div>
+                                    <div class="text-[11px] text-gray-500 dark:text-gray-400">
+                                        Cycle #${info.cycle} &bull; Chapter ${info.posInCycle} of ${l.total}
+                                    </div>
+                                </div>
+                            </div>
+                            ${renderPassageLinkPill(info.chapterObj.ref, 'Read', `${l.solid}1f`, l.solid)}
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+        `;
+    }
+
+    function openHornerPlanModal() {
+        hornerState = loadHornerState();
+        const modal = ensureHornerModalDom();
+        modal.classList.remove('hidden');
+        renderHornerModalUI();
+    }
+
+    function closeHornerPlanModal() {
+        const modal = document.getElementById('hornerPlanModal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    window.openHornerPlanModal = openHornerPlanModal;
+    window.closeHornerPlanModal = closeHornerPlanModal;
+
+    /* =========================================================================
+       11. GENERIC 365-DAY BIBLE READING PLAN (CANONICAL & BALANCED OT+NT)
+       ========================================================================= */
+    const PLAN365_STORAGE_KEY = 'lexflow_bible_365_state_v1';
+    const CANON_SECTIONS = [
+        { id: 'pentateuch', name: 'Pentateuch',          books: 'Gen–Deut',     bg: 'linear-gradient(135deg, #4338ca, #312e81)', solid: '#4338ca', border: '#a5b4fc' },
+        { id: 'history',    name: 'OT History',          books: 'Josh–Esth',    bg: 'linear-gradient(135deg, #059669, #065f46)', solid: '#059669', border: '#6ee7b7' },
+        { id: 'poetry',     name: 'Poetry & Wisdom',     books: 'Job–Song',     bg: 'linear-gradient(135deg, #0d9488, #115e59)', solid: '#0d9488', border: '#99f6e4' },
+        { id: 'major',      name: 'Major Prophets',      books: 'Isa–Dan',      bg: 'linear-gradient(135deg, #7c3aed, #4c1d95)', solid: '#7c3aed', border: '#ddd6fe' },
+        { id: 'minor',      name: 'Minor Prophets',      books: 'Hos–Mal',      bg: 'linear-gradient(135deg, #d97706, #92400e)', solid: '#d97706', border: '#fde68a' },
+        { id: 'gospels',    name: 'Gospels & Acts',      books: 'Matt–Acts',    bg: 'linear-gradient(135deg, #be123c, #881337)', solid: '#be123c', border: '#fda4af' },
+        { id: 'paul',       name: 'Paul’s Epistles',     books: 'Rom–Phlm',     bg: 'linear-gradient(135deg, #1d4ed8, #1e3a8a)', solid: '#1d4ed8', border: '#93c5fd' },
+        { id: 'general',    name: 'General & Revelation',books: 'Heb–Rev',      bg: 'linear-gradient(135deg, #dc2626, #7f1d1d)', solid: '#dc2626', border: '#fecaca' }
+    ];
+    const CANON_SECTION_BY_ID = Object.fromEntries(CANON_SECTIONS.map((s) => [s.id, s]));
+
+    let cached365Canonical = null;
+    let cached365Balanced = null;
+
+    function build365CanonicalSchedule() {
+        if (cached365Canonical) return cached365Canonical;
+        const allCh = [];
+        CANON_BOOKS.forEach((b) => {
+            for (let c = 1; c <= b.ch; c++) allCh.push({ book: b.name, ch: c, sec: b.sec });
+        });
+        const total = allCh.length; // 1189
+        const days = [];
+        for (let d = 0; d < 365; d++) {
+            const startIdx = Math.floor((d * total) / 365);
+            const endIdx = Math.floor(((d + 1) * total) / 365);
+            const slice = allCh.slice(startIdx, endIdx);
+            const ranges = collapseChaptersToRanges(slice);
+            const primarySec = slice[0] ? slice[0].sec : 'pentateuch';
+            days.push({
+                day: d + 1,
+                primarySec,
+                chapterCount: slice.length,
+                ranges
+            });
+        }
+        cached365Canonical = days;
+        return days;
+    }
+
+    function build365BalancedSchedule() {
+        if (cached365Balanced) return cached365Balanced;
+        const otCh = [];
+        const ntCh = [];
+        CANON_BOOKS.forEach((b, idx) => {
+            for (let c = 1; c <= b.ch; c++) {
+                if (idx < 39) otCh.push({ book: b.name, ch: c, sec: b.sec });
+                else ntCh.push({ book: b.name, ch: c, sec: b.sec });
+            }
+        });
+        const psalmsAndProv = [...expandBookListToChapters(['Psalms']), ...expandBookListToChapters(['Proverbs'])]; // 181 chapters
+        const days = [];
+        for (let d = 0; d < 365; d++) {
+            const otStart = Math.floor((d * otCh.length) / 365);
+            const otEnd = Math.floor(((d + 1) * otCh.length) / 365);
+            const otRanges = collapseChaptersToRanges(otCh.slice(otStart, otEnd));
+
+            const ntItem = ntCh[d % ntCh.length];
+            const wisdomItem = psalmsAndProv[d % psalmsAndProv.length];
+            const primarySec = otCh[otStart] ? otCh[otStart].sec : 'pentateuch';
+
+            days.push({
+                day: d + 1,
+                primarySec,
+                chapterCount: (otEnd - otStart) + 2,
+                otRanges,
+                ntRef: `${ntItem.book} ${ntItem.ch}`,
+                wisdomRef: wisdomItem.ref
+            });
+        }
+        cached365Balanced = days;
+        return days;
+    }
+
+    function loadPlan365State() {
+        const jan1 = `${todayUtc.getUTCFullYear()}-01-01`;
+        try {
+            const raw = localStorage.getItem(PLAN365_STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') {
+                    return {
+                        mode: parsed.mode === 'balanced' ? 'balanced' : 'canonical',
+                        startDate: parsed.startDate || jan1,
+                        checkedDays: parsed.checkedDays || {},
+                        selectedSection: parsed.selectedSection || '__today__'
+                    };
+                }
+            }
+        } catch (e) {}
+        return { mode: 'canonical', startDate: jan1, checkedDays: {}, selectedSection: '__today__' };
+    }
+
+    function savePlan365State(st) {
+        try { localStorage.setItem(PLAN365_STORAGE_KEY, JSON.stringify(st)); } catch (e) {}
+        hydrateDevotionalSidebarBadges();
+    }
+
+    let plan365State = loadPlan365State();
+
+    function parseIsoDateUtc(iso) {
+        const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) return makeUtcDate(todayUtc.getUTCFullYear(), 1, 1);
+        return makeUtcDate(parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10));
+    }
+
+    function getPlan365TodayDayNum() {
+        const start = parseIsoDateUtc(plan365State.startDate);
+        const diffDays = Math.floor((todayUtc.getTime() - start.getTime()) / 86400000) + 1;
+        return Math.min(365, Math.max(1, diffDays));
+    }
+
+    function ensureBible365ModalDom() {
+        let modal = document.getElementById('bible365PlanModal');
+        if (modal) return modal;
+
+        const html = `
+            <div id="bible365PlanModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 hidden" style="z-index:2147483570;">
+                <div class="glass-panel w-full max-w-6xl h-[92vh] flex flex-col relative overflow-hidden">
+                    <!-- Header -->
+                    <div class="px-5 py-3.5 bg-gradient-to-r from-emerald-50/95 via-white/95 to-sky-50/95 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-800 border-b border-emerald-200/80 dark:border-zinc-700 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                        <div class="flex items-center space-x-3">
+                            <div class="p-2 rounded-xl text-white shadow-sm" style="background: linear-gradient(135deg, #059669, #0284c7);">
+                                <i class="fa-solid fa-calendar-check text-sm"></i>
+                            </div>
+                            <div>
+                                <div class="flex items-center flex-wrap gap-2">
+                                    <h3 class="text-base font-bold text-gray-900 dark:text-white">365-Day Through-the-Bible Reading Plan</h3>
+                                    <span id="p365TodayBadge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">Day 1 / 365</span>
+                                    <span id="p365ProgressBadge" class="px-2 py-0.5 text-[11px] font-mono font-bold rounded bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-800">0/365 (0%)</span>
+                                </div>
+                                <p class="text-xs text-gray-600 dark:text-gray-300 mt-0.5">Read all 1,189 chapters in one year (Canonical Cover-to-Cover or Balanced OT + NT + Psalms/Proverbs) &bull; Click any passage to open in LexFlow</p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center flex-wrap gap-2">
+                            <div class="flex items-center space-x-1.5 bg-white/90 dark:bg-zinc-800 rounded-xl px-2.5 py-1 border border-gray-300 dark:border-zinc-700 text-xs">
+                                <span class="text-[11px] font-semibold text-gray-500">Start:</span>
+                                <input type="date" id="p365StartDateInput" class="bg-transparent text-xs font-bold text-gray-800 dark:text-gray-100 outline-none cursor-pointer">
+                            </div>
+                            <button type="button" id="p365StartTodayBtn" class="glass-control px-2.5 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 cursor-pointer" title="Set Day 1 to today's date">Start Today</button>
+                            <button type="button" id="p365CloseBtn" class="text-gray-400 hover:text-red-500 dark:hover:text-gray-200 text-lg font-bold px-2 py-0.5 rounded transition cursor-pointer" title="Close (Esc)">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Scrollable Body -->
+                    <div class="flex-1 p-4 sm:p-5 overflow-y-auto custom-scrollbar space-y-4 bg-gray-50/70 dark:bg-zinc-900/70">
+                        <div id="p365MosaicContainer" class="p-4 rounded-2xl bg-white/95 dark:bg-zinc-800/95 border border-gray-200/90 dark:border-zinc-700 shadow-sm space-y-3"></div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 bg-white/90 dark:bg-zinc-800/90 p-1 rounded-xl border border-gray-200 dark:border-zinc-700">
+                                <button type="button" id="p365Mode_canonical" class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer">
+                                    <i class="fa-solid fa-book-open mr-1.5"></i>Canonical (Gen &rarr; Rev)
+                                </button>
+                                <button type="button" id="p365Mode_balanced" class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer">
+                                    <i class="fa-solid fa-scale-balanced mr-1.5"></i>Balanced (OT + NT + Psalm/Prov)
+                                </button>
+                            </div>
+                            <div class="flex items-center space-x-1.5 text-xs">
+                                <span class="text-gray-500 font-semibold">Jump to Day:</span>
+                                <input type="number" id="p365DaySearchInput" min="1" max="365" placeholder="1–365" class="select-text w-16 px-2 py-1 rounded-lg bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 text-xs font-mono font-bold text-gray-900 dark:text-white outline-none">
+                                <button type="button" id="p365DaySearchBtn" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer">Show</button>
+                            </div>
+                        </div>
+
+                        <div id="p365ReadingsContainer" class="space-y-2.5"></div>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', html);
+        modal = document.getElementById('bible365PlanModal');
+
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeBible365PlanModal(); });
+        modal.querySelector('#p365CloseBtn').addEventListener('click', closeBible365PlanModal);
+        modal.querySelector('#p365StartDateInput').addEventListener('change', (e) => {
+            if (e.target.value) {
+                plan365State.startDate = e.target.value;
+                plan365State.selectedSection = '__today__';
+                savePlan365State(plan365State);
+                renderBible365ModalUI();
+            }
+        });
+        modal.querySelector('#p365StartTodayBtn').addEventListener('click', () => {
+            plan365State.startDate = todayKey;
+            plan365State.selectedSection = '__today__';
+            savePlan365State(plan365State);
+            renderBible365ModalUI();
+        });
+        ['canonical', 'balanced'].forEach((m) => {
+            modal.querySelector(`#p365Mode_${m}`).addEventListener('click', () => {
+                plan365State.mode = m;
+                savePlan365State(plan365State);
+                renderBible365ModalUI();
+            });
+        });
+        const jumpDay365 = () => {
+            const v = parseInt(modal.querySelector('#p365DaySearchInput').value, 10);
+            if (v >= 1 && v <= 365) {
+                plan365State.selectedSection = `day_${v}`;
+                renderBible365ModalUI();
+            }
+        };
+        modal.querySelector('#p365DaySearchBtn').addEventListener('click', jumpDay365);
+        modal.querySelector('#p365DaySearchInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); jumpDay365(); }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) closeBible365PlanModal();
+        });
+
+        return modal;
+    }
+
+    window.selectPlan365SectionSlice = function (secKey) {
+        plan365State.selectedSection = secKey;
+        renderBible365ModalUI();
+    };
+
+    window.togglePlan365DayChecked = function (dayNum) {
+        const k = `${plan365State.mode}_${dayNum}`;
+        if (!plan365State.checkedDays) plan365State.checkedDays = {};
+        if (plan365State.checkedDays[k]) delete plan365State.checkedDays[k];
+        else plan365State.checkedDays[k] = Date.now();
+        savePlan365State(plan365State);
+        renderBible365ModalUI();
+    };
+
+    function renderBible365ModalUI() {
+        const modal = document.getElementById('bible365PlanModal');
+        if (!modal) return;
+
+        const schedule = plan365State.mode === 'balanced' ? build365BalancedSchedule() : build365CanonicalSchedule();
+        const startDateObj = parseIsoDateUtc(plan365State.startDate);
+        const todayDayNum = getPlan365TodayDayNum();
+        const checkedMap = plan365State.checkedDays || {};
+
+        const secTotals = {};
+        const secDone = {};
+        let totalDone = 0;
+        schedule.forEach((d) => {
+            secTotals[d.primarySec] = (secTotals[d.primarySec] || 0) + 1;
+            if (checkedMap[`${plan365State.mode}_${d.day}`]) {
+                totalDone++;
+                secDone[d.primarySec] = (secDone[d.primarySec] || 0) + 1;
+            }
+        });
+
+        const dateInp = document.getElementById('p365StartDateInput');
+        if (dateInp) dateInp.value = plan365State.startDate;
+        const tBadge = document.getElementById('p365TodayBadge');
+        if (tBadge) tBadge.textContent = `Today: Day ${todayDayNum} / 365`;
+        const pBadge = document.getElementById('p365ProgressBadge');
+        if (pBadge) pBadge.textContent = `${totalDone}/365 (${Math.round((totalDone / 365) * 100)}%)`;
+
+        ['canonical', 'balanced'].forEach((m) => {
+            const btn = document.getElementById(`p365Mode_${m}`);
+            if (!btn) return;
+            const active = plan365State.mode === m;
+            btn.className = active
+                ? 'px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-emerald-600 text-white shadow-sm'
+                : 'px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-700';
+        });
+
+        // 1. Canonical Sections Mosaic (active sections for current mode)
+        const mosaicBox = document.getElementById('p365MosaicContainer');
+        if (mosaicBox) {
+            const activeSections = CANON_SECTIONS.filter((s) => (secTotals[s.id] || 0) > 0).map((s) => ({
+                ...s,
+                daysCount: secTotals[s.id] || 0,
+                doneCount: secDone[s.id] || 0,
+                weight: Math.max(24, secTotals[s.id] || 0)
+            }));
+            const tiles = computeChurchYearTreemap(activeSections, 0, 0, 100, 100);
+            const todaySecId = schedule[todayDayNum - 1] ? schedule[todayDayNum - 1].primarySec : activeSections[0].id;
+            const todayPct = ((todayDayNum - 0.5) / 365) * 100;
+
+            const spectrumHtml = activeSections.map((s) => {
+                const pct = ((s.daysCount / 365) * 100).toFixed(1);
+                const isSel = plan365State.selectedSection === s.id;
+                return `
+                    <div onclick="selectPlan365SectionSlice('${s.id}')"
+                         style="width:${Math.max(2.5, parseFloat(pct))}%;background:${s.bg};"
+                         class="h-full transition-all cursor-pointer ${isSel ? 'ring-2 ring-white z-10 brightness-110' : 'opacity-90 hover:opacity-100'}"
+                         title="${escapeHtml(s.name)} (${escapeHtml(s.books)}): ${s.daysCount} days">
+                    </div>
+                `;
+            }).join('');
+
+            const tilesHtml = tiles.map((tile) => {
+                const isSel = plan365State.selectedSection === tile.id || (plan365State.selectedSection === '__today__' && tile.id === todaySecId);
+                const isCompact = tile.w < 17 || tile.h < 30;
+                const isTodayHere = tile.id === todaySecId;
+                return `
+                    <div onclick="selectPlan365SectionSlice('${tile.id}')"
+                         style="left:${tile.x}%;top:${tile.y}%;width:${tile.w}%;height:${tile.h}%;padding:3px;"
+                         class="absolute transition-all duration-150 cursor-pointer select-none">
+                        <div style="background:${tile.bg};border:2px solid ${isSel ? '#ffffff' : tile.border};"
+                             class="w-full h-full rounded-xl p-2 sm:p-2.5 flex flex-col justify-between overflow-hidden shadow-sm transition transform hover:scale-[1.01] ${isSel ? 'ring-4 ring-amber-400/90 shadow-lg z-10' : 'opacity-95 hover:opacity-100'}">
+                            <div class="flex items-start justify-between gap-1 min-w-0">
+                                <div class="min-w-0">
+                                    <div class="font-extrabold ${isCompact ? 'text-xs' : 'text-sm'} text-white truncate leading-tight">${escapeHtml(tile.name)}</div>
+                                    <div class="text-[10px] text-white/85 truncate font-semibold">${escapeHtml(tile.books)}</div>
+                                </div>
+                                ${isTodayHere ? '<span class="px-1.5 py-0.5 rounded-full bg-white text-gray-900 font-extrabold text-[9px] uppercase shrink-0">Today</span>' : ''}
+                            </div>
+                            <div class="flex items-baseline justify-between gap-1 mt-auto pt-1">
+                                <span class="text-[10px] font-mono text-white/90">${tile.daysCount} days</span>
+                                <span class="px-1.5 py-0.5 rounded bg-black/25 text-white/95 font-mono text-[10px] font-bold">${tile.doneCount}/${tile.daysCount}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const pillsHtml = [
+                `<button type="button" onclick="selectPlan365SectionSlice('__today__')" class="px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer ${plan365State.selectedSection === '__today__' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-emerald-50 dark:bg-zinc-900 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-zinc-700'}">Today (Day ${todayDayNum})</button>`,
+                `<button type="button" onclick="selectPlan365SectionSlice('__all__')" class="px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer ${plan365State.selectedSection === '__all__' ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 shadow-sm' : 'bg-gray-100 dark:bg-zinc-900 text-gray-700 dark:text-gray-300 hover:bg-gray-200'}">All 365 Days</button>`,
+                ...activeSections.map((s) => {
+                    const isSel = plan365State.selectedSection === s.id;
+                    return `
+                        <button type="button" onclick="selectPlan365SectionSlice('${s.id}')"
+                                style="${isSel ? `background:${s.bg};color:#fff;border-color:${s.border};` : ''}"
+                                class="px-2.5 py-1 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center space-x-1.5 ${isSel ? 'shadow-sm' : 'bg-white dark:bg-zinc-900 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-zinc-700'}">
+                            <span class="w-2 h-2 rounded-full" style="background:${s.solid};"></span>
+                            <span>${escapeHtml(s.name)}</span>
+                        </button>
+                    `;
+                })
+            ].join('');
+
+            mosaicBox.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-xs font-bold text-gray-800 dark:text-gray-100 flex items-center space-x-2">
+                        <i class="fa-solid fa-table-cells-large text-emerald-500"></i>
+                        <span>365-Day Scripture Progress Mosaic (${plan365State.mode === 'balanced' ? 'Balanced OT + NT + Wisdom' : 'Canonical Genesis → Revelation'})</span>
+                    </div>
+                    <span class="text-[11px] text-gray-500 dark:text-gray-400">Click any section slice to view those days</span>
+                </div>
+                <div class="relative w-full h-4 rounded-full overflow-hidden flex shadow-inner bg-gray-200 dark:bg-zinc-900">
+                    ${spectrumHtml}
+                    <div style="left:${todayPct}%;" class="absolute top-0 bottom-0 w-1 bg-white shadow-[0_0_8px_#000] z-20 pointer-events-none" title="Today: Day ${todayDayNum}"></div>
+                </div>
+                <div class="relative w-full h-44 sm:h-52 rounded-2xl bg-gray-100/80 dark:bg-zinc-900/90 border border-gray-200 dark:border-zinc-700 overflow-hidden">${tilesHtml}</div>
+                <div class="flex items-center flex-wrap gap-1.5 pt-1">${pillsHtml}</div>
+            `;
+        }
+
+        // 2. Render Day Cards
+        const box = document.getElementById('p365ReadingsContainer');
+        if (!box) return;
+
+        let daysToShow = [];
+        if (plan365State.selectedSection === '__today__') {
+            const sIdx = Math.max(0, todayDayNum - 2);
+            const eIdx = Math.min(365, todayDayNum + 8);
+            daysToShow = schedule.slice(sIdx, eIdx);
+        } else if (plan365State.selectedSection === '__all__') {
+            daysToShow = schedule;
+        } else if (String(plan365State.selectedSection).startsWith('day_')) {
+            const targetD = parseInt(String(plan365State.selectedSection).slice(4), 10) || 1;
+            const sIdx = Math.max(0, targetD - 1);
+            const eIdx = Math.min(365, targetD + 9);
+            daysToShow = schedule.slice(sIdx, eIdx);
+        } else {
+            daysToShow = schedule.filter((d) => d.primarySec === plan365State.selectedSection);
+        }
+
+        box.innerHTML = daysToShow.map((d) => {
+            const secObj = CANON_SECTION_BY_ID[d.primarySec] || CANON_SECTIONS[0];
+            const calDate = addDays(startDateObj, d.day - 1);
+            const isToday = d.day === todayDayNum;
+            const isDone = Boolean(checkedMap[`${plan365State.mode}_${d.day}`]);
+
+            const linksHtml = plan365State.mode === 'balanced'
+                ? [
+                    ...d.otRanges.map((r) => renderPassageLinkPill(r.ref, 'OT', 'rgba(20,184,166,0.13)', '#0f766e')),
+                    renderPassageLinkPill(d.ntRef, 'NT', 'rgba(99,102,241,0.13)', '#4338ca'),
+                    renderPassageLinkPill(d.wisdomRef, 'Ps/Pr', 'rgba(217,119,6,0.13)', '#b45309')
+                  ].join('')
+                : d.ranges.map((r) => renderPassageLinkPill(r.ref, '', `${secObj.solid}1f`, secObj.solid)).join('');
+
+            return `
+                <div class="p-3 rounded-2xl bg-white/95 dark:bg-zinc-800/95 border ${isToday ? 'border-emerald-400 ring-2 ring-emerald-300/60' : 'border-gray-200/90 dark:border-zinc-700'} shadow-2xs flex flex-wrap items-center justify-between gap-2.5 transition ${isDone ? 'opacity-80' : ''}">
+                    <div class="flex items-start space-x-3 min-w-[200px]">
+                        <button type="button" onclick="togglePlan365DayChecked(${d.day})"
+                                class="mt-0.5 w-5 h-5 rounded-md border-2 flex items-center justify-center transition cursor-pointer shrink-0 ${isDone ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-gray-300 dark:border-zinc-600 hover:border-emerald-500'}"
+                                title="${isDone ? 'Mark unread' : 'Mark Day ' + d.day + ' complete'}">
+                            ${isDone ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}
+                        </button>
+                        <div>
+                            <div class="flex items-center flex-wrap gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${secObj.solid};"></span>
+                                <span class="font-bold text-xs sm:text-sm text-gray-900 dark:text-white ${isDone ? 'line-through opacity-75' : ''}">Day ${d.day} &bull; ${formatShortDate(calDate)}</span>
+                                ${isToday ? '<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[9.5px] font-extrabold uppercase">Today</span>' : ''}
+                            </div>
+                            <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                                <strong style="color:${secObj.solid};">${escapeHtml(secObj.name)}</strong> &bull; ${d.chapterCount} chapters
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">${linksHtml}</div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function openBible365PlanModal() {
+        plan365State = loadPlan365State();
+        const modal = ensureBible365ModalDom();
+        modal.classList.remove('hidden');
+        renderBible365ModalUI();
+    }
+
+    function closeBible365PlanModal() {
+        const modal = document.getElementById('bible365PlanModal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    window.openBible365PlanModal = openBible365PlanModal;
+    window.closeBible365PlanModal = closeBible365PlanModal;
+
+    /* =========================================================================
+       12. DEVOTIONAL SIDEBAR SELF-INJECTION & LIVE BADGE HYDRATION
+       ========================================================================= */
+    function ensureDevotionalSidebarPlanButtons() {
+        const welsBtn = document.getElementById('sidebarLiturgicalPlanBtn');
+        if (!welsBtn || !welsBtn.parentElement) return;
+        const container = welsBtn.parentElement;
+
+        if (!document.getElementById('sidebarHornerPlanBtn')) {
+            const hBtn = document.createElement('button');
+            hBtn.type = 'button';
+            hBtn.id = 'sidebarHornerPlanBtn';
+            hBtn.className = 'glass-control w-full text-amber-800 dark:text-amber-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between cursor-pointer';
+            hBtn.title = "Open Professor Grant Horner's 10-List Bible Reading System (10 chapters/day across 10 rotating genre lists)";
+            hBtn.innerHTML = `
+                <span class="flex items-center space-x-2.5">
+                    <i class="fa-solid fa-layer-group text-amber-500 w-4 text-center"></i>
+                    <span>Grant Horner 10-List</span>
+                </span>
+                <span id="sidebarHornerDayBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">Day 1</span>
+            `;
+            hBtn.addEventListener('click', () => openHornerPlanModal());
+            container.appendChild(hBtn);
+        }
+
+        if (!document.getElementById('sidebarBible365PlanBtn')) {
+            const bBtn = document.createElement('button');
+            bBtn.type = 'button';
+            bBtn.id = 'sidebarBible365PlanBtn';
+            bBtn.className = 'glass-control w-full text-emerald-800 dark:text-emerald-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between cursor-pointer';
+            bBtn.title = 'Open 365-Day Through-the-Bible Reading Plan (Canonical & Balanced OT+NT modes)';
+            bBtn.innerHTML = `
+                <span class="flex items-center space-x-2.5">
+                    <i class="fa-solid fa-calendar-check text-emerald-500 w-4 text-center"></i>
+                    <span>365-Day Bible Plan</span>
+                </span>
+                <span id="sidebarBible365Badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">365d</span>
+            `;
+            bBtn.addEventListener('click', () => openBible365PlanModal());
+            container.appendChild(bBtn);
+        }
+    }
+
+    function hydrateDevotionalSidebarBadges() {
+        ensureDevotionalSidebarPlanButtons();
+
+        // 1. WELS Season Badge
         const { season } = getTodaySeasonInfo();
         const dot = document.getElementById('sidebarLitSeasonDot');
         const badge = document.getElementById('sidebarLitSeasonBadge');
@@ -1369,11 +2270,27 @@
             badge.style.background = season.pillBg;
             badge.style.color = season.solid;
         }
+
+        // 2. Grant Horner Day Badge
+        const hBadge = document.getElementById('sidebarHornerDayBadge');
+        if (hBadge) {
+            const hSt = loadHornerState();
+            hBadge.textContent = `Day ${hSt.currentDay || 1}`;
+        }
+
+        // 3. 365-Day Progress Badge
+        const bBadge = document.getElementById('sidebarBible365Badge');
+        if (bBadge) {
+            const pSt = loadPlan365State();
+            const prefix = `${pSt.mode}_`;
+            const done = Object.keys(pSt.checkedDays || {}).filter((k) => k.startsWith(prefix)).length;
+            bBadge.textContent = done > 0 ? `${done}/365` : `Day ${getPlan365TodayDayNum()}`;
+        }
     }
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => setTimeout(hydrateDevotionalSidebarBadge, 200));
+        document.addEventListener('DOMContentLoaded', () => setTimeout(hydrateDevotionalSidebarBadges, 200));
     } else {
-        setTimeout(hydrateDevotionalSidebarBadge, 200);
+        setTimeout(hydrateDevotionalSidebarBadges, 200);
     }
 })();
