@@ -1668,6 +1668,12 @@
             if (bSel.value !== String(bNum)) bSel.value = String(bNum);
         });
 
+        // Show NT Syntax Split button automatically on New Testament books (Matthew 40 -> Revelation 66)
+        const ntSplitBtn = document.getElementById('lfQuickNtSplitToolbarBtn');
+        if (ntSplitBtn) {
+            ntSplitBtn.style.display = bNum >= 40 ? 'inline-flex' : 'none';
+        }
+
         // Sync prev/next book button enabled state
         const prevBkBtn = document.getElementById('lfQuickPrevBookBtn');
         const nextBkBtn = document.getElementById('lfQuickNextBookBtn');
@@ -1748,6 +1754,9 @@
                     <button type="button" id="lfQuickVerseWbToolbarBtn" class="glass-control inline-flex items-center space-x-1.5 cursor-pointer px-2.5 py-1 text-indigo-700 dark:text-indigo-300 font-bold text-xs" title="Open 6-Version Verse Diff &amp; Treasury of Scripture Knowledge (TSK) Cross-References">
                         <i class="fa-solid fa-code-compare text-indigo-500"></i><span>Compare &amp; TSK</span>
                     </button>
+                    <button type="button" id="lfQuickNtSplitToolbarBtn" class="glass-control inline-flex items-center space-x-1.5 cursor-pointer px-2.5 py-1 text-emerald-700 dark:text-emerald-300 font-bold text-xs" style="display:none;" title="Auto-split &amp; subordinate New Testament clauses using MACULA Greek syntax trees (Editable + Undoable)">
+                        <i class="fa-solid fa-diagram-next text-emerald-500"></i><span>NT Syntax Split</span>
+                    </button>
                 </div>
                 <div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px;" id="lfPowerBarRight">
                     <button type="button" id="lfPhrasingUndoBtn" class="glass-control lf-undo-btn px-2 py-1 text-gray-700 dark:text-gray-200 font-bold text-xs cursor-pointer" disabled title="Undo Phrasing (⌘/Ctrl+Z)">
@@ -1824,6 +1833,11 @@
                 e.preventDefault();
                 e.stopPropagation();
                 openVerseWorkbenchModal();
+            });
+            bar.querySelector('#lfQuickNtSplitToolbarBtn').addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openNtSyntaxSplitModal();
             });
             bar.querySelector('#lfPhrasingUndoBtn').addEventListener('mousedown', (e) => e.preventDefault());
             bar.querySelector('#lfPhrasingUndoBtn').addEventListener('click', (e) => { e.preventDefault(); performPhrasingUndo(); });
@@ -2810,12 +2824,1073 @@
         }
     }
 
+
+    /* =========================================================================
+       FEATURE 6: NEW TESTAMENT SYNTAX SPLIT & SUBORDINATION ENGINE
+       Powered by MACULA Greek Linguistic Datasets (SBLGNT LowFat, CC BY 4.0)
+       from Clear Bible, Inc. / Biblica, with seamless offline fallback.
+       Works on BOTH English (BSB/KJV/WEB/ASV/YLT/EMTV) and Greek (SRGNT)!
+       ========================================================================= */
+    const MACULA_NT_DB_NAME = 'LexFlowMaculaNtSyntaxV1';
+    const MACULA_NT_FILES = {
+        40: '01-matthew.xml',       41: '02-mark.xml',           42: '03-luke.xml',
+        43: '04-john.xml',          44: '05-acts.xml',           45: '06-romans.xml',
+        46: '07-1corinthians.xml',  47: '08-2corinthians.xml',   48: '09-galatians.xml',
+        49: '10-ephesians.xml',     50: '11-philippians.xml',    51: '12-colossians.xml',
+        52: '13-1thessalonians.xml',53: '14-2thessalonians.xml', 54: '15-1timothy.xml',
+        55: '16-2timothy.xml',      56: '17-titus.xml',          57: '18-philemon.xml',
+        58: '19-hebrews.xml',       59: '20-james.xml',          60: '21-1peter.xml',
+        61: '22-2peter.xml',        62: '23-1john.xml',          63: '24-2john.xml',
+        64: '25-3john.xml',         65: '26-jude.xml',           66: '27-revelation.xml'
+    };
+
+    const SEMANTIC_STYLES = {
+        'Purpose':      { dot: '#ef4444', bg: 'rgba(239,68,68,0.16)',    text: '#ef4444' },
+        'Result':       { dot: '#ef4444', bg: 'rgba(239,68,68,0.16)',    text: '#ef4444' },
+        'Affirmation':  { dot: '#3b82f6', bg: 'rgba(59,130,246,0.16)',   text: '#3b82f6' },
+        'Means/Manner': { dot: '#3b82f6', bg: 'rgba(59,130,246,0.16)',   text: '#3b82f6' },
+        'Elaboration':  { dot: '#3b82f6', bg: 'rgba(59,130,246,0.16)',   text: '#3b82f6' },
+        'Apposition':   { dot: '#d4b483', bg: 'rgba(212,180,131,0.22)',  text: '#c9a66b' },
+        'Coordinate':   { dot: '#22c55e', bg: 'rgba(34,197,94,0.16)',    text: '#22c55e' },
+        'Series':       { dot: '#22c55e', bg: 'rgba(34,197,94,0.16)',    text: '#22c55e' },
+        'Contrary':     { dot: '#991b1b', bg: 'rgba(153,27,27,0.22)',    text: '#e11d48' },
+        'Concessive':   { dot: '#991b1b', bg: 'rgba(153,27,27,0.22)',    text: '#e11d48' }
+    };
+
+    // Normalized Greek lemma -> discourse relation & English cues
+    const GREEK_CONJ_MAP = {
+        'ινα':     { rel: 'Purpose',      sub: true,  note: 'Purpose (ἵνα)',     en: ['so that', 'in order that', 'that', 'to'] },
+        'οπωσ':    { rel: 'Purpose',      sub: true,  note: 'Purpose (ὅπως)',    en: ['so that', 'that', 'in order that'] },
+        'μηποτε':  { rel: 'Purpose',      sub: true,  note: 'Neg. Purpose',      en: ['lest', 'otherwise', 'so that'] },
+        'ωστε':    { rel: 'Result',       sub: true,  note: 'Result (ὥστε)',     en: ['so that', 'therefore', 'so then', 'so'] },
+        'ουν':     { rel: 'Result',       sub: false, note: 'Inference (οὖν)',   en: ['therefore', 'so', 'then'] },
+        'διο':     { rel: 'Result',       sub: false, note: 'Result (διό)',      en: ['therefore', 'for this reason'] },
+        'αρα':     { rel: 'Result',       sub: false, note: 'Inference (ἄρα)',   en: ['therefore', 'then', 'so then'] },
+        'γαρ':     { rel: 'Affirmation',  sub: true,  note: 'Ground (γάρ)',      en: ['for', 'because'] },
+        'οτι':     { rel: 'Affirmation',  sub: true,  note: 'Ground / That (ὅτι)', en: ['because', 'for', 'that', 'since'] },
+        'διοτι':   { rel: 'Affirmation',  sub: true,  note: 'Ground (διότι)',    en: ['because', 'for'] },
+        'επει':    { rel: 'Affirmation',  sub: true,  note: 'Ground (ἐπεί)',     en: ['since', 'because', 'for'] },
+        'επειδη':  { rel: 'Affirmation',  sub: true,  note: 'Ground (ἐπειδή)',   en: ['since', 'because'] },
+        'αλλα':    { rel: 'Contrary',     sub: false, note: 'Contrast (ἀλλά)',   en: ['but', 'rather', 'yet'] },
+        'πλην':    { rel: 'Contrary',     sub: false, note: 'Contrast (πλήν)',   en: ['but', 'yet', 'however', 'nevertheless'] },
+        'ει':      { rel: 'Elaboration',  sub: true,  note: 'Condition (εἰ)',    en: ['if', 'whether', 'since'] },
+        'εαν':     { rel: 'Elaboration',  sub: true,  note: 'Condition (ἐάν)',   en: ['if', 'unless', 'whenever'] },
+        'καιπερ':  { rel: 'Concessive',   sub: true,  note: 'Concessive',        en: ['although', 'though', 'even though'] },
+        'οτε':     { rel: 'Elaboration',  sub: true,  note: 'Temporal (ὅτε)',    en: ['when', 'while'] },
+        'οταν':    { rel: 'Elaboration',  sub: true,  note: 'Temporal (ὅταν)',   en: ['when', 'whenever'] },
+        'εωσ':     { rel: 'Elaboration',  sub: true,  note: 'Temporal (ἕως)',    en: ['until', 'while'] },
+        'καθωσ':   { rel: 'Elaboration',  sub: true,  note: 'Comparison (καθώς)', en: ['just as', 'as', 'even as'] },
+        'ωσ':      { rel: 'Elaboration',  sub: true,  note: 'Comparison (ὡς)',   en: ['as', 'like', 'when'] },
+        'οσ':      { rel: 'Elaboration',  sub: true,  note: 'Relative (ὅς)',     en: ['who', 'whom', 'whose', 'which', 'that'] },
+        'οστισ':   { rel: 'Elaboration',  sub: true,  note: 'Relative (ὅστις)',  en: ['who', 'whoever', 'which'] },
+        'δε':      { rel: 'Coordinate',   sub: false, note: 'Next (δέ)',         en: ['but', 'and', 'now', 'yet'] },
+        'και':     { rel: 'Coordinate',   sub: false, note: 'Coord (καί)',       en: ['and', 'also', 'even'] },
+        'εν':      { rel: 'Means/Manner', sub: true,  note: 'Prep (ἐν)',         en: ['in', 'by', 'with', 'among'] },
+        'δια':     { rel: 'Means/Manner', sub: true,  note: 'Prep (διά)',        en: ['through', 'by', 'because of'] },
+        'εισ':     { rel: 'Purpose',      sub: true,  note: 'Prep (εἰς)',        en: ['into', 'for', 'to', 'unto'] },
+        'κατα':    { rel: 'Elaboration',  sub: true,  note: 'Prep (κατά)',       en: ['according to', 'against', 'throughout'] },
+        'υπερ':    { rel: 'Elaboration',  sub: true,  note: 'Prep (ὑπέρ)',       en: ['for', 'on behalf of', 'about'] },
+        'προσ':    { rel: 'Purpose',      sub: true,  note: 'Prep (πρός)',       en: ['to', 'toward', 'for', 'with'] },
+        'εκ':      { rel: 'Elaboration',  sub: true,  note: 'Prep (ἐκ)',         en: ['from', 'out of', 'of', 'by'] },
+        'απο':     { rel: 'Elaboration',  sub: true,  note: 'Prep (ἀπό)',        en: ['from', 'away from'] },
+        'μετα':    { rel: 'Elaboration',  sub: true,  note: 'Prep (μετά)',       en: ['with', 'after'] },
+        'συν':     { rel: 'Elaboration',  sub: true,  note: 'Prep (σύν)',        en: ['with', 'together with'] }
+    };
+
+    const maculaNtMemByBook = new Map();
+    const maculaNtPending = new Map();
+
+    function openMaculaNtDb() {
+        return new Promise((resolve, reject) => {
+            const req = indexedDB.open(MACULA_NT_DB_NAME, 1);
+            req.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains('books')) db.createObjectStore('books');
+            };
+            req.onsuccess = (e) => resolve(e.target.result);
+            req.onerror = (e) => reject(e.target.error);
+        });
+    }
+
+    async function maculaNtIdbGet(key) {
+        try {
+            const db = await openMaculaNtDb();
+            return await new Promise((resolve) => {
+                const tx = db.transaction('books', 'readonly');
+                const req = tx.objectStore('books').get(key);
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = () => resolve(null);
+            });
+        } catch (e) { return null; }
+    }
+
+    async function maculaNtIdbSet(key, val) {
+        try {
+            const db = await openMaculaNtDb();
+            return await new Promise((resolve) => {
+                const tx = db.transaction('books', 'readwrite');
+                tx.objectStore('books').put(val, key);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => resolve(false);
+            });
+        } catch (e) { return false; }
+    }
+
+    function parseVerseRefFromMacula(refStr) {
+        const m = String(refStr || '').match(/\b(\d+):(\d+)\b/);
+        if (!m) return null;
+        return { chap: parseInt(m[1], 10), verse: parseInt(m[2], 10) };
+    }
+
+    // Parse a MACULA Greek SBLGNT LowFat XML file into per-chapter syntactic clause/phrase blueprints!
+    function parseMaculaLowfatXmlToChapters(xmlText) {
+        const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+        if (!doc || doc.querySelector('parsererror')) return null;
+
+        const sentences = Array.from(doc.getElementsByTagName('sentence'));
+        if (!sentences.length) return null;
+
+        // Output: chapters[chapNum][verseNum] = [ { depth, kind, grk, glosses, lead, rel, note, mood } ]
+        const chapters = {};
+
+        const pushSeg = (chap, verse, seg) => {
+            if (!chap || !verse || !seg || !seg.grk.trim()) return;
+            if (!chapters[chap]) chapters[chap] = {};
+            if (!chapters[chap][verse]) chapters[chap][verse] = [];
+            chapters[chap][verse].push(seg);
+        };
+
+        const extractWordMeta = (wEl) => {
+            const ref = parseVerseRefFromMacula(wEl.getAttribute('ref') || '');
+            const surface = (wEl.textContent || '').trim();
+            const after = wEl.getAttribute('after') || ' ';
+            const lemma = (wEl.getAttribute('lemma') || '').trim();
+            const normL = normGrkLemma(lemma || surface);
+            const gloss = (wEl.getAttribute('gloss') || '').trim();
+            const pos = (wEl.getAttribute('class') || wEl.getAttribute('pos') || '').toLowerCase();
+            const mood = (wEl.getAttribute('mood') || '').toLowerCase();
+            const role = (wEl.getAttribute('role') || '').toLowerCase();
+            return { ref, surface, after, lemma, normL, gloss, pos, mood, role };
+        };
+
+        // Determine whether a <wg> element creates a split boundary and whether it subordinates
+        const classifyWg = (wgEl, currentDepth) => {
+            const cls = (wgEl.getAttribute('class') || '').toLowerCase();
+            const role = (wgEl.getAttribute('role') || '').toLowerCase();
+            const cltype = (wgEl.getAttribute('cltype') || '').toLowerCase();
+            const rule = (wgEl.getAttribute('rule') || '').toLowerCase();
+
+            // Check direct word children for leading conjunction / preposition / participle / infinitive
+            const directWords = Array.from(wgEl.children).filter((c) => c.tagName && c.tagName.toLowerCase() === 'w');
+            const firstW = directWords[0] ? extractWordMeta(directWords[0]) : null;
+            const secondW = directWords[1] ? extractWordMeta(directWords[1]) : null;
+            const conjW = (firstW && (firstW.pos === 'conj' || firstW.pos === 'prep' || GREEK_CONJ_MAP[firstW.normL]))
+                ? firstW
+                : ((secondW && GREEK_CONJ_MAP[secondW.normL] && (secondW.normL === 'γαρ' || secondW.normL === 'δε' || secondW.normL === 'ουν')) ? secondW : null);
+            const conjInfo = conjW ? GREEK_CONJ_MAP[conjW.normL] : null;
+
+            // Check if this wg has a participle or infinitive as its head verb
+            let hasPartVerb = false;
+            let hasInfVerb = false;
+            let hasImpVerb = false;
+            let hasFiniteVerb = false;
+            for (let i = 0; i < directWords.length; i++) {
+                const wm = extractWordMeta(directWords[i]);
+                if (wm.pos === 'verb') {
+                    if (wm.mood === 'participle') hasPartVerb = true;
+                    else if (wm.mood === 'infinitive') hasInfVerb = true;
+                    else if (wm.mood === 'imperative') { hasImpVerb = true; hasFiniteVerb = true; }
+                    else hasFiniteVerb = true;
+                }
+            }
+
+            const totalWords = wgEl.getElementsByTagName('w').length;
+
+            // 1. Prepositional phrase (<wg class="pp">) with at least 2 words
+            if (cls === 'pp' && totalWords >= 2) {
+                return {
+                    boundary: true,
+                    kind: 'pp',
+                    nextDepth: Math.min(4, currentDepth + 1),
+                    lead: conjW ? conjW.normL : (firstW ? firstW.normL : ''),
+                    rel: conjInfo ? conjInfo.rel : 'Means/Manner',
+                    note: conjInfo ? conjInfo.note : 'Prep Phrase',
+                    mood: ''
+                };
+            }
+
+            // 2. Clause (<wg class="cl">)
+            if (cls === 'cl') {
+                // Wrapper combining coordinated clauses (CLaCL / CL+CL): don't emit as its own leaf, let children split
+                const childCls = Array.from(wgEl.children).filter((c) => c.tagName && c.tagName.toLowerCase() === 'wg' && (c.getAttribute('class') || '').toLowerCase() === 'cl');
+                if (childCls.length >= 2 && directWords.length <= 1 && !hasFiniteVerb && !hasPartVerb) {
+                    return { boundary: false, wrapperOnly: true, nextDepth: currentDepth };
+                }
+
+                const isSubRole = ['adv', 'o', 's', 'p', 'c', 'apposition'].includes(role) || /rel|sub|part|inf/i.test(cltype + ' ' + rule);
+                const isPartClause = hasPartVerb && !hasFiniteVerb;
+                const isInfClause = hasInfVerb && !hasFiniteVerb;
+                const isCoord = conjW && (conjW.normL === 'και' || conjW.normL === 'δε' || conjW.normL === 'αλλα' || conjW.normL === 'ουν');
+
+                let kind = 'main';
+                let nextDepth = currentDepth;
+                let rel = conjInfo ? conjInfo.rel : '';
+                let note = hasImpVerb ? 'Command' : (hasFiniteVerb ? 'Main Clause' : 'Clause');
+
+                if (isPartClause) {
+                    kind = 'part';
+                    nextDepth = Math.min(4, currentDepth + 1);
+                    if (!rel) rel = 'Means/Manner';
+                    note = 'Participle';
+                } else if (isInfClause) {
+                    kind = 'inf';
+                    nextDepth = Math.min(4, currentDepth + 1);
+                    if (!rel) rel = 'Purpose';
+                    note = 'Infinitive';
+                } else if ((conjInfo && conjInfo.sub) || (isSubRole && !isCoord)) {
+                    kind = 'sub';
+                    nextDepth = Math.min(4, currentDepth + 1);
+                    if (!rel) rel = (role === 'apposition' ? 'Apposition' : 'Elaboration');
+                    note = conjInfo ? conjInfo.note : (role === 'adv' ? 'Subordinate' : 'Modifier Clause');
+                } else if (isCoord && currentDepth > 0) {
+                    kind = 'coord';
+                    nextDepth = currentDepth;
+                    note = conjInfo ? conjInfo.note : 'Coordinate';
+                } else if (isCoord) {
+                    kind = 'coord';
+                    nextDepth = 0;
+                    note = conjInfo ? conjInfo.note : 'Coordinate';
+                } else if (currentDepth > 0) {
+                    kind = 'sub';
+                    nextDepth = Math.min(4, currentDepth);
+                }
+
+                return {
+                    boundary: true,
+                    kind,
+                    nextDepth,
+                    lead: conjW ? conjW.normL : '',
+                    rel,
+                    note,
+                    mood: hasImpVerb ? 'imperative' : (hasPartVerb ? 'participle' : (hasInfVerb ? 'infinitive' : (hasFiniteVerb ? 'indicative' : '')))
+                };
+            }
+
+            // 3. Appositional / participial NP modifiers with 3+ words
+            if ((role === 'apposition' || hasPartVerb) && totalWords >= 3) {
+                return {
+                    boundary: true,
+                    kind: hasPartVerb ? 'part' : 'sub',
+                    nextDepth: Math.min(4, currentDepth + 1),
+                    lead: conjW ? conjW.normL : '',
+                    rel: role === 'apposition' ? 'Apposition' : 'Elaboration',
+                    note: role === 'apposition' ? 'Apposition' : 'Participle',
+                    mood: hasPartVerb ? 'participle' : ''
+                };
+            }
+
+            return { boundary: false, nextDepth: currentDepth };
+        };
+
+        sentences.forEach((sentEl) => {
+            // Walk sentence DOM in document order, collecting word runs segmented by clause/pp boundaries
+            let activeRuns = []; // Array of { chap, verse, depth, kind, words: [], lead, rel, note, mood }
+            let curRun = null;
+
+            const flushRun = () => {
+                if (curRun && curRun.words.length > 0) {
+                    activeRuns.push(curRun);
+                }
+                curRun = null;
+            };
+
+            const startRun = (meta) => {
+                flushRun();
+                curRun = {
+                    chap: 0,
+                    verse: 0,
+                    depth: meta.depth || 0,
+                    kind: meta.kind || 'main',
+                    lead: meta.lead || '',
+                    rel: meta.rel || '',
+                    note: meta.note || '',
+                    mood: meta.mood || '',
+                    words: []
+                };
+            };
+
+            const walkNode = (el, ctx) => {
+                const tag = el.tagName ? el.tagName.toLowerCase() : '';
+                if (tag === 'w') {
+                    const wm = extractWordMeta(el);
+                    if (!wm.surface) return;
+                    if (!curRun) startRun(ctx);
+                    // If verse changes mid-run, flush cleanly so every segment belongs to a single verse
+                    if (wm.ref && curRun.verse && (curRun.verse !== wm.ref.verse || curRun.chap !== wm.ref.chap)) {
+                        const carryCtx = { ...ctx, rel: curRun.rel, note: curRun.note };
+                        startRun(carryCtx);
+                    }
+                    if (wm.ref) {
+                        curRun.chap = wm.ref.chap;
+                        curRun.verse = wm.ref.verse;
+                    }
+                    if (!curRun.lead && GREEK_CONJ_MAP[wm.normL] && curRun.words.length <= 1) {
+                        curRun.lead = wm.normL;
+                        if (!curRun.rel) curRun.rel = GREEK_CONJ_MAP[wm.normL].rel;
+                        if (!curRun.note || curRun.note === 'Clause') curRun.note = GREEK_CONJ_MAP[wm.normL].note;
+                    }
+                    if (wm.mood === 'imperative') {
+                        curRun.mood = 'imperative';
+                        if (curRun.note === 'Main Clause' || curRun.note === 'Clause') curRun.note = 'Command';
+                    }
+                    curRun.words.push(wm);
+                    return;
+                }
+
+                if (tag === 'wg') {
+                    const info = classifyWg(el, ctx.depth);
+                    if (info.boundary) {
+                        const childCtx = {
+                            depth: info.nextDepth,
+                            kind: info.kind,
+                            lead: info.lead,
+                            rel: info.rel,
+                            note: info.note,
+                            mood: info.mood
+                        };
+                        startRun(childCtx);
+                        Array.from(el.children).forEach((ch) => walkNode(ch, childCtx));
+                        flushRun();
+                        return;
+                    }
+                }
+
+                Array.from(el.children).forEach((ch) => walkNode(ch, ctx));
+            };
+
+            const rootCtx = { depth: 0, kind: 'main', lead: '', rel: '', note: 'Main Clause', mood: '' };
+            Array.from(sentEl.children).forEach((ch) => {
+                const t = ch.tagName ? ch.tagName.toLowerCase() : '';
+                if (t === 'p' || t === 'milestone') return; // skip <p> plain sentence text wrapper
+                walkNode(ch, rootCtx);
+            });
+            flushRun();
+
+            // Normalize & push segments grouped by verse
+            activeRuns.forEach((run) => {
+                if (!run.chap || !run.verse || !run.words.length) return;
+                // Merge dangling 1-word conjunction-only fragments into the next segment? Handled below per verse.
+                const grk = run.words.map((w) => w.surface + (w.after || ' ')).join('').replace(/\s+/g, ' ').trim();
+                const glosses = run.words
+                    .map((w) => w.gloss)
+                    .filter(Boolean)
+                    .join(' ')
+                    .toLowerCase()
+                    .replace(/[^a-z0-9\s']/g, ' ')
+                    .split(/\s+/)
+                    .filter((g) => g.length >= 2);
+                pushSeg(run.chap, run.verse, {
+                    d: Math.max(0, Math.min(4, run.depth)),
+                    k: run.kind,
+                    g: grk,
+                    gl: glosses,
+                    l: run.lead,
+                    r: run.rel,
+                    n: run.note,
+                    m: run.mood,
+                    wc: run.words.length
+                });
+            });
+        });
+
+        // Clean pass: merge orphan 1-word conjunctions/particles forward into the following clause within each verse
+        Object.keys(chapters).forEach((cKey) => {
+            const vMap = chapters[cKey];
+            Object.keys(vMap).forEach((vKey) => {
+                const raw = vMap[vKey];
+                const merged = [];
+                for (let i = 0; i < raw.length; i++) {
+                    const seg = raw[i];
+                    if (seg.wc <= 1 && i + 1 < raw.length && !seg.m) {
+                        const nxt = raw[i + 1];
+                        nxt.g = `${seg.g} ${nxt.g}`.trim();
+                        nxt.gl = [...seg.gl, ...nxt.gl];
+                        nxt.wc += seg.wc;
+                        if (!nxt.l && seg.l) nxt.l = seg.l;
+                        if (!nxt.r && seg.r) nxt.r = seg.r;
+                        if ((!nxt.n || nxt.n === 'Clause') && seg.n) nxt.n = seg.n;
+                    } else if (seg.wc <= 1 && merged.length > 0 && !seg.m) {
+                        const prev = merged[merged.length - 1];
+                        prev.g = `${prev.g} ${seg.g}`.trim();
+                        prev.gl = [...prev.gl, ...seg.gl];
+                        prev.wc += seg.wc;
+                    } else {
+                        merged.push(seg);
+                    }
+                }
+                // Normalize minimum depth per verse only if the verse starts a fresh sentence (starts with capital or main)
+                vMap[vKey] = merged;
+            });
+        });
+
+        return chapters;
+    }
+
+    async function ensureMaculaNtBookLoaded(bookNum) {
+        const bNum = parseInt(bookNum, 10);
+        if (!bNum || bNum < 40 || bNum > 66) return null;
+        if (maculaNtMemByBook.has(bNum)) return maculaNtMemByBook.get(bNum);
+
+        const cached = await maculaNtIdbGet(`nt_book_${bNum}`);
+        if (cached && typeof cached === 'object' && Object.keys(cached).length > 0) {
+            maculaNtMemByBook.set(bNum, cached);
+            return cached;
+        }
+
+        if (maculaNtPending.has(bNum)) return maculaNtPending.get(bNum);
+
+        const fileName = MACULA_NT_FILES[bNum];
+        if (!fileName) return null;
+
+        const prom = (async () => {
+            const urls = [
+                `https://cdn.jsdelivr.net/gh/Clear-Bible/macula-greek@main/SBLGNT/lowfat/${fileName}`,
+                `https://raw.githubusercontent.com/Clear-Bible/macula-greek/main/SBLGNT/lowfat/${fileName}`
+            ];
+            let xmlTxt = null;
+            for (let i = 0; i < urls.length; i++) {
+                try {
+                    const res = await fetch(urls[i]);
+                    if (res.ok) { xmlTxt = await res.text(); break; }
+                } catch (e) {}
+            }
+            if (!xmlTxt) return null;
+
+            const parsed = parseMaculaLowfatXmlToChapters(xmlTxt);
+            if (parsed && Object.keys(parsed).length > 0) {
+                maculaNtMemByBook.set(bNum, parsed);
+                await maculaNtIdbSet(`nt_book_${bNum}`, parsed);
+                return parsed;
+            }
+            return null;
+        })();
+
+        maculaNtPending.set(bNum, prom);
+        const res = await prom;
+        maculaNtPending.delete(bNum);
+        return res;
+    }
+
+    // Filter/collapse MACULA blueprint segments to the requested granularity: 'backbone' | 'standard' | 'detailed'
+    function collapseMaculaSegsForGranularity(rawSegs, granularity) {
+        if (!Array.isArray(rawSegs) || !rawSegs.length) return [];
+        const out = [];
+        rawSegs.forEach((seg, idx) => {
+            const copy = { ...seg, gl: [...(seg.gl || [])] };
+            const shouldMergeWithPrev = (() => {
+                if (out.length === 0) return false;
+                if (granularity === 'detailed') return false;
+                if (granularity === 'standard') {
+                    // Merge short prepositional phrases (< 4 Greek words) back into their parent clause
+                    return copy.k === 'pp' && copy.wc < 4;
+                }
+                // 'backbone': keep main clauses, major pivots (therefore/for/because/but/so that), and major finite clauses
+                if (copy.k === 'pp' || copy.k === 'inf' || (copy.k === 'part' && copy.wc < 4)) return true;
+                if (copy.d >= 2 && !['Purpose', 'Result', 'Affirmation', 'Contrary'].includes(copy.r)) return true;
+                return false;
+            })();
+
+            if (shouldMergeWithPrev) {
+                const prev = out[out.length - 1];
+                prev.g = `${prev.g} ${copy.g}`.trim();
+                prev.gl = [...prev.gl, ...copy.gl];
+                prev.wc += copy.wc;
+            } else {
+                if (granularity === 'backbone') copy.d = Math.min(1, copy.d);
+                else if (granularity === 'standard') copy.d = Math.min(3, copy.d);
+                else copy.d = Math.min(4, copy.d);
+                out.push(copy);
+            }
+        });
+        return out;
+    }
+
+    // Detect clean English semantic relation & natural subordination for a clause string
+    function classifyEnglishClause(clauseText, granularity) {
+        const clean = String(clauseText || '').replace(/^[“"'‘’(\s]+/, '').trim();
+        // Check built-in hinge detector first if available
+        const builtIn = typeof window.detectClauseHingeSuggestion === 'function' ? window.detectClauseHingeSuggestion(clean) : null;
+        if (builtIn) {
+            const isSub = /^(?:because|for|since|so\s+that|in\s+order\s+that|that|although|though|even\s+though|by|through|with)\b/i.test(clean);
+            return {
+                rel: builtIn.relation,
+                isSub,
+                note: builtIn.matchedWord ? `${builtIn.relation} (${builtIn.matchedWord})` : builtIn.relation
+            };
+        }
+        if (/^(?:so\s+that|in\s+order\s+that|in\s+order\s+to|lest)\b/i.test(clean)) return { rel: 'Purpose', isSub: true, note: 'Purpose' };
+        if (/^(?:therefore|so\s+then|consequently|for\s+this\s+reason|thus)\b/i.test(clean)) return { rel: 'Result', isSub: false, note: 'Inference' };
+        if (/^(?:because|for|since|seeing\s+that)\b/i.test(clean)) return { rel: 'Affirmation', isSub: true, note: 'Ground' };
+        if (/^(?:but|yet|however|nevertheless|instead|rather)\b/i.test(clean)) return { rel: 'Contrary', isSub: false, note: 'Contrast' };
+        if (/^(?:although|though|even\s+though|even\s+if)\b/i.test(clean)) return { rel: 'Concessive', isSub: true, note: 'Concessive' };
+        if (/^(?:if|unless|whether)\b/i.test(clean)) return { rel: 'Elaboration', isSub: true, note: 'Condition' };
+        if (/^(?:who|whom|whose|which|that|where|when|while|until|before|after|just\s+as|as)\b/i.test(clean)) return { rel: 'Elaboration', isSub: true, note: 'Modifier' };
+        if (/^(?:by|through|with|in\s+christ|in\s+him|in\s+the\s+lord|in\s+the\s+spirit|according\s+to)\b/i.test(clean)) return { rel: 'Means/Manner', isSub: true, note: 'Prep Phrase' };
+        if (/^(?:in|into|to|unto|for|from|upon|over|under|among|before|of)\b/i.test(clean) && granularity === 'detailed') return { rel: 'Elaboration', isSub: true, note: 'Prep Phrase' };
+        if (/^[a-z]+ing\b/i.test(clean)) return { rel: 'Means/Manner', isSub: true, note: 'Participle' };
+        if (/^to\s+[a-z]+\b/i.test(clean)) return { rel: 'Purpose', isSub: true, note: 'Infinitive' };
+        if (/^(?:and|nor|or|also|moreover)\b/i.test(clean)) return { rel: 'Coordinate', isSub: false, note: 'Coordinate' };
+        return { rel: '', isSub: false, note: 'Main Clause' };
+    }
+
+    // Split an English verse cleanly at natural clause/phrase boundaries for the chosen granularity
+    function splitEnglishVerseCleanly(rawText, granularity) {
+        const txt = String(rawText || '').replace(/\s+/g, ' ').trim();
+        if (!txt) return [];
+
+        let regex;
+        if (granularity === 'backbone') {
+            regex = /(?<=[.;?!—:])\s+|(?<=,)\s+(?=(?:therefore|for|because|but|yet|so\s+that|in\s+order\s+that|although|though)\b)|\s+(?=(?:therefore|so\s+that|in\s+order\s+that)\b)/i;
+        } else if (granularity === 'detailed') {
+            regex = /(?<=[.;?!—:])\s+|(?<=,)\s+(?=(?:and|but|or|nor|for|because|since|so\s+that|in\s+order\s+that|therefore|yet|though|although|who|whom|whose|which|that|where|when|while|if|unless|just\s+as|as|by|through|in|into|with|to|from|according\s+to|[a-z]+ing)\b)|\s+(?=(?:because|so\s+that|in\s+order\s+that|therefore|although|even\s+though|according\s+to|in\s+christ|in\s+him|in\s+the\s+lord|in\s+the\s+spirit|through\s+him|through\s+jesus|through\s+the|by\s+the\s+grace|to\s+the\s+praise)\b)/i;
+        } else {
+            // 'standard'
+            regex = /(?<=[.;?!—:])\s+|(?<=,)\s+(?=(?:and|but|or|for|because|since|so\s+that|in\s+order\s+that|therefore|yet|though|although|who|whom|whose|which|that|where|when|while|if|unless|just\s+as|as|by|through|[a-z]+ing)\b)|\s+(?=(?:because|so\s+that|in\s+order\s+that|therefore|although|even\s+though)\b)/i;
+        }
+
+        const rawParts = txt.split(regex).map((s) => s.trim()).filter(Boolean);
+        // Merge tiny orphan fragments (<= 2 words unless they are a complete sentence ending in .?!)
+        const minWords = granularity === 'detailed' ? 2 : 3;
+        const cleanParts = [];
+        for (let i = 0; i < rawParts.length; i++) {
+            const p = rawParts[i];
+            const wc = p.split(/\s+/).length;
+            const endsSentence = /[.?!]["'”’]?$/.test(p);
+            if (wc < minWords && !endsSentence && cleanParts.length > 0 && !/^(?:therefore|but|for|because|so\s+that)\b/i.test(p)) {
+                cleanParts[cleanParts.length - 1] = `${cleanParts[cleanParts.length - 1]} ${p}`;
+            } else {
+                cleanParts.push(p);
+            }
+        }
+        return cleanParts.length ? cleanParts : [txt];
+    }
+
+    // Align MACULA Greek syntax clauses with either Greek SRGNT or English translation text!
+    function buildSyntacticClausesForVerse(verseNum, rawText, maculaRawSegs, isGreekCorpus, granularity) {
+        const macSegs = collapseMaculaSegsForGranularity(maculaRawSegs || [], granularity);
+
+        // CASE A: Original Greek Corpus -> direct MACULA Greek clause splits!
+        if (isGreekCorpus && macSegs.length > 0) {
+            return macSegs.map((s) => ({
+                verse: verseNum,
+                text: s.g,
+                level: s.d,
+                rel: s.r || '',
+                note: s.n || (s.d === 0 ? 'Main Clause' : 'Subordinate'),
+                source: 'macula'
+            }));
+        }
+
+        // CASE B: English Translation -> clean English clause boundaries enriched by MACULA's Greek syntax tree!
+        const enParts = splitEnglishVerseCleanly(rawText, granularity);
+        const result = [];
+        let runningDepth = 0;
+
+        enParts.forEach((part, idx) => {
+            const enInfo = classifyEnglishClause(part, granularity);
+            const partWords = part.toLowerCase().replace(/[^a-z0-9\s']/g, ' ').split(/\s+/).filter((w) => w.length >= 3);
+            const partWordSet = new Set(partWords);
+
+            // Match this English clause to the best corresponding MACULA Greek clause via BSB gloss overlap + position
+            let bestMac = null;
+            let bestScore = -1;
+            if (macSegs.length > 0) {
+                const relPos = enParts.length > 1 ? idx / (enParts.length - 1) : 0;
+                macSegs.forEach((ms, mIdx) => {
+                    const mPos = macSegs.length > 1 ? mIdx / (macSegs.length - 1) : 0;
+                    let overlap = 0;
+                    (ms.gl || []).forEach((gw) => {
+                        if (gw.length >= 3 && partWordSet.has(gw)) overlap += 2;
+                    });
+                    // Conjunction correspondence bonus
+                    const conjMeta = ms.l ? GREEK_CONJ_MAP[ms.l] : null;
+                    if (conjMeta && conjMeta.en) {
+                        const lowStart = part.toLowerCase().replace(/^[“"'‘’\s]+/, '');
+                        if (conjMeta.en.some((cue) => lowStart.startsWith(cue + ' '))) overlap += 3;
+                    }
+                    const posBonus = Math.max(0, 1.5 - Math.abs(relPos - mPos) * 2.5);
+                    const score = overlap + posBonus;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestMac = ms;
+                    }
+                });
+            }
+
+            let level = 0;
+            let rel = enInfo.rel;
+            let note = enInfo.note;
+
+            if (bestMac && bestScore >= 1.8) {
+                level = bestMac.d;
+                // Keep main sentence starts (after a period) grounded at level 0
+                if (idx > 0 && /[.?!]["'”’]?$/.test(enParts[idx - 1]) && !enInfo.isSub && bestMac.k === 'main') {
+                    level = 0;
+                }
+                if (enInfo.isSub && level === 0) level = 1;
+                if (!rel && bestMac.r) rel = bestMac.r;
+                if (bestMac.n && bestMac.n !== 'Clause') note = bestMac.n;
+                runningDepth = level;
+            } else {
+                // Smart English syntactic depth progression
+                const prevEndedSent = idx > 0 && /[.?!]["'”’]?$/.test(enParts[idx - 1]);
+                if (idx === 0 || prevEndedSent) {
+                    runningDepth = enInfo.isSub ? 1 : 0;
+                } else if (enInfo.isSub) {
+                    const maxD = granularity === 'backbone' ? 1 : (granularity === 'detailed' ? 3 : 2);
+                    runningDepth = Math.min(maxD, runningDepth === 0 ? 1 : runningDepth + (enInfo.note === 'Prep Phrase' ? 1 : 0));
+                } else if (/^(?:but|yet|therefore|so\s+then)\b/i.test(part)) {
+                    runningDepth = Math.max(0, runningDepth - 1);
+                }
+                level = runningDepth;
+            }
+
+            result.push({
+                verse: verseNum,
+                text: part,
+                level: Math.max(0, Math.min(4, level)),
+                rel: idx === 0 && rel === 'Coordinate' ? '' : rel,
+                note: note || (level === 0 ? 'Main Clause' : 'Subordinate'),
+                source: bestMac ? 'macula' : 'heuristic'
+            });
+        });
+
+        return result;
+    }
+
+    // Collect current unsplit verse text from #flowEditor for a chapter
+    function readChapterVersesFromEditor(bookNum, chapNum) {
+        const ed = getEditor();
+        if (!ed) return [];
+        const blocks = Array.from(ed.querySelectorAll(
+            `div[data-book-num="${bookNum}"][data-chapter-num="${chapNum}"]:not(.lex-chapter-banner):not(.lex-thought-spacer)`
+        ));
+        const byVerse = new Map();
+        const order = [];
+        blocks.forEach((blk) => {
+            const v = parseInt(blk.dataset.verseNum || '0', 10);
+            if (!v) return;
+            const clone = blk.cloneNode(true);
+            clone.querySelectorAll('.ot-in-nt-inline-badge, .lf-cf-inline-badge, .lf-inline-list-spacer').forEach((n) => n.remove());
+            const txt = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!byVerse.has(v)) {
+                byVerse.set(v, { verse: v, parts: [], blocks: [] });
+                order.push(v);
+            }
+            if (txt) byVerse.get(v).parts.push(txt);
+            byVerse.get(v).blocks.push(blk);
+        });
+        return order.map((v) => {
+            const rec = byVerse.get(v);
+            return { verse: v, text: rec.parts.join(' ').replace(/\s+/g, ' ').trim(), blocks: rec.blocks };
+        });
+    }
+
+    const ntSplitState = {
+        bookNum: 40,
+        chapter: 1,
+        startVerse: 1,
+        endVerse: 10,
+        maxVerse: 25,
+        granularity: 'standard', // 'backbone' | 'standard' | 'detailed'
+        applyLabels: true,
+        maculaChap: null,
+        usingMacula: false,
+        previewClauses: []
+    };
+
+    function ensureNtSyntaxSplitModalDom() {
+        let ov = document.getElementById('lfNtSyntaxSplitOverlay');
+        if (ov) return ov;
+        ensurePowerStyles();
+
+        ov = document.createElement('div');
+        ov.id = 'lfNtSyntaxSplitOverlay';
+        ov.className = 'lf-ps-overlay';
+        ov.innerHTML = `
+            <div class="lf-ps-dialog" role="dialog" aria-modal="true" aria-label="New Testament Syntax Split & Subordination">
+                <div class="lf-ps-header">
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#059669,#4f46e5);color:#fff;display:flex;align-items:center;justify-content:center;">
+                            <i class="fa-solid fa-diagram-next"></i>
+                        </div>
+                        <div>
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <strong style="font-size:15px;">NT Syntax Split &amp; Subordination</strong>
+                                <span id="lfNtSplitRefBadge" style="padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:#d1fae5;color:#065f46;">Ephesians 1:1-14</span>
+                                <span id="lfNtSplitSourceBadge" style="padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:#e0e7ff;color:#3730a3;">MACULA Greek SBLGNT</span>
+                            </div>
+                            <div style="font-size:11px;opacity:0.74;">Preview Greek-tree clause breaks &amp; subordination levels, apply directly to Flow Editor, then edit freely (⌘/Ctrl+Z to undo)</div>
+                        </div>
+                    </div>
+                    <button type="button" id="lfNtSplitCloseBtn" style="border:none;background:transparent;font-size:19px;font-weight:800;cursor:pointer;color:inherit;padding:2px 8px;" title="Close (Esc)">✕</button>
+                </div>
+
+                <!-- Controls Bar -->
+                <div style="padding:10px 18px;border-bottom:1px solid rgba(148,163,184,0.22);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;" class="bg-slate-50/90 dark:bg-zinc-900/90">
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                        <span style="font-size:11px;font-weight:800;opacity:0.72;">Depth:</span>
+                        <button type="button" class="lf-ps-pill" data-nt-gran="backbone">Main Backbone</button>
+                        <button type="button" class="lf-ps-pill active" data-nt-gran="standard">Standard Clauses</button>
+                        <button type="button" class="lf-ps-pill" data-nt-gran="detailed">Detailed Phrases</button>
+                        <span style="width:1px;height:18px;background:rgba(148,163,184,0.35);margin:0 2px;"></span>
+                        <button type="button" id="lfNtSplitLabelsToggle" class="lf-ps-pill active" title="Auto-apply semantic relationship pills (Purpose, Result, Ground, Contrast, etc.)">Semantic Labels: On</button>
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11.5px;">
+                        <span style="font-weight:700;opacity:0.75;">Verses:</span>
+                        <input type="number" id="lfNtSplitStartV" min="1" value="1" style="width:52px;padding:3px 6px;border-radius:8px;border:1px solid rgba(148,163,184,0.45);background:transparent;font-weight:800;text-align:center;" class="select-text">
+                        <span>–</span>
+                        <input type="number" id="lfNtSplitEndV" min="1" value="14" style="width:52px;padding:3px 6px;border-radius:8px;border:1px solid rgba(148,163,184,0.45);background:transparent;font-weight:800;text-align:center;" class="select-text">
+                        <button type="button" id="lfNtSplitFullChapBtn" class="lf-ps-pill" style="padding:3px 8px;font-size:10.5px;">Full Ch</button>
+                    </div>
+                </div>
+
+                <!-- Live Visual Preview Body -->
+                <div id="lfNtSplitPreviewBody" class="lf-ps-body"></div>
+
+                <!-- Action Footer -->
+                <div class="lf-ps-footer">
+                    <div style="font-size:10.5px;">
+                        <strong>Syntax Trees:</strong> <a href="https://github.com/Clear-Bible/macula-greek" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;text-decoration:underline;font-weight:600;">MACULA Greek (SBLGNT LowFat)</a> &bull; Clear Bible, Inc. / Biblica (CC BY 4.0)
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                        <button type="button" id="lfNtSplitResetBtn" class="lf-ps-pill" style="color:#b91c1c;border-color:rgba(220,38,38,0.35);" title="Rejoin the selected verses into single unsplit lines (Undoable)">
+                            <i class="fa-solid fa-rotate-left"></i>Reset Range to Unsplit
+                        </button>
+                        <button type="button" id="lfNtSplitApplyBtn" style="padding:7px 16px;border-radius:999px;border:none;background:linear-gradient(135deg,#059669,#4f46e5);color:#fff;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(79,70,229,0.32);display:inline-flex;align-items:center;gap:6px;">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i><span>Apply to Flow Editor</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(ov);
+
+        ov.addEventListener('click', (e) => { if (e.target === ov) closeNtSyntaxSplitModal(); });
+        ov.querySelector('#lfNtSplitCloseBtn').addEventListener('click', closeNtSyntaxSplitModal);
+
+        ov.querySelectorAll('[data-nt-gran]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                ntSplitState.granularity = btn.getAttribute('data-nt-gran');
+                ov.querySelectorAll('[data-nt-gran]').forEach((b) => b.classList.toggle('active', b === btn));
+                recomputeAndRenderNtSplitPreview();
+            });
+        });
+
+        ov.querySelector('#lfNtSplitLabelsToggle').addEventListener('click', (e) => {
+            ntSplitState.applyLabels = !ntSplitState.applyLabels;
+            e.currentTarget.classList.toggle('active', ntSplitState.applyLabels);
+            e.currentTarget.textContent = ntSplitState.applyLabels ? 'Semantic Labels: On' : 'Semantic Labels: Off';
+            recomputeAndRenderNtSplitPreview();
+        });
+
+        const onRangeChange = () => {
+            const s = Math.max(1, Math.min(ntSplitState.maxVerse, parseInt(ov.querySelector('#lfNtSplitStartV').value, 10) || 1));
+            const e = Math.max(s, Math.min(ntSplitState.maxVerse, parseInt(ov.querySelector('#lfNtSplitEndV').value, 10) || ntSplitState.maxVerse));
+            ntSplitState.startVerse = s;
+            ntSplitState.endVerse = e;
+            recomputeAndRenderNtSplitPreview();
+        };
+        ov.querySelector('#lfNtSplitStartV').addEventListener('change', onRangeChange);
+        ov.querySelector('#lfNtSplitEndV').addEventListener('change', onRangeChange);
+        ov.querySelector('#lfNtSplitFullChapBtn').addEventListener('click', () => {
+            ntSplitState.startVerse = 1;
+            ntSplitState.endVerse = ntSplitState.maxVerse;
+            ov.querySelector('#lfNtSplitStartV').value = '1';
+            ov.querySelector('#lfNtSplitEndV').value = String(ntSplitState.maxVerse);
+            recomputeAndRenderNtSplitPreview();
+        });
+
+        ov.querySelector('#lfNtSplitApplyBtn').addEventListener('click', applyNtSyntaxSplitToEditor);
+        ov.querySelector('#lfNtSplitResetBtn').addEventListener('click', resetNtSyntaxSplitRangeInEditor);
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && ov.classList.contains('open')) closeNtSyntaxSplitModal();
+        });
+
+        return ov;
+    }
+
+    function recomputeAndRenderNtSplitPreview() {
+        const { bookNum, chapter, startVerse, endVerse, granularity, applyLabels, maculaChap } = ntSplitState;
+        const bName = BOOK_NAMES[bookNum] || 'Book';
+        const refBadge = document.getElementById('lfNtSplitRefBadge');
+        if (refBadge) refBadge.textContent = startVerse === 1 && endVerse === ntSplitState.maxVerse ? `${bName} ${chapter} (Full Ch)` : `${bName} ${chapter}:${startVerse}–${endVerse}`;
+
+        const srcBadge = document.getElementById('lfNtSplitSourceBadge');
+        if (srcBadge) {
+            srcBadge.textContent = ntSplitState.usingMacula ? 'MACULA Greek SBLGNT' : 'Smart Greek/English Syntax';
+        }
+
+        const verses = readChapterVersesFromEditor(bookNum, chapter).filter((v) => v.verse >= startVerse && v.verse <= endVerse);
+        const isGreek = getCorpusTypeSafe() === 'srgnt';
+        const allClauses = [];
+        verses.forEach((vObj) => {
+            const macSegs = (maculaChap && maculaChap[vObj.verse]) ? maculaChap[vObj.verse] : null;
+            const built = buildSyntacticClausesForVerse(vObj.verse, vObj.text, macSegs, isGreek, granularity);
+            allClauses.push(...built);
+        });
+        ntSplitState.previewClauses = allClauses;
+
+        const body = document.getElementById('lfNtSplitPreviewBody');
+        if (!body) return;
+        if (!allClauses.length) {
+            body.innerHTML = '<div style="padding:24px;text-align:center;opacity:0.7;">No verses found in this range.</div>';
+            return;
+        }
+
+        let lastShownV = -1;
+        body.innerHTML = `
+            <div class="lf-ps-card" style="padding:14px 16px;display:flex;flex-direction:column;gap:4px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid rgba(148,163,184,0.22);font-size:11px;opacity:0.78;">
+                    <span><strong>${allClauses.length} clauses</strong> across ${verses.length} verse${verses.length === 1 ? '' : 's'} &bull; Ready to edit in Flow mode after applying</span>
+                    <span>Indents = Greek syntactic subordination depth</span>
+                </div>
+                ${allClauses.map((cl) => {
+                    const showV = cl.verse !== lastShownV;
+                    lastShownV = cl.verse;
+                    const indentPx = cl.level * 22;
+                    const sem = (applyLabels && cl.rel && SEMANTIC_STYLES[cl.rel]) ? SEMANTIC_STYLES[cl.rel] : null;
+                    return `
+                        <div style="margin-left:${indentPx}px;${cl.level > 0 ? 'border-left:2.5px solid #9ca3af;padding-left:11px;' : ''}padding-top:3px;padding-bottom:3px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px;">
+                            <div style="font-family:Georgia,serif;font-size:15.5px;line-height:1.55;flex:1 1 240px;">
+                                ${showV ? `<span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:800;color:#d97706;margin-right:6px;">v${cl.verse}</span>` : ''}
+                                <span>${escapeHtml(cl.text)}</span>
+                            </div>
+                            <div style="display:inline-flex;align-items:center;gap:5px;flex-shrink:0;">
+                                ${sem ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;background:${sem.bg};color:${sem.text};border:1px solid ${sem.dot};"><span style="width:6px;height:6px;border-radius:999px;background:${sem.dot};"></span>${escapeHtml(cl.rel)}</span>` : ''}
+                                <span style="padding:1px 6px;border-radius:6px;font-size:9.5px;font-weight:700;background:rgba(148,163,184,0.16);opacity:0.82;">${escapeHtml(cl.note)}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+        `;
+    }
+
+    function applyNtSyntaxSplitToEditor() {
+        const ed = getEditor();
+        const { bookNum, chapter, startVerse, endVerse, previewClauses, applyLabels } = ntSplitState;
+        if (!ed || !previewClauses.length) return;
+
+        recordPhrasingUndoSnapshot(`NT Syntax Split (${BOOK_NAMES[bookNum]} ${chapter})`);
+
+        // Switch Flow Mode ON so the user immediately sees indents, subordination lines & handles!
+        if (document.body.classList.contains('hide-text-flow') && typeof window.toggleTextFlowVisibility === 'function') {
+            window.toggleTextFlowVisibility(true);
+        }
+
+        const bName = BOOK_NAMES[bookNum] || '';
+        const clausesByVerse = new Map();
+        previewClauses.forEach((cl) => {
+            if (!clausesByVerse.has(cl.verse)) clausesByVerse.set(cl.verse, []);
+            clausesByVerse.get(cl.verse).push(cl);
+        });
+
+        const editorVerses = readChapterVersesFromEditor(bookNum, chapter).filter((v) => v.verse >= startVerse && v.verse <= endVerse);
+        editorVerses.forEach((vObj) => {
+            const targetClauses = clausesByVerse.get(vObj.verse);
+            if (!targetClauses || !targetClauses.length || !vObj.blocks.length) return;
+
+            const anchor = vObj.blocks[0];
+            const parent = anchor.parentNode;
+            const frag = document.createDocumentFragment();
+
+            targetClauses.forEach((cl) => {
+                const div = document.createElement('div');
+                div.dataset.bookNum = String(bookNum);
+                div.dataset.bookName = bName;
+                div.dataset.chapterNum = String(chapter);
+                div.dataset.verseNum = String(vObj.verse);
+                div.dataset.edited = 'true';
+                div.textContent = cl.text;
+
+                if (cl.level > 0) {
+                    div.style.marginLeft = `${(cl.level * 1.5).toFixed(1)}rem`;
+                    div.classList.add('has-indent');
+                }
+                if (applyLabels && cl.rel && SEMANTIC_STYLES[cl.rel]) {
+                    const s = SEMANTIC_STYLES[cl.rel];
+                    div.dataset.relation = cl.rel;
+                    div.dataset.relDot = s.dot;
+                    div.dataset.relBg = s.bg;
+                    div.dataset.relText = s.text;
+                }
+                frag.appendChild(div);
+            });
+
+            parent.insertBefore(frag, anchor);
+            vObj.blocks.forEach((oldBlk) => oldBlk.remove());
+        });
+
+        if (typeof window.refreshDocumentBlockAttributes === 'function') window.refreshDocumentBlockAttributes();
+        if (typeof window.syncOverlayControls === 'function') window.syncOverlayControls();
+        if (typeof window.decorateEditorWithOtInNtBadges === 'function') window.decorateEditorWithOtInNtBadges();
+        if (typeof window.scheduleSaveActiveProjectData === 'function') window.scheduleSaveActiveProjectData();
+
+        closeNtSyntaxSplitModal();
+        showPowerToast(`Applied NT Syntax Split (${previewClauses.length} clauses) — edit freely or ⌘/Ctrl+Z to undo`, 2800);
+    }
+
+    function resetNtSyntaxSplitRangeInEditor() {
+        const ed = getEditor();
+        const { bookNum, chapter, startVerse, endVerse } = ntSplitState;
+        if (!ed) return;
+
+        recordPhrasingUndoSnapshot(`Reset Split (${BOOK_NAMES[bookNum]} ${chapter})`);
+        const bName = BOOK_NAMES[bookNum] || '';
+        const editorVerses = readChapterVersesFromEditor(bookNum, chapter).filter((v) => v.verse >= startVerse && v.verse <= endVerse);
+
+        editorVerses.forEach((vObj) => {
+            if (!vObj.blocks.length) return;
+            const anchor = vObj.blocks[0];
+            const div = document.createElement('div');
+            div.dataset.bookNum = String(bookNum);
+            div.dataset.bookName = bName;
+            div.dataset.chapterNum = String(chapter);
+            div.dataset.verseNum = String(vObj.verse);
+            div.dataset.verseHead = 'true';
+            div.dataset.edited = 'true';
+            div.textContent = vObj.text;
+            anchor.parentNode.insertBefore(div, anchor);
+            vObj.blocks.forEach((b) => b.remove());
+        });
+
+        if (typeof window.refreshDocumentBlockAttributes === 'function') window.refreshDocumentBlockAttributes();
+        if (typeof window.syncOverlayControls === 'function') window.syncOverlayControls();
+        if (typeof window.decorateEditorWithOtInNtBadges === 'function') window.decorateEditorWithOtInNtBadges();
+        if (typeof window.scheduleSaveActiveProjectData === 'function') window.scheduleSaveActiveProjectData();
+
+        recomputeAndRenderNtSplitPreview();
+        showPowerToast('Reset selected verses to unsplit lines', 1800);
+    }
+
+    async function openNtSyntaxSplitModal(explicitBookNum = null, explicitChapter = null, explicitStartV = null, explicitEndV = null) {
+        const ref = (explicitBookNum && explicitChapter)
+            ? { bookNum: parseInt(explicitBookNum, 10), chapter: parseInt(explicitChapter, 10), verse: parseInt(explicitStartV || 1, 10) }
+            : getActiveVisibleRef();
+
+        if (ref.bookNum < 40) {
+            showPowerToast('NT Syntax Split is for New Testament books (Matthew–Revelation). For OT, use Cantillation Split in Study Dock → Brief!', 3200);
+            return;
+        }
+
+        const chapVerses = readChapterVersesFromEditor(ref.bookNum, ref.chapter);
+        const maxV = chapVerses.length ? chapVerses[chapVerses.length - 1].verse : 30;
+
+        ntSplitState.bookNum = ref.bookNum;
+        ntSplitState.chapter = ref.chapter;
+        ntSplitState.maxVerse = maxV;
+        ntSplitState.startVerse = explicitStartV ? Math.max(1, Math.min(maxV, parseInt(explicitStartV, 10))) : 1;
+        ntSplitState.endVerse = explicitEndV ? Math.max(ntSplitState.startVerse, Math.min(maxV, parseInt(explicitEndV, 10))) : maxV;
+
+        const ov = ensureNtSyntaxSplitModalDom();
+        ov.querySelector('#lfNtSplitStartV').max = String(maxV);
+        ov.querySelector('#lfNtSplitEndV').max = String(maxV);
+        ov.querySelector('#lfNtSplitStartV').value = String(ntSplitState.startVerse);
+        ov.querySelector('#lfNtSplitEndV').value = String(ntSplitState.endVerse);
+        ov.classList.add('open');
+
+        const body = document.getElementById('lfNtSplitPreviewBody');
+        if (body) {
+            body.innerHTML = `<div style="padding:32px;text-align:center;font-size:13px;opacity:0.78;"><i class="fa-solid fa-spinner fa-spin" style="margin-right:7px;color:#059669;"></i>Loading MACULA Greek syntax trees for <strong>${escapeHtml(BOOK_NAMES[ref.bookNum])} ${ref.chapter}</strong>…</div>`;
+        }
+
+        const bookData = await ensureMaculaNtBookLoaded(ref.bookNum);
+        ntSplitState.maculaChap = (bookData && bookData[ref.chapter]) ? bookData[ref.chapter] : null;
+        ntSplitState.usingMacula = Boolean(ntSplitState.maculaChap);
+        recomputeAndRenderNtSplitPreview();
+    }
+
+    function closeNtSyntaxSplitModal() {
+        const ov = document.getElementById('lfNtSyntaxSplitOverlay');
+        if (ov) ov.classList.remove('open');
+    }
+
+    window.openNtSyntaxSplitModal = openNtSyntaxSplitModal;
+    window.closeNtSyntaxSplitModal = closeNtSyntaxSplitModal;
+
+    // Wire Study Dock `Brief` tab (injects `NT Syntax Split` right beside `Cantillation Split`!) & upgrade `Tools -> Auto-Split Clauses` for NT
+    function installNtSyntaxSplitEntryPoints() {
+        // 1. Upgrade Tools -> Auto-Split Clauses so NT books launch NT Syntax Split Studio while OT keeps existing behavior
+        if (typeof window.autoSplitPassageClauses === 'function' && !window.autoSplitPassageClauses.__lfNtEnhanced) {
+            const origAutoSplit = window.autoSplitPassageClauses;
+            const enhanced = function (...args) {
+                const ref = getActiveVisibleRef();
+                if (ref && ref.bookNum >= 40) {
+                    openNtSyntaxSplitModal(ref.bookNum, ref.chapter);
+                    return;
+                }
+                return origAutoSplit.apply(this, args);
+            };
+            enhanced.__lfNtEnhanced = true;
+            window.autoSplitPassageClauses = enhanced;
+        }
+
+        // 2. Inject `NT Syntax Split` pill right beside `Cantillation Split` inside the Study Dock Brief tab!
+        const tryInjectDockPill = () => {
+            const dock = document.getElementById('lfStudyDock') || document.querySelector('[id*="StudyDock"], [class*="study-dock"]');
+            const root = dock || document.body;
+            const cantBtn = Array.from(root.querySelectorAll('button')).find((b) => /^\s*Cantillation\s+Split\s*$/i.test(b.textContent || ''));
+            if (!cantBtn || !cantBtn.parentElement) return;
+            if (cantBtn.parentElement.querySelector('#lfDockNtSyntaxSplitBtn')) return;
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'lfDockNtSyntaxSplitBtn';
+            btn.className = cantBtn.className;
+            btn.style.cssText = cantBtn.style.cssText;
+            btn.textContent = 'NT Syntax Split';
+            btn.title = 'Auto-split & subordinate New Testament clauses using MACULA Greek syntax trees';
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                // Try to respect the passage range typed in Study Dock Brief input (e.g. "Ephesians 1:3-14")
+                const dockInput = (dock || cantBtn.closest('section, aside, div')).querySelector('input[type="text"]');
+                const val = dockInput ? dockInput.value.trim() : '';
+                const parsed = (val && typeof window.parseScriptureReference === 'function') ? window.parseScriptureReference(val) : null;
+                if (parsed && parsed.bookNum >= 40) {
+                    openNtSyntaxSplitModal(parsed.bookNum, parsed.chapter, parsed.startVerse, parsed.endVerse < 200 ? parsed.endVerse : null);
+                } else {
+                    openNtSyntaxSplitModal();
+                }
+            });
+            cantBtn.parentElement.insertBefore(btn, cantBtn.nextSibling);
+        };
+
+        tryInjectDockPill();
+        setTimeout(tryInjectDockPill, 1200);
+        if (typeof MutationObserver !== 'undefined') {
+            const mo = new MutationObserver(() => tryInjectDockPill());
+            mo.observe(document.body, { childList: true, subtree: true });
+            // Disconnect after 60s? No, Study Dock tab switches re-render buttons dynamically, so keep lightweight check throttled!
+            mo.disconnect();
+            let moTimer = 0;
+            const throttledMo = new MutationObserver(() => {
+                if (moTimer) return;
+                moTimer = setTimeout(() => { moTimer = 0; tryInjectDockPill(); }, 250);
+            });
+            throttledMo.observe(document.body, { childList: true, subtree: true });
+        }
+    }
+
     function bootPowerSuite() {
         installUndoRedoHooks();
         injectPowerSuiteControls();
         resetUndoStackForCurrentBook();
         initPhoneUnifiedSwipeBar();
         initCursorWordParallelDot();
+        installNtSyntaxSplitEntryPoints();
     }
 
     if (document.readyState === 'loading') {
