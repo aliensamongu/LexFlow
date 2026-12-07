@@ -161,14 +161,79 @@
         @media (max-width: 1024px) {
             #flowEditor > p, #flowEditor > div, #flowEditor > blockquote {
                 padding-right: 15px !important;
-                padding-bottom: 2.2rem !important;
+                padding-bottom: 2.35rem !important;
             }
             .flow-meta-group {
                 position: absolute !important;
-                left: 0 !important;
+                left: 34px !important;
                 right: auto !important;
                 bottom: 2px !important;
                 top: auto !important;
+            }
+        }
+
+        /* Inline mid-clause horizontal spacer for parallel word lists (hidden cleanly in Read mode) */
+        .lf-inline-list-spacer {
+            display: inline-block;
+            vertical-align: baseline;
+            height: 2px;
+            user-select: none;
+            pointer-events: none;
+            border-bottom: 1.5px dotted rgba(16, 185, 129, 0.42);
+        }
+        body.hide-text-flow .lf-inline-list-spacer {
+            display: none !important;
+            width: 0 !important;
+        }
+
+        /* Tablet & Phone: Accessible Green Parallel-List Dot positioned BELOW the clause */
+        html.lf-touch-device .clause-parallel-handle,
+        body.lf-touch-device .clause-parallel-handle {
+            width: 24px !important;
+            height: 24px !important;
+            border-radius: 9999px !important;
+            opacity: 0.92 !important;
+            font-size: 12px !important;
+            color: #ffffff !important;
+            background: #10b981 !important;
+            border: 2px solid #ffffff !important;
+            box-shadow: 0 2px 7px rgba(5, 150, 105, 0.42) !important;
+            touch-action: none !important;
+            margin-left: 0 !important;
+            z-index: 22 !important;
+        }
+        html.lf-touch-device .clause-parallel-handle.is-active-parallel,
+        body.lf-touch-device .clause-parallel-handle.is-active-parallel,
+        html.lf-touch-device .clause-parallel-handle.dragging,
+        html.lf-touch-device .clause-parallel-handle.is-held {
+            opacity: 1 !important;
+            background: #059669 !important;
+            transform: scale(1.1);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.32), 0 3px 10px rgba(5, 150, 105, 0.5) !important;
+        }
+        html.dark.lf-touch-device .clause-parallel-handle {
+            border-color: #18181b !important;
+        }
+        @media (max-width: 1024px), (pointer: coarse) {
+            .clause-parallel-handle {
+                width: 24px !important;
+                height: 24px !important;
+                border-radius: 9999px !important;
+                opacity: 0.92 !important;
+                font-size: 12px !important;
+                color: #ffffff !important;
+                background: #10b981 !important;
+                border: 2px solid #ffffff !important;
+                box-shadow: 0 2px 7px rgba(5, 150, 105, 0.42) !important;
+                touch-action: none !important;
+                margin-left: 0 !important;
+                z-index: 22 !important;
+            }
+            html.dark .clause-parallel-handle {
+                border-color: #18181b !important;
+            }
+            .clause-drag-handle {
+                touch-action: none !important;
             }
         }
 
@@ -11702,32 +11767,56 @@ function showContextMenu(x, y) {
                         downEvt.stopPropagation();
                         startClauseHorizontalDrag(block, dragHandle, downEvt, 'indent');
                     };
+                    dragHandle.addEventListener('touchstart', (tEvt) => {
+                        if (!tEvt.touches || tEvt.touches.length !== 1) return;
+                        tEvt.preventDefault();
+                        tEvt.stopPropagation();
+                        startClauseHorizontalDrag(block, dragHandle, tEvt, 'indent');
+                    }, { passive: false });
                     overlay.appendChild(dragHandle);
 
-                    // 0b. Render Unobtrusive Parallel List Snap Notch (∥) — whisper-quiet emerald notch; drag to snap under words/lists above, or click to hold + Tab!
+                    // 0b. Render Parallel List Snap Dot/Notch (∥) — on Tablet & Phone, placed BELOW the clause so it is always visible & easy to drag in portrait or landscape!
                     const parHandle = document.createElement('button');
                     parHandle.type = 'button';
                     const isHeldParallel = !!(heldClauseHandle && heldClauseHandle.block === block && heldClauseHandle.mode === 'parallel');
                     parHandle.className = `clause-parallel-handle${isCustomParallel ? ' is-active-parallel' : ''}${isHeldParallel ? ' is-held' : ''}`;
                     parHandle.textContent = '∥';
-                    parHandle.title = 'Parallel List Snap Notch: drag to snap under words or sibling list columns above (hold Alt for freehand), or click to hold & press Tab / Shift+Tab';
+                    parHandle.title = 'Parallel List Snap Dot: drag horizontally to snap under words or sibling list columns above';
                     const customPadVal = block.classList.contains('parallel-align-custom')
                         ? (parseFloat(block.style.getPropertyValue('--parallel-align-px') || '0') || 0)
                         : (block.classList.contains('parallel-indent') ? 80 : 0);
                     const hasSubLinePad = (level > 0 && !isEllipsis) || block.classList.contains('attach-down');
-                    const parLeftPx = customPadVal >= 24
-                        ? Math.round((rect.left - wrapperRect.left) + customPadVal - 14)
-                        : (hasSubLinePad
-                            ? Math.round((rect.left - wrapperRect.left) + 6)
-                            : Math.max(-36, handleLeftPx - 12));
-                    parHandle.style.left = `${parLeftPx}px`;
-                    parHandle.style.top = `${handleTopPx + 2}px`;
+                    const isTouchOrCompact = document.documentElement.classList.contains('lf-touch-device')
+                        || window.innerWidth <= 1024
+                        || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+                    if (isTouchOrCompact) {
+                        const textStartOffset = customPadVal >= 24 ? customPadVal : (hasSubLinePad ? 18 : 2);
+                        const touchParLeftPx = Math.max(0, Math.round((rect.left - wrapperRect.left) + textStartOffset));
+                        const touchParTopPx = Math.round((rect.bottom - wrapperRect.top) - 27);
+                        parHandle.style.left = `${touchParLeftPx}px`;
+                        parHandle.style.top = `${touchParTopPx}px`;
+                        parHandle.dataset.touchBelowClause = 'true';
+                    } else {
+                        const parLeftPx = customPadVal >= 24
+                            ? Math.round((rect.left - wrapperRect.left) + customPadVal - 14)
+                            : (hasSubLinePad
+                                ? Math.round((rect.left - wrapperRect.left) + 6)
+                                : Math.max(-36, handleLeftPx - 12));
+                        parHandle.style.left = `${parLeftPx}px`;
+                        parHandle.style.top = `${handleTopPx + 2}px`;
+                    }
                     parHandle.onmousedown = (downEvt) => {
                         if (downEvt.button !== 0) return;
                         downEvt.preventDefault();
                         downEvt.stopPropagation();
                         startClauseHorizontalDrag(block, parHandle, downEvt, 'parallel');
                     };
+                    parHandle.addEventListener('touchstart', (tEvt) => {
+                        if (!tEvt.touches || tEvt.touches.length !== 1) return;
+                        tEvt.preventDefault();
+                        tEvt.stopPropagation();
+                        startClauseHorizontalDrag(block, parHandle, tEvt, 'parallel');
+                    }, { passive: false });
                     overlay.appendChild(parHandle);
 
                     // 1. Render Small Clickable Semantic Dot / Pill Beside Each Clause
@@ -12149,7 +12238,18 @@ function showContextMenu(x, y) {
             const { hud, guideLine } = ensureDragFeedbackEls();
             clearTimeout(heldHudAutoHideTimer);
 
-            const startX = downEvt.clientX;
+            const getEvtPoint = (ev) => {
+                if (ev && ev.touches && ev.touches.length > 0) {
+                    return { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+                }
+                if (ev && ev.changedTouches && ev.changedTouches.length > 0) {
+                    return { x: ev.changedTouches[0].clientX, y: ev.changedTouches[0].clientY };
+                }
+                return { x: ev ? ev.clientX : 0, y: ev ? ev.clientY : 0 };
+            };
+            const isTouchDrag = Boolean(downEvt && downEvt.touches);
+            const startPt = getEvtPoint(downEvt);
+            const startX = startPt.x;
             const startMarginRem = parseFloat(block.style.marginLeft || '0') || 0;
             const hadAttachDownAtStart = block.classList.contains('attach-down');
             const defaultLinePadPx = (startMarginRem > 0 || hadAttachDownAtStart) ? 19 : 0;
@@ -12197,7 +12297,9 @@ function showContextMenu(x, y) {
             };
 
             const onMove = (moveEvt) => {
-                const dx = moveEvt.clientX - startX;
+                if (isTouchDrag && moveEvt.cancelable) moveEvt.preventDefault();
+                const pt = getEvtPoint(moveEvt);
+                const dx = pt.x - startX;
                 if (Math.abs(dx) > 3) didMove = true;
                 if (!didMove) return;
 
@@ -12226,11 +12328,14 @@ function showContextMenu(x, y) {
                         const bRect = block.getBoundingClientRect();
                         const wRect = document.getElementById('editorWrapper').getBoundingClientRect();
                         const hasSubPad = (parseFloat(block.style.marginLeft || '0') > 0) || block.classList.contains('attach-down');
-                        const hLeft = nextPadPx >= minClearThreshold
-                            ? Math.round((bRect.left - wRect.left) + nextPadPx - 14)
-                            : (hasSubPad
-                                ? Math.round((bRect.left - wRect.left) + 6)
-                                : Math.max(-36, Math.round((bRect.left - wRect.left) - 34)));
+                        const isBelowTouch = handleEl.dataset && handleEl.dataset.touchBelowClause === 'true';
+                        const hLeft = isBelowTouch
+                            ? Math.max(0, Math.round((bRect.left - wRect.left) + (nextPadPx >= minClearThreshold ? nextPadPx : (hasSubPad ? 18 : 2))))
+                            : (nextPadPx >= minClearThreshold
+                                ? Math.round((bRect.left - wRect.left) + nextPadPx - 14)
+                                : (hasSubPad
+                                    ? Math.round((bRect.left - wRect.left) + 6)
+                                    : Math.max(-36, Math.round((bRect.left - wRect.left) - 34))));
                         handleEl.style.left = `${hLeft}px`;
                     }
 
@@ -12239,11 +12344,11 @@ function showContextMenu(x, y) {
                         const hudText = snappedStop
                             ? (snappedStop.kind === 'list' ? `∥ Snapped to Parallel List (+${nextPadPx}px)` : `∥ Snapped under ${snappedStop.label} (+${nextPadPx}px)`)
                             : `∥ Parallel Align (+${nextPadPx}px)`;
-                        updateHud(moveEvt.clientX, moveEvt.clientY, hudText, true);
+                        updateHud(pt.x, pt.y, hudText, true);
                     } else {
                         guideLine.style.display = 'none';
                         guideLine.classList.remove('snapped');
-                        updateHud(moveEvt.clientX, moveEvt.clientY, lastAppliedLevel > 0 ? `Back to Level ${lastAppliedLevel} Line` : 'Flush Left (0px)', false);
+                        updateHud(pt.x, pt.y, lastAppliedLevel > 0 ? `Back to Level ${lastAppliedLevel} Line` : 'Flush Left (0px)', false);
                     }
                 } else {
                     guideLine.style.display = 'none';
@@ -12268,7 +12373,7 @@ function showContextMenu(x, y) {
                         const bRect = block.getBoundingClientRect();
                         const wRect = document.getElementById('editorWrapper').getBoundingClientRect();
                         handleEl.style.left = `${Math.round((bRect.left - wRect.left) - 22)}px`;
-                        updateHud(moveEvt.clientX, moveEvt.clientY, 'Level 0 (Detached Attach Below)', false);
+                        updateHud(pt.x, pt.y, 'Level 0 (Detached Attach Below)', false);
                         return;
                     }
 
@@ -12285,8 +12390,8 @@ function showContextMenu(x, y) {
                         ? (nextLevel === 0 ? ' (Drag further left to detach ↓)' : ' (↓ Attached Below)')
                         : '';
                     updateHud(
-                        moveEvt.clientX,
-                        moveEvt.clientY,
+                        pt.x,
+                        pt.y,
                         nextLevel === 0 ? `Level 0 (Main Point)${attachHint}` : `Level ${nextLevel}${attachHint}`,
                         false
                     );
@@ -12296,6 +12401,9 @@ function showContextMenu(x, y) {
             const onUp = () => {
                 window.removeEventListener('mousemove', onMove);
                 window.removeEventListener('mouseup', onUp);
+                window.removeEventListener('touchmove', onMove, { passive: false });
+                window.removeEventListener('touchend', onUp);
+                window.removeEventListener('touchcancel', onUp);
                 handleEl.classList.remove('dragging');
                 document.body.style.cursor = '';
                 document.body.style.userSelect = '';
@@ -12310,6 +12418,9 @@ function showContextMenu(x, y) {
                         mainEl.scrollTop = savedScrollTop;
                     }
                     scheduleSaveActiveProjectData();
+                } else if (isTouchDrag && forcedMode === 'parallel') {
+                    // Single tap on green parallel dot on touch devices: cycle to next parallel snap column!
+                    stepHeldHandleWithTab(false);
                 } else {
                     // Single click without drag: keep handle held in place and hint Tab / Drag!
                     syncOverlayControls();
@@ -12320,8 +12431,14 @@ function showContextMenu(x, y) {
                 }
             };
 
-            window.addEventListener('mousemove', onMove);
-            window.addEventListener('mouseup', onUp);
+            if (isTouchDrag) {
+                window.addEventListener('touchmove', onMove, { passive: false });
+                window.addEventListener('touchend', onUp);
+                window.addEventListener('touchcancel', onUp);
+            } else {
+                window.addEventListener('mousemove', onMove);
+                window.addEventListener('mouseup', onUp);
+            }
         }
 
         /* =========================================================================
@@ -38642,7 +38759,7 @@ function showContextMenu(x, y) {
 	<script src="./js/lexflow-fix.js"></script>
 	<script src="./js/lexflow-church-fathers.js?v=3"></script>
 	<script src="./js/lexflow-bible-maps.js?v=3"></script>
-	<script src="./js/lexflow-power-suite.js?v=3"></script>
+	<script src="./js/lexflow-power-suite.js?v=4"></script>
 	<script src="./js/lexflow-liturgical-plan.js?v=2"></script>
 
 </body>
