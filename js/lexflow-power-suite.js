@@ -1829,10 +1829,884 @@
         }
     }
 
+
+    /* =========================================================================
+       FEATURE 4: PHONE-ONLY UNIFIED SWIPE-DOWN BAR (max-width: 640px ONLY)
+       Combines <header> + #thoughtFlowToolbarCard + #lfPowerQuickBar into ONE
+       clean collapsible area with a single swipe-down / swipe-up bar!
+       ========================================================================= */
+    function isPhoneViewport() {
+        return window.innerWidth <= 640;
+    }
+
+    function ensureMobilePhoneAndCursorStyles() {
+        if (document.getElementById('lfMobileUxFixesStyles')) return;
+        const st = document.createElement('style');
+        st.id = 'lfMobileUxFixesStyles';
+        st.textContent = `
+            /* Hidden everywhere except PHONE (max-width: 640px) */
+            #lfPhoneUnifiedHandleBar,
+            #lfPhoneExpandedSwipeUpBar {
+                display: none !important;
+            }
+
+            @media (max-width: 640px) {
+                /* 1. Single Slim Swipe-Down Bar shown at the very top when collapsed on PHONE ONLY */
+                html.lf-phone-bars-collapsed #lfPhoneUnifiedHandleBar {
+                    display: flex !important;
+                    flex-direction: column;
+                    align-items: stretch;
+                    position: relative;
+                    z-index: 65;
+                    margin: 6px 8px 0 8px;
+                    padding: 6px 10px 4px 10px;
+                    border-radius: 14px;
+                    background: rgba(255, 255, 255, 0.88);
+                    backdrop-filter: blur(16px);
+                    -webkit-backdrop-filter: blur(16px);
+                    border: 1.5px solid rgba(99, 102, 241, 0.35);
+                    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.10);
+                    touch-action: none;
+                    user-select: none;
+                    flex-shrink: 0;
+                }
+                html.dark.lf-phone-bars-collapsed #lfPhoneUnifiedHandleBar {
+                    background: rgba(17, 24, 39, 0.90);
+                    border-color: rgba(129, 140, 248, 0.40);
+                }
+
+                /* When collapsed on phone, tuck BOTH <header> AND workspace toolbars completely out of the way! */
+                html.lf-phone-bars-collapsed > body > header,
+                html.lf-phone-bars-collapsed header.glass-panel,
+                html.lf-phone-bars-collapsed #thoughtFlowToolbarCard,
+                html.lf-phone-bars-collapsed #wordProcessorPane > .sticky,
+                html.lf-phone-bars-collapsed #lfPowerQuickBar {
+                    display: none !important;
+                }
+
+                /* Reclaim generous vertical & horizontal reading space on phone */
+                html.lf-phone-bars-collapsed #wordProcessorPane {
+                    padding-top: 14px !important;
+                    padding-left: 14px !important;
+                    padding-right: 14px !important;
+                }
+
+                /* When EXPANDED on phone: combine <header> + document bars neatly without ANY overlapping pills */
+                html:not(.lf-phone-bars-collapsed) header.glass-panel {
+                    margin: 6px 8px 0 8px !important;
+                    padding: 8px 10px 8px 10px !important;
+                    border-bottom-left-radius: 0 !important;
+                    border-bottom-right-radius: 0 !important;
+                    border-bottom-width: 1px !important;
+                    max-height: 46vh;
+                    overflow-y: auto;
+                }
+
+                /* Hide the redundant old grey swipe pill inside <header> on phone so there is strictly ONE unified swipe bar! */
+                header #lfHeaderSwipePill,
+                header .lf-header-swipe-handle,
+                header [data-lf-header-drag],
+                header [id*="SwipeHandle"],
+                header [id*="HeaderDrag"],
+                header [id*="HeaderPull"] {
+                    display: none !important;
+                }
+
+                /* Fix Thought Flow toolbar overlapping pills (Tagged LXX / Flowchart) on narrow phone screens */
+                #thoughtFlowToolbarCard {
+                    position: static !important;
+                    margin-bottom: 6px !important;
+                    padding: 8px 10px !important;
+                }
+                #thoughtFlowToolbarCard #lfFlowOpenBtn,
+                #thoughtFlowToolbarCard #lfLxxOpenBtn {
+                    position: static !important;
+                    top: auto !important;
+                    right: auto !important;
+                    margin: 4px 4px 0 0 !important;
+                }
+                #lfPowerQuickBar {
+                    position: static !important;
+                    top: auto !important;
+                    margin-bottom: 6px !important;
+                    padding: 8px 10px !important;
+                }
+
+                /* Single Unified Swipe-Up Bar right at the bottom of the expanded phone controls */
+                html:not(.lf-phone-bars-collapsed) #lfPhoneExpandedSwipeUpBar {
+                    display: flex !important;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 2px;
+                    padding: 6px 12px 7px 12px;
+                    margin: 0 0 10px 0;
+                    border-radius: 0 0 14px 14px;
+                    background: linear-gradient(180deg, rgba(238, 242, 255, 0.92), rgba(224, 231, 255, 0.96));
+                    border: 1.5px solid rgba(99, 102, 241, 0.35);
+                    border-top: none;
+                    color: #4338ca;
+                    font-size: 10.5px;
+                    font-weight: 800;
+                    cursor: pointer;
+                    touch-action: none;
+                    user-select: none;
+                }
+                html.dark:not(.lf-phone-bars-collapsed) #lfPhoneExpandedSwipeUpBar {
+                    background: linear-gradient(180deg, rgba(30, 27, 75, 0.92), rgba(15, 23, 42, 0.96));
+                    border-color: rgba(129, 140, 248, 0.42);
+                    color: #a5b4fc;
+                }
+                .lf-phone-pill-grip {
+                    width: 44px;
+                    height: 4.5px;
+                    border-radius: 999px;
+                    background: #94a3b8;
+                    margin: 2px auto 0 auto;
+                }
+            }
+
+            /* =================================================================
+               FEATURE 5: CURSOR-WORD GREEN PARALLEL-LIST DOT (TABLET & PHONE)
+               ================================================================= */
+            #lfCursorWordParallelDot {
+                position: fixed;
+                z-index: 2147483540;
+                display: none;
+                align-items: center;
+                justify-content: center;
+                width: 28px;
+                height: 28px;
+                border-radius: 9999px;
+                background: #10b981;
+                color: #ffffff;
+                border: 2.5px solid #ffffff;
+                font-size: 13px;
+                font-weight: 900;
+                box-shadow: 0 4px 14px rgba(5, 150, 105, 0.48), 0 0 0 2px rgba(16, 185, 129, 0.28);
+                cursor: col-resize;
+                touch-action: none;
+                user-select: none;
+                transform: translateX(-50%);
+                transition: transform 0.12s ease, background-color 0.12s ease;
+            }
+            #lfCursorWordParallelDot.dragging {
+                background: #047857;
+                transform: translateX(-50%) scale(1.16);
+                box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.38), 0 6px 18px rgba(5, 150, 105, 0.55);
+            }
+            html.dark #lfCursorWordParallelDot {
+                border-color: #18181b;
+            }
+            #lfCursorWordParallelMenu {
+                position: fixed;
+                z-index: 2147483542;
+                display: none;
+                align-items: center;
+                gap: 5px;
+                padding: 5px 7px;
+                border-radius: 999px;
+                background: rgba(15, 23, 42, 0.94);
+                color: #ffffff;
+                border: 1.5px solid rgba(52, 211, 153, 0.65);
+                box-shadow: 0 10px 26px rgba(15, 23, 42, 0.36);
+                font-family: 'Inter', sans-serif;
+                font-size: 11px;
+                font-weight: 700;
+                transform: translateX(-50%);
+                white-space: nowrap;
+            }
+            #lfCursorWordParallelMenu button {
+                border: none;
+                border-radius: 999px;
+                padding: 4px 9px;
+                font-size: 11px;
+                font-weight: 800;
+                cursor: pointer;
+                color: #ffffff;
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+            }
+        `;
+        document.head.appendChild(st);
+    }
+
+    let phoneBarsCollapsed = true;
+
+    function updatePhoneUnifiedChapterLabel() {
+        const lbl = document.getElementById('lfPhoneBarChapterLabel');
+        if (!lbl) return;
+        const ref = getActiveVisibleRef();
+        const bName = BOOK_NAMES[ref.bookNum] || 'Bible';
+        lbl.textContent = `${bName} ${ref.chapter}`;
+    }
+
+    function setPhoneUnifiedBarsCollapsed(collapsed) {
+        phoneBarsCollapsed = Boolean(collapsed);
+        if (isPhoneViewport()) {
+            document.documentElement.classList.toggle('lf-phone-bars-collapsed', phoneBarsCollapsed);
+            // Make sure the tablet-mode header collapse class doesn't fight our unified toggle when expanded
+            if (!phoneBarsCollapsed) {
+                document.documentElement.classList.remove('lf-header-collapsed', 'lf-mobile-header-hidden');
+                document.body.classList.remove('lf-header-collapsed', 'lf-mobile-header-hidden');
+            }
+        } else {
+            document.documentElement.classList.remove('lf-phone-bars-collapsed');
+        }
+        updatePhoneUnifiedChapterLabel();
+        setTimeout(() => {
+            syncStickyBarTopOffset();
+            if (typeof window.syncOverlayControls === 'function') window.syncOverlayControls();
+        }, 80);
+    }
+    window.setPhoneUnifiedBarsCollapsed = setPhoneUnifiedBarsCollapsed;
+
+    function attachVerticalSwipe(el, direction, onTrigger) {
+        let startY = 0, tracking = false;
+        el.addEventListener('touchstart', (e) => {
+            if (!e.touches || e.touches.length !== 1) return;
+            startY = e.touches[0].clientY;
+            tracking = true;
+        }, { passive: true });
+        el.addEventListener('touchmove', (e) => {
+            if (!tracking || !e.touches || e.touches.length !== 1) return;
+            const dy = e.touches[0].clientY - startY;
+            if ((direction === 'down' && dy > 22) || (direction === 'up' && dy < -22)) {
+                tracking = false;
+                onTrigger();
+            }
+        }, { passive: true });
+        el.addEventListener('touchend', () => { tracking = false; }, { passive: true });
+    }
+
+    function initPhoneUnifiedSwipeBar() {
+        ensureMobilePhoneAndCursorStyles();
+
+        // 1. Slim top bar (visible ONLY on phone when collapsed)
+        if (!document.getElementById('lfPhoneUnifiedHandleBar')) {
+            const topBar = document.createElement('div');
+            topBar.id = 'lfPhoneUnifiedHandleBar';
+            topBar.innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
+                    <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+                        <button type="button" id="lfPhoneQuickToolsBtn" style="border:1px solid rgba(148,163,184,0.45);background:rgba(241,245,249,0.85);color:#334155;width:30px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;" title="Open Tools Sidebar">
+                            <i class="fa-solid fa-bars text-xs"></i>
+                        </button>
+                        <strong style="font-size:13px;color:#1e293b;white-space:nowrap;" class="dark:!text-white">Lex<span style="color:#4f46e5;">Flow</span></strong>
+                        <span id="lfPhoneBarChapterLabel" style="padding:1px 8px;border-radius:999px;font-size:11px;font-weight:800;background:#e0e7ff;color:#3730a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Genesis 1</span>
+                    </div>
+                    <button type="button" id="lfPhoneExpandBtn" style="border:1px solid rgba(99,102,241,0.35);background:rgba(238,242,255,0.9);color:#4338ca;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;">
+                        <span>Controls</span>
+                        <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                    </button>
+                </div>
+                <div class="lf-phone-pill-grip" title="Swipe down or tap to show controls"></div>
+            `;
+            document.body.insertBefore(topBar, document.body.firstChild);
+
+            topBar.querySelector('#lfPhoneQuickToolsBtn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (typeof window.toggleToolsSidebar === 'function') window.toggleToolsSidebar();
+            });
+            topBar.querySelector('#lfPhoneExpandBtn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                setPhoneUnifiedBarsCollapsed(false);
+            });
+            topBar.addEventListener('click', (e) => {
+                if (e.target.closest('#lfPhoneQuickToolsBtn')) return;
+                setPhoneUnifiedBarsCollapsed(false);
+            });
+            attachVerticalSwipe(topBar, 'down', () => setPhoneUnifiedBarsCollapsed(false));
+        }
+
+        // 2. Single Swipe-Up Bar placed right beneath #lfPowerQuickBar (visible ONLY on phone when expanded)
+        const powerBar = document.getElementById('lfPowerQuickBar');
+        if (powerBar && !document.getElementById('lfPhoneExpandedSwipeUpBar')) {
+            const upBar = document.createElement('div');
+            upBar.id = 'lfPhoneExpandedSwipeUpBar';
+            upBar.innerHTML = `
+                <div style="display:flex;align-items:center;gap:5px;">
+                    <i class="fa-solid fa-chevron-up text-[10px]"></i>
+                    <span>Swipe up or tap to hide top bars</span>
+                </div>
+                <div class="lf-phone-pill-grip"></div>
+            `;
+            if (powerBar.nextSibling) powerBar.parentNode.insertBefore(upBar, powerBar.nextSibling);
+            else powerBar.parentNode.appendChild(upBar);
+
+            upBar.addEventListener('click', () => setPhoneUnifiedBarsCollapsed(true));
+            attachVerticalSwipe(upBar, 'up', () => setPhoneUnifiedBarsCollapsed(true));
+        }
+
+        // Hide any extra unnamed grey pill div inside <header> on phone so there's strictly ONE swipe handle!
+        const hideRedundantHeaderPillOnPhone = () => {
+            if (!isPhoneViewport()) return;
+            const hdr = document.querySelector('header');
+            if (!hdr) return;
+            Array.from(hdr.children).forEach((ch) => {
+                const txt = (ch.textContent || '').trim();
+                const r = ch.getBoundingClientRect();
+                if (!txt && r.height > 0 && r.height <= 26 && ch.querySelectorAll('button,input,select').length === 0) {
+                    ch.setAttribute('data-lf-header-drag', '1');
+                }
+            });
+        };
+        hideRedundantHeaderPillOnPhone();
+        setTimeout(hideRedundantHeaderPillOnPhone, 700);
+
+        // Coordinate with bottom-right `^ Bar` button on phone if user taps it
+        document.addEventListener('click', (e) => {
+            if (!isPhoneViewport()) return;
+            const btn = e.target && e.target.closest && e.target.closest('button');
+            if (btn && /^\s*[\^⌃⌄v]?\s*Bar\s*$/i.test(btn.textContent || '')) {
+                setTimeout(() => setPhoneUnifiedBarsCollapsed(!phoneBarsCollapsed), 20);
+            }
+        }, true);
+
+        // Keep live chapter badge updated while scrolling on phone
+        const mainEl = document.querySelector('main');
+        if (mainEl) {
+            mainEl.addEventListener('scroll', () => {
+                if (isPhoneViewport()) updatePhoneUnifiedChapterLabel();
+            }, { passive: true });
+        }
+        window.addEventListener('resize', () => {
+            if (isPhoneViewport()) {
+                document.documentElement.classList.toggle('lf-phone-bars-collapsed', phoneBarsCollapsed);
+                hideRedundantHeaderPillOnPhone();
+            } else {
+                document.documentElement.classList.remove('lf-phone-bars-collapsed');
+            }
+        }, { passive: true });
+
+        // Start cleanly collapsed on PHONE ONLY so user can immediately read & study!
+        if (isPhoneViewport()) {
+            setPhoneUnifiedBarsCollapsed(true);
+        }
+    }
+
+    /* =========================================================================
+       FEATURE 5: CURSOR-WORD GREEN PARALLEL-LIST DOT (TABLET & PHONE)
+       Places a draggable emerald green parallel dot directly UNDER THE WORD
+       where the cursor is placed so users on Tablet & Phone can space/align
+       any word into a parallel list (or break & align in 1 tap)!
+       ========================================================================= */
+    const cursorWordDotState = {
+        block: null,
+        range: null,
+        wordRect: null,
+        isAtLineStart: false,
+        dragging: false
+    };
+
+    function isTouchOrTabletOrPhone() {
+        return document.documentElement.classList.contains('lf-touch-device')
+            || window.innerWidth <= 1024
+            || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    }
+
+    function ensureCursorWordParallelDom() {
+        ensureMobilePhoneAndCursorStyles();
+        let dot = document.getElementById('lfCursorWordParallelDot');
+        if (!dot) {
+            dot = document.createElement('button');
+            dot.type = 'button';
+            dot.id = 'lfCursorWordParallelDot';
+            dot.textContent = '∥';
+            dot.title = 'Drag right/left to space & snap this word in a parallel list, or tap for quick options';
+            document.body.appendChild(dot);
+
+            dot.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                e.stopPropagation();
+                startCursorWordParallelDrag(e);
+            });
+            dot.addEventListener('touchstart', (e) => {
+                if (!e.touches || e.touches.length !== 1) return;
+                e.preventDefault();
+                e.stopPropagation();
+                startCursorWordParallelDrag(e);
+            }, { passive: false });
+        }
+
+        let menu = document.getElementById('lfCursorWordParallelMenu');
+        if (!menu) {
+            menu = document.createElement('div');
+            menu.id = 'lfCursorWordParallelMenu';
+            menu.innerHTML = `
+                <button type="button" data-act="snap" style="background:#059669;" title="Align this word under the next word column above">∥ Align</button>
+                <button type="button" data-act="split" style="background:#4f46e5;" title="Break line here &amp; parallel-align underneath the word above">↵ Split &amp; Align</button>
+                <button type="button" data-act="reset" style="background:#475569;" title="Reset spacing">↺ Reset</button>
+            `;
+            document.body.appendChild(menu);
+
+            menu.addEventListener('mousedown', (e) => e.preventDefault());
+            menu.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+            menu.querySelector('[data-act="snap"]').addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                quickSnapWordAtCursor();
+            });
+            menu.querySelector('[data-act="split"]').addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                splitAndParallelAlignAtCursor();
+            });
+            menu.querySelector('[data-act="reset"]').addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                resetParallelSpacingAtCursor();
+            });
+        }
+        return { dot, menu };
+    }
+
+    function hideCursorWordParallelUI() {
+        const dot = document.getElementById('lfCursorWordParallelDot');
+        const menu = document.getElementById('lfCursorWordParallelMenu');
+        if (dot) dot.style.display = 'none';
+        if (menu) menu.style.display = 'none';
+    }
+
+    function getCaretBlockAndWordPosition() {
+        const ed = getEditor();
+        if (!ed || document.body.classList.contains('hide-text-flow')) return null;
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0) return null;
+        const rng = sel.getRangeAt(0);
+        let node = rng.startContainer;
+        if (!node || !ed.contains(node)) return null;
+
+        let blk = node.nodeType === 3 ? node.parentElement : node;
+        while (blk && blk.parentElement !== ed) blk = blk.parentElement;
+        if (!blk || blk.classList.contains('lex-chapter-banner')) return null;
+
+        // Check whether caret is effectively at the start of the clause
+        const preRange = document.createRange();
+        preRange.selectNodeContents(blk);
+        preRange.setEnd(rng.startContainer, rng.startOffset);
+        const textBefore = preRange.toString().replace(/\u00A0/g, ' ').trim();
+        const isAtLineStart = textBefore.length === 0;
+
+        // Find bounding rect of the word right at/after the caret (so the dot sits cleanly UNDER THE WORD!)
+        let wordRect = null;
+        if (rng.startContainer.nodeType === 3) {
+            const val = rng.startContainer.nodeValue || '';
+            let s = rng.startOffset;
+            let e = rng.startOffset;
+            // If caret is on whitespace right before a word, advance to that word
+            while (s < val.length && /\s/.test(val[s])) s++;
+            if (s < val.length) {
+                e = s;
+                while (s > 0 && !/\s/.test(val[s - 1])) s--;
+                while (e < val.length && !/\s/.test(val[e])) e++;
+                if (e > s) {
+                    const wr = document.createRange();
+                    wr.setStart(rng.startContainer, s);
+                    wr.setEnd(rng.startContainer, e);
+                    const r = wr.getBoundingClientRect();
+                    if (r && r.width > 0 && r.height > 0) wordRect = r;
+                }
+            }
+        }
+        if (!wordRect) {
+            const cRect = rng.getBoundingClientRect();
+            if (cRect && (cRect.height > 0 || cRect.left > 0)) {
+                wordRect = cRect;
+            } else {
+                const bRect = blk.getBoundingClientRect();
+                wordRect = { left: bRect.left + 8, right: bRect.left + 32, top: bRect.top, bottom: bRect.bottom, width: 24, height: bRect.height };
+            }
+        }
+
+        return { block: blk, range: rng.cloneRange(), wordRect, isAtLineStart };
+    }
+
+    function updateCursorWordParallelDotPosition() {
+        if (cursorWordDotState.dragging) return;
+        if (!isTouchOrTabletOrPhone()) {
+            hideCursorWordParallelUI();
+            return;
+        }
+        const info = getCaretBlockAndWordPosition();
+        if (!info || !info.wordRect || info.wordRect.top < 40 || info.wordRect.bottom > window.innerHeight - 10) {
+            hideCursorWordParallelUI();
+            return;
+        }
+
+        cursorWordDotState.block = info.block;
+        cursorWordDotState.range = info.range;
+        cursorWordDotState.wordRect = info.wordRect;
+        cursorWordDotState.isAtLineStart = info.isAtLineStart;
+
+        const { dot, menu } = ensureCursorWordParallelDom();
+        // Position the green dot centered directly BELOW the word (and safely below the native blue cursor teardrop!)
+        const centerX = Math.max(22, Math.min(window.innerWidth - 22, Math.round(info.wordRect.left + Math.min(info.wordRect.width / 2, 34))));
+        const topY = Math.min(window.innerHeight - 40, Math.round(info.wordRect.bottom + 14));
+        dot.style.left = `${centerX}px`;
+        dot.style.top = `${topY}px`;
+        dot.style.display = 'inline-flex';
+        if (menu) menu.style.display = 'none';
+    }
+
+    function findOrCreateInlineSpacerAtRange(block, range) {
+        if (!block || !range) return null;
+        // Check if an existing .lf-inline-list-spacer is immediately before the caret
+        let sc = range.startContainer;
+        let so = range.startOffset;
+
+        if (sc.nodeType === 3) {
+            // Move to start of current word if caret is mid-word
+            const val = sc.nodeValue || '';
+            let wordStart = so;
+            while (wordStart > 0 && !/\s/.test(val[wordStart - 1])) wordStart--;
+            if (wordStart === 0 && sc.previousSibling && sc.previousSibling.nodeType === 1 && sc.previousSibling.classList.contains('lf-inline-list-spacer')) {
+                return sc.previousSibling;
+            }
+            const splitNode = sc.splitText(wordStart);
+            const spacer = document.createElement('span');
+            spacer.className = 'lf-inline-list-spacer';
+            spacer.contentEditable = 'false';
+            spacer.innerHTML = '&nbsp;';
+            spacer.style.width = '0px';
+            splitNode.parentNode.insertBefore(spacer, splitNode);
+            return spacer;
+        } else if (sc.nodeType === 1) {
+            const prevChild = so > 0 ? sc.childNodes[so - 1] : null;
+            if (prevChild && prevChild.nodeType === 1 && prevChild.classList.contains('lf-inline-list-spacer')) {
+                return prevChild;
+            }
+            const nextChild = sc.childNodes[so] || null;
+            if (nextChild && nextChild.nodeType === 1 && nextChild.classList.contains('lf-inline-list-spacer')) {
+                return nextChild;
+            }
+            const spacer = document.createElement('span');
+            spacer.className = 'lf-inline-list-spacer';
+            spacer.contentEditable = 'false';
+            spacer.innerHTML = '&nbsp;';
+            spacer.style.width = '0px';
+            sc.insertBefore(spacer, nextChild);
+            return spacer;
+        }
+        return null;
+    }
+
+    function getAboveWordStopsViewportX(block) {
+        const stops = [];
+        if (!block) return stops;
+        let cur = block.previousElementSibling;
+        let scanned = 0;
+        while (cur && scanned < 3) {
+            if (cur.classList.contains('lex-chapter-banner')) break;
+            if ((cur.textContent || '').trim().length > 0) {
+                const walker = document.createTreeWalker(cur, NodeFilter.SHOW_TEXT, null, false);
+                let tn;
+                const rng = document.createRange();
+                while ((tn = walker.nextNode())) {
+                    if (tn.parentElement && tn.parentElement.classList && tn.parentElement.classList.contains('lf-inline-list-spacer')) continue;
+                    const val = tn.nodeValue || '';
+                    const wordRe = /[^\s\u00A0]+/g;
+                    let m;
+                    while ((m = wordRe.exec(val)) !== null) {
+                        try {
+                            rng.setStart(tn, m.index);
+                            rng.setEnd(tn, Math.min(val.length, m.index + 1));
+                            const wr = rng.getBoundingClientRect();
+                            if (wr && wr.width > 0) {
+                                stops.push({
+                                    x: Math.round(wr.left),
+                                    top: wr.top,
+                                    label: m[0].replace(/^[^a-zA-Z0-9\u0370-\u03FF\u0590-\u05FF]+|[^a-zA-Z0-9\u0370-\u03FF\u0590-\u05FF]+$/g, '').slice(0, 14) || m[0].slice(0, 14)
+                                });
+                            }
+                        } catch (e) {}
+                    }
+                }
+                scanned++;
+            }
+            cur = cur.previousElementSibling;
+        }
+        stops.sort((a, b) => a.x - b.x);
+        const dedup = [];
+        stops.forEach((s) => {
+            if (!dedup.length || Math.abs(dedup[dedup.length - 1].x - s.x) > 8) dedup.push(s);
+        });
+        return dedup;
+    }
+
+    function startCursorWordParallelDrag(downEvt) {
+        const { block, range, isAtLineStart } = cursorWordDotState;
+        if (!block) return;
+        const { dot, menu } = ensureCursorWordParallelDom();
+        if (menu) menu.style.display = 'none';
+
+        recordPhrasingUndoSnapshot('Parallel Word Align');
+
+        const getPt = (ev) => {
+            if (ev.touches && ev.touches.length) return { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+            if (ev.changedTouches && ev.changedTouches.length) return { x: ev.changedTouches[0].clientX, y: ev.changedTouches[0].clientY };
+            return { x: ev.clientX, y: ev.clientY };
+        };
+        const isTouch = Boolean(downEvt.touches);
+        const startPt = getPt(downEvt);
+        const startX = startPt.x;
+        let didMove = false;
+        cursorWordDotState.dragging = true;
+        dot.classList.add('dragging');
+
+        const aboveStops = getAboveWordStopsViewportX(block);
+        let spacerEl = null;
+        let startWidthPx = 0;
+        let baseWordLeftX = cursorWordDotState.wordRect ? cursorWordDotState.wordRect.left : startX;
+
+        if (isAtLineStart) {
+            const startMarginRem = parseFloat(block.style.marginLeft || '0') || 0;
+            const defaultPad = (startMarginRem > 0 || block.classList.contains('attach-down')) ? 19 : 0;
+            startWidthPx = block.classList.contains('parallel-align-custom')
+                ? (parseFloat(block.style.getPropertyValue('--parallel-align-px') || '0') || defaultPad)
+                : (block.classList.contains('parallel-indent') ? 80 : defaultPad);
+        } else {
+            spacerEl = findOrCreateInlineSpacerAtRange(block, range);
+            if (spacerEl) {
+                startWidthPx = parseFloat(spacerEl.style.width || '0') || 0;
+                baseWordLeftX = Math.round(spacerEl.getBoundingClientRect().left);
+            }
+        }
+
+        const guide = document.getElementById('lfParallelAlignGuideLine') || (() => {
+            const g = document.createElement('div');
+            g.id = 'lfParallelAlignGuideLine';
+            document.body.appendChild(g);
+            return g;
+        })();
+
+        const onMove = (ev) => {
+            if (isTouch && ev.cancelable) ev.preventDefault();
+            const pt = getPt(ev);
+            const dx = pt.x - startX;
+            if (Math.abs(dx) > 4) didMove = true;
+            if (!didMove) return;
+
+            const rawW = Math.max(0, Math.min(340, Math.round(startWidthPx + dx)));
+            const bRect = block.getBoundingClientRect();
+            const candidateViewportX = isAtLineStart ? (bRect.left + rawW) : (baseWordLeftX + rawW);
+
+            // Magnetic snap to word columns above
+            let snapped = null;
+            for (let i = 0; i < aboveStops.length; i++) {
+                if (Math.abs(aboveStops[i].x - candidateViewportX) <= 12) {
+                    snapped = aboveStops[i];
+                    break;
+                }
+            }
+            const finalW = snapped
+                ? Math.max(0, Math.round(snapped.x - (isAtLineStart ? bRect.left : baseWordLeftX)))
+                : rawW;
+
+            if (isAtLineStart) {
+                if (typeof window.applyParallelOffsetToBlock === 'function') {
+                    window.applyParallelOffsetToBlock(block, finalW);
+                } else {
+                    if (finalW >= 12) {
+                        block.classList.add('parallel-indent', 'parallel-align-custom');
+                        block.dataset.parallelAlign = 'true';
+                        block.style.setProperty('--parallel-align-px', `${finalW}px`);
+                    } else {
+                        block.classList.remove('parallel-indent', 'parallel-align-custom');
+                        block.removeAttribute('data-parallel-align');
+                        block.style.removeProperty('--parallel-align-px');
+                    }
+                }
+                dot.style.left = `${Math.max(20, Math.min(window.innerWidth - 20, Math.round(bRect.left + finalW + 12)))}px`;
+            } else if (spacerEl) {
+                spacerEl.style.width = `${finalW}px`;
+                spacerEl.dataset.spacerPx = String(finalW);
+                block.dataset.edited = 'true';
+                dot.style.left = `${Math.max(20, Math.min(window.innerWidth - 20, Math.round(baseWordLeftX + finalW + 12)))}px`;
+            }
+
+            const lineX = Math.round((isAtLineStart ? bRect.left : baseWordLeftX) + finalW);
+            const topY = snapped ? Math.max(50, Math.round(snapped.top - 4)) : Math.max(50, Math.round(bRect.top - 36));
+            guide.style.left = `${lineX}px`;
+            guide.style.top = `${topY}px`;
+            guide.style.height = `${Math.max(28, Math.round(bRect.bottom + 8 - topY))}px`;
+            guide.classList.toggle('snapped', Boolean(snapped));
+            guide.style.display = finalW > 4 ? 'block' : 'none';
+        };
+
+        const onUp = () => {
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('mouseup', onUp);
+            window.removeEventListener('touchmove', onMove, { passive: false });
+            window.removeEventListener('touchend', onUp);
+            window.removeEventListener('touchcancel', onUp);
+            cursorWordDotState.dragging = false;
+            dot.classList.remove('dragging');
+            guide.style.display = 'none';
+            guide.classList.remove('snapped');
+
+            if (didMove) {
+                if (spacerEl && (parseFloat(spacerEl.style.width || '0') || 0) < 6) {
+                    spacerEl.remove();
+                }
+                if (typeof window.refreshLocalBlockAttributes === 'function') window.refreshLocalBlockAttributes(block);
+                if (typeof window.syncOverlayControls === 'function') window.syncOverlayControls();
+                if (typeof window.scheduleSaveActiveProjectData === 'function') window.scheduleSaveActiveProjectData();
+                showPowerToast(isAtLineStart ? 'Parallel list aligned' : 'Word spaced for parallel list', 1400);
+            } else {
+                // Clean up unused 0px spacer and open compact 3-button touch menu right below the dot!
+                if (spacerEl && (parseFloat(spacerEl.style.width || '0') || 0) < 4) {
+                    spacerEl.remove();
+                }
+                const dr = dot.getBoundingClientRect();
+                menu.style.left = `${Math.max(125, Math.min(window.innerWidth - 125, Math.round(dr.left + dr.width / 2)))}px`;
+                menu.style.top = `${Math.min(window.innerHeight - 48, Math.round(dr.bottom + 6))}px`;
+                menu.style.display = 'inline-flex';
+            }
+        };
+
+        if (isTouch) {
+            window.addEventListener('touchmove', onMove, { passive: false });
+            window.addEventListener('touchend', onUp);
+            window.addEventListener('touchcancel', onUp);
+        } else {
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+        }
+    }
+
+    function quickSnapWordAtCursor() {
+        const { block, range, isAtLineStart } = cursorWordDotState;
+        if (!block) return;
+        recordPhrasingUndoSnapshot('Align Word in Parallel List');
+        const aboveStops = getAboveWordStopsViewportX(block);
+        const bRect = block.getBoundingClientRect();
+
+        if (isAtLineStart) {
+            const curPad = block.classList.contains('parallel-align-custom')
+                ? (parseFloat(block.style.getPropertyValue('--parallel-align-px') || '0') || 0)
+                : 0;
+            const curX = bRect.left + curPad;
+            const nextStop = aboveStops.find((s) => s.x > curX + 10);
+            const targetPad = nextStop ? Math.round(nextStop.x - bRect.left) : (curPad > 0 ? 0 : 48);
+            if (typeof window.applyParallelOffsetToBlock === 'function') {
+                window.applyParallelOffsetToBlock(block, targetPad);
+            }
+        } else {
+            const spacer = findOrCreateInlineSpacerAtRange(block, range);
+            if (spacer) {
+                const curW = parseFloat(spacer.style.width || '0') || 0;
+                const baseLeft = spacer.getBoundingClientRect().left;
+                const curX = baseLeft + curW;
+                const nextStop = aboveStops.find((s) => s.x > curX + 10);
+                const nextW = nextStop ? Math.min(300, Math.round(nextStop.x - baseLeft)) : (curW + 36);
+                spacer.style.width = `${nextW}px`;
+                spacer.dataset.spacerPx = String(nextW);
+                block.dataset.edited = 'true';
+            }
+        }
+        if (typeof window.syncOverlayControls === 'function') window.syncOverlayControls();
+        if (typeof window.scheduleSaveActiveProjectData === 'function') window.scheduleSaveActiveProjectData();
+        hideCursorWordParallelUI();
+        setTimeout(updateCursorWordParallelDotPosition, 80);
+    }
+
+    function splitAndParallelAlignAtCursor() {
+        const { block, range } = cursorWordDotState;
+        if (!block || !range) return;
+        recordPhrasingUndoSnapshot('Split & Parallel Align');
+
+        // Extract text from caret to end of block into a new sibling clause aligned under the word column above!
+        const tailRange = document.createRange();
+        tailRange.selectNodeContents(block);
+        tailRange.setStart(range.startContainer, range.startOffset);
+        const frag = tailRange.extractContents();
+        const newText = (frag.textContent || '').trim();
+        if (!newText) {
+            hideCursorWordParallelUI();
+            return;
+        }
+
+        const newBlock = document.createElement('div');
+        newBlock.dataset.bookNum = block.dataset.bookNum || '';
+        newBlock.dataset.bookName = block.dataset.bookName || '';
+        newBlock.dataset.chapterNum = block.dataset.chapterNum || '';
+        newBlock.dataset.verseNum = block.dataset.verseNum || '';
+        newBlock.dataset.edited = 'true';
+        newBlock.style.marginLeft = block.style.marginLeft || '';
+        if (block.classList.contains('has-indent')) newBlock.classList.add('has-indent');
+        newBlock.appendChild(frag);
+        block.dataset.edited = 'true';
+
+        block.parentNode.insertBefore(newBlock, block.nextSibling);
+
+        // Align the new split clause directly under the second word (or parallel column) of the line above!
+        const stops = getAboveWordStopsViewportX(newBlock);
+        const bRect = newBlock.getBoundingClientRect();
+        const pickStop = stops.length >= 2 ? stops[1] : (stops[0] || null);
+        const padPx = pickStop ? Math.max(36, Math.round(pickStop.x - bRect.left)) : 56;
+        if (typeof window.applyParallelOffsetToBlock === 'function') {
+            window.applyParallelOffsetToBlock(newBlock, padPx);
+        } else {
+            newBlock.classList.add('parallel-indent', 'parallel-align-custom');
+            newBlock.dataset.parallelAlign = 'true';
+            newBlock.style.setProperty('--parallel-align-px', `${padPx}px`);
+        }
+
+        if (typeof window.refreshDocumentBlockAttributes === 'function') window.refreshDocumentBlockAttributes();
+        if (typeof window.syncOverlayControls === 'function') window.syncOverlayControls();
+        if (typeof window.scheduleSaveActiveProjectData === 'function') window.scheduleSaveActiveProjectData();
+        hideCursorWordParallelUI();
+        showPowerToast('Split & parallel-aligned!', 1500);
+    }
+
+    function resetParallelSpacingAtCursor() {
+        const { block } = cursorWordDotState;
+        if (!block) return;
+        recordPhrasingUndoSnapshot('Reset Parallel Spacing');
+        block.querySelectorAll('.lf-inline-list-spacer').forEach((sp) => sp.remove());
+        block.classList.remove('parallel-indent', 'parallel-align-custom');
+        block.removeAttribute('data-parallel-align');
+        block.style.removeProperty('--parallel-align-px');
+        block.dataset.edited = 'true';
+        if (typeof window.syncOverlayControls === 'function') window.syncOverlayControls();
+        if (typeof window.scheduleSaveActiveProjectData === 'function') window.scheduleSaveActiveProjectData();
+        hideCursorWordParallelUI();
+        showPowerToast('Reset parallel spacing', 1400);
+    }
+
+    function initCursorWordParallelDot() {
+        ensureCursorWordParallelDom();
+        let selTimer = 0;
+        const scheduleDotUpdate = () => {
+            clearTimeout(selTimer);
+            selTimer = setTimeout(updateCursorWordParallelDotPosition, 75);
+        };
+        document.addEventListener('selectionchange', scheduleDotUpdate);
+        document.addEventListener('touchend', scheduleDotUpdate, { passive: true });
+        document.addEventListener('mouseup', scheduleDotUpdate, { passive: true });
+        document.addEventListener('pointerdown', (e) => {
+            const t = e.target;
+            if (t && t.closest && t.closest('#lfCursorWordParallelDot, #lfCursorWordParallelMenu')) return;
+            const menu = document.getElementById('lfCursorWordParallelMenu');
+            if (menu) menu.style.display = 'none';
+        }, true);
+        const mainEl = document.querySelector('main');
+        if (mainEl) {
+            mainEl.addEventListener('scroll', () => {
+                if (!cursorWordDotState.dragging) hideCursorWordParallelUI();
+            }, { passive: true });
+        }
+    }
+
     function bootPowerSuite() {
         installUndoRedoHooks();
         injectPowerSuiteControls();
         resetUndoStackForCurrentBook();
+        initPhoneUnifiedSwipeBar();
+        initCursorWordParallelDot();
     }
 
     if (document.readyState === 'loading') {
