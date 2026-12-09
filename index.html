@@ -143,17 +143,51 @@
         #flowEditor .has-indent {
             position: relative;
             padding-left: 1.2rem !important;
+            --sub-tick-y: calc(0.35rem + 0.9em);
         }
 
-        #flowEditor .has-indent::before {
+        /* Upward subordination arrow (▲) pointing to head clause + vertical stem (Flow Mode only) */
+        body:not(.hide-text-flow) #flowEditor .has-indent:not(.attach-down)::before {
             content: '';
             position: absolute;
-            left: 0;
-            top: var(--sub-top, -1px);
-            bottom: -1px;
-            width: 2.5px;
-            background-color: #9ca3af;
+            left: -3.75px;
+            top: var(--sub-top, -4px);
+            bottom: calc(100% - var(--sub-tick-y, calc(0.35rem + 0.9em)) - 1px);
+            width: 10px;
+            background-color: transparent;
+            background-image:
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='8' viewBox='0 0 10 8'%3E%3Cpolygon points='5,0 9.5,7.5 0.5,7.5' fill='%239ca3af'/%3E%3C/svg%3E"),
+                linear-gradient(#9ca3af, #9ca3af);
+            background-repeat: no-repeat, no-repeat;
+            background-position: center top, center 5px;
+            background-size: 10px 7.5px, 2.5px calc(100% - 5px);
             z-index: 2;
+            pointer-events: none;
+        }
+
+        /* Sibling continuation sharing the parent arrow above: omit duplicate arrowhead */
+        body:not(.hide-text-flow) #flowEditor .has-indent.sub-cont:not(.attach-down)::before {
+            background-image: linear-gradient(#9ca3af, #9ca3af);
+            background-position: center top;
+            background-size: 2.5px 100%;
+        }
+
+        /* Intermediate sibling: continue stem cleanly down to meet the next sibling */
+        body:not(.hide-text-flow) #flowEditor .has-indent.sub-has-next:not(.attach-down)::before {
+            bottom: -1px;
+        }
+
+        /* Small horizontal tick connecting each subordinated clause to its arrow (only visible when subordinated) */
+        body:not(.hide-text-flow) #flowEditor .has-indent:not(.attach-down)::after {
+            content: '';
+            position: absolute;
+            left: 1.5px;
+            top: calc(var(--sub-tick-y, calc(0.35rem + 0.9em)) - 1px);
+            width: 8.5px;
+            height: 2px;
+            background-color: #9ca3af;
+            border-radius: 0 1px 1px 0;
+            z-index: 3;
             pointer-events: none;
         }
 
@@ -388,29 +422,53 @@
         #flowEditor .attach-down {
             position: relative;
             padding-left: 1.2rem !important;
+            --sub-tick-y: calc(0.35rem + 0.9em);
         }
-        #flowEditor .attach-down::before {
+
+        /* Downward subordination arrow (▼) pointing to head clause below + dashed stem (Flow Mode only) */
+        body:not(.hide-text-flow) #flowEditor .attach-down::before {
             content: '';
             position: absolute;
-            left: 0.4rem;
-            top: 0;
-            bottom: var(--attach-bottom, -0.2rem);
-            width: 2px;
+            left: -3.75px;
+            top: calc(var(--sub-tick-y, calc(0.35rem + 0.9em)) - 1px);
+            bottom: var(--attach-bottom, -4px);
+            width: 10px;
             background-color: transparent !important;
-            border-left: 2px dashed #9ca3af;
+            border: none !important;
+            background-image:
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='8' viewBox='0 0 10 8'%3E%3Cpolygon points='5,8 9.5,0.5 0.5,0.5' fill='%239ca3af'/%3E%3C/svg%3E"),
+                repeating-linear-gradient(to bottom, #9ca3af 0 5px, transparent 5px 8px);
+            background-repeat: no-repeat, no-repeat;
+            background-position: center bottom, center top;
+            background-size: 10px 7.5px, 2px calc(100% - 5px);
             z-index: 5;
             pointer-events: none;
         }
-        #flowEditor .attach-down::after {
-            content: '↓';
+
+        /* Sibling continuation on downward arrow: extend dashed stem cleanly from top edge */
+        body:not(.hide-text-flow) #flowEditor .attach-down.attach-cont::before {
+            top: -1px;
+        }
+
+        /* Upper sibling sharing a downward arrow with sibling below: omit duplicate ▼ */
+        body:not(.hide-text-flow) #flowEditor .attach-down.attach-has-next::before {
+            bottom: -1px;
+            background-image: repeating-linear-gradient(to bottom, #9ca3af 0 5px, transparent 5px 8px);
+            background-position: center top;
+            background-size: 2px 100%;
+        }
+
+        /* Small horizontal tick connecting each downward-subordinated clause to its arrow */
+        body:not(.hide-text-flow) #flowEditor .attach-down::after {
+            content: '';
             position: absolute;
-            left: 0.05rem;
-            bottom: calc(var(--attach-bottom, -0.2rem) - 0.6rem);
-            font-size: 14px;
-            font-weight: 700;
-            color: #9ca3af;
+            left: 1.5px;
+            top: calc(var(--sub-tick-y, calc(0.35rem + 0.9em)) - 1px);
+            width: 8.5px;
+            height: 2px;
+            background-color: #9ca3af;
+            border-radius: 0 1px 1px 0;
             z-index: 6;
-            background: transparent;
             pointer-events: none;
         }
 
@@ -857,6 +915,7 @@
             padding-left: 0 !important;
         }
         body.hide-text-flow #flowEditor .has-indent::before,
+        body.hide-text-flow #flowEditor .has-indent::after,
         body.hide-text-flow #flowEditor .attach-down::before,
         body.hide-text-flow #flowEditor .attach-down::after {
             content: none !important;
@@ -11698,50 +11757,117 @@ function showContextMenu(x, y) {
                 const hasText = text.length > 0;
 
                 if (!hasText) {
-                    block.classList.remove('has-indent', 'attach-down', 'collapsed-active');
+                    block.classList.remove('has-indent', 'sub-cont', 'sub-has-next', 'attach-down', 'attach-cont', 'attach-has-next', 'collapsed-active');
                     block.style.removeProperty('--sub-top');
                     block.style.removeProperty('--attach-bottom');
                     level = 0;
                 } else {
-                    if (level > 0 && !isEllipsis) {
+                    const isAttachDown = block.classList.contains('attach-down');
+                    const isUpwardSub = level > 0 && !isEllipsis && !isAttachDown;
+
+                    if (isUpwardSub) {
                         block.classList.add('has-indent');
                         const lineX = rect.left;
-                        let connectIdx = -1;
+                        let headIdx = -1;
+                        let prevSibIdx = -1;
                         for (let p = index - 1; p >= 0; p--) {
-                            if (blockMeta[p].visualLeft <= lineX + 6) {
-                                connectIdx = p;
+                            const pm = blockMeta[p];
+                            if (pm.rect.left < lineX - 6) {
+                                headIdx = p;
+                                break;
+                            }
+                            if (
+                                prevSibIdx === -1 &&
+                                Math.abs(pm.rect.left - lineX) <= 6 &&
+                                pm.level > 0 &&
+                                !pm.isEllipsis &&
+                                !pm.block.classList.contains('attach-down')
+                            ) {
+                                prevSibIdx = p;
+                            }
+                        }
+
+                        let hasNextSib = false;
+                        for (let q = index + 1; q < blockMeta.length; q++) {
+                            const qm = blockMeta[q];
+                            if (qm.rect.left < lineX - 6) break;
+                            if (
+                                Math.abs(qm.rect.left - lineX) <= 6 &&
+                                qm.level > 0 &&
+                                !qm.isEllipsis &&
+                                !qm.block.classList.contains('attach-down')
+                            ) {
+                                hasNextSib = true;
                                 break;
                             }
                         }
-                        if (connectIdx !== -1 && connectIdx < index - 1) {
-                            const pRect = blockMeta[connectIdx].rect;
-                            const topOffsetPx = (pRect.bottom - rect.top) - 1;
-                            block.style.setProperty('--sub-top', `${Math.min(-1, topOffsetPx)}px`);
+
+                        block.classList.toggle('sub-cont', prevSibIdx !== -1);
+                        block.classList.toggle('sub-has-next', hasNextSib);
+
+                        if (prevSibIdx !== -1) {
+                            if (prevSibIdx < index - 1) {
+                                const prevRect = blockMeta[prevSibIdx].rect;
+                                const topOffsetPx = (prevRect.bottom - rect.top) - 2;
+                                block.style.setProperty('--sub-top', `${Math.min(-2, topOffsetPx)}px`);
+                            } else {
+                                block.style.setProperty('--sub-top', '-2px');
+                            }
+                        } else if (headIdx !== -1) {
+                            const pRect = blockMeta[headIdx].rect;
+                            const topOffsetPx = (pRect.bottom - rect.top) - 4;
+                            block.style.setProperty('--sub-top', `${Math.min(-4, topOffsetPx)}px`);
                         } else {
-                            block.style.setProperty('--sub-top', '-1px');
+                            block.style.setProperty('--sub-top', '-2px');
                         }
                     } else {
-                        block.classList.remove('has-indent');
+                        block.classList.remove('has-indent', 'sub-cont', 'sub-has-next');
                         block.style.removeProperty('--sub-top');
                     }
 
-                    if (block.classList.contains('attach-down')) {
+                    if (isAttachDown) {
                         const lineX = rect.left;
                         let targetBelowIdx = -1;
+                        let nextAttachSibIdx = -1;
                         for (let p = index + 1; p < blockMeta.length; p++) {
-                            if (blockMeta[p].visualLeft <= lineX + 6) {
+                            const pm = blockMeta[p];
+                            if (pm.rect.left < lineX - 6) {
                                 targetBelowIdx = p;
                                 break;
                             }
+                            if (
+                                nextAttachSibIdx === -1 &&
+                                Math.abs(pm.rect.left - lineX) <= 6 &&
+                                pm.block.classList.contains('attach-down')
+                            ) {
+                                nextAttachSibIdx = p;
+                            }
                         }
-                        if (targetBelowIdx !== -1 && targetBelowIdx > index + 1) {
+
+                        let hasPrevAttachSib = false;
+                        for (let q = index - 1; q >= 0; q--) {
+                            const qm = blockMeta[q];
+                            if (qm.rect.left < lineX - 6) break;
+                            if (Math.abs(qm.rect.left - lineX) <= 6 && qm.block.classList.contains('attach-down')) {
+                                hasPrevAttachSib = true;
+                                break;
+                            }
+                        }
+
+                        block.classList.toggle('attach-cont', hasPrevAttachSib);
+                        block.classList.toggle('attach-has-next', nextAttachSibIdx !== -1);
+
+                        if (nextAttachSibIdx !== -1) {
+                            block.style.setProperty('--attach-bottom', '-1px');
+                        } else if (targetBelowIdx !== -1) {
                             const pRect = blockMeta[targetBelowIdx].rect;
-                            const bottomOffsetPx = (rect.bottom - pRect.top) - 3;
-                            block.style.setProperty('--attach-bottom', `${Math.min(-3, bottomOffsetPx)}px`);
+                            const bottomOffsetPx = (rect.bottom - pRect.top) - 4;
+                            block.style.setProperty('--attach-bottom', `${Math.min(-4, bottomOffsetPx)}px`);
                         } else {
-                            block.style.setProperty('--attach-bottom', '-0.2rem');
+                            block.style.setProperty('--attach-bottom', '-4px');
                         }
                     } else {
+                        block.classList.remove('attach-cont', 'attach-has-next');
                         block.style.removeProperty('--attach-bottom');
                     }
 
