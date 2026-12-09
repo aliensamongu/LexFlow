@@ -930,6 +930,38 @@
         body.hide-text-flow .flow-meta-group {
             display: none !important;
         }
+        body:not(.hide-text-flow) .lf-readmode-note-pill {
+            display: none !important;
+        }
+        body.hide-text-flow .lf-readmode-note-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-left: 7px;
+            padding: 1px 8px;
+            border-radius: 9999px;
+            font-family: 'Inter', sans-serif;
+            font-size: 10.5px;
+            font-weight: 700;
+            line-height: 1.4;
+            cursor: pointer;
+            user-select: none;
+            vertical-align: middle;
+            background: rgba(16, 185, 129, 0.14);
+            color: #047857;
+            border: 1px solid rgba(16, 185, 129, 0.55);
+            transition: transform 0.12s ease, background-color 0.15s ease;
+        }
+        html.dark body.hide-text-flow .lf-readmode-note-pill {
+            background: rgba(6, 78, 59, 0.55);
+            color: #6ee7b7;
+            border-color: rgba(52, 211, 153, 0.50);
+        }
+        body.hide-text-flow .lf-readmode-note-pill:hover {
+            transform: translateY(-1px);
+            background: #059669;
+            color: #ffffff;
+        }
         body.hide-text-flow #flowEditor .parallel-indent.parallel-align-custom {
             padding-left: 0 !important;
         }
@@ -2841,9 +2873,9 @@
                         <i class="fa-solid fa-up-right-from-square text-xs"></i>
                         <span>Pop Out Resizable Window &nearr;</span>
                     </button>
-                    <button type="button" onclick="insertAnalyticsTableIntoMasterNotes()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600/90 hover:bg-emerald-600 text-white text-[11px] font-bold shadow-sm transition cursor-pointer flex items-center space-x-1" title="Save comparative breakdown table to Master Notes">
+                    <button type="button" onclick="insertAnalyticsTableIntoMasterNotes()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600/90 hover:bg-emerald-600 text-white text-[11px] font-bold shadow-sm transition cursor-pointer flex items-center space-x-1" title="Add comparative breakdown table to Clause Notes for the active passage range">
                         <i class="fa-solid fa-file-pen text-[10px]"></i>
-                        <span class="hidden sm:inline">Save to Notes</span>
+                        <span class="hidden sm:inline">Add to Clause Notes</span>
                     </button>
                     <button type="button" onclick="exportAnalyticsFindingsCsv()" class="px-2.5 py-1.5 rounded-xl bg-gray-100 dark:bg-zinc-800 hover:bg-indigo-600 hover:text-white text-gray-700 dark:text-gray-200 text-[11px] font-bold border border-gray-300 dark:border-zinc-700 transition cursor-pointer flex items-center space-x-1" title="Export CSV">
                         <i class="fa-solid fa-download text-[10px]"></i>
@@ -3298,10 +3330,15 @@
         </div>
 
         <div class="px-4 py-2.5 bg-amber-50/60 dark:bg-amber-950/30 border-b border-amber-100 dark:border-amber-900/50 flex items-center justify-between text-xs shrink-0">
-            <button onclick="importAllNotes()" class="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white font-medium rounded transition shadow-sm flex items-center space-x-1.5">
-                <i class="fa-solid fa-file-import"></i>
-                <span>Import All Notes</span>
-            </button>
+            <div class="flex items-center space-x-1.5">
+                <button onclick="importAllNotes(false)" class="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white font-medium rounded transition shadow-sm flex items-center space-x-1.5" title="Compile clause notes for the passage range in the top box">
+                    <i class="fa-solid fa-file-import"></i>
+                    <span>Import Range Notes</span>
+                </button>
+                <button onclick="importAllNotes(true)" class="px-2.5 py-2 bg-amber-100 hover:bg-amber-200 dark:bg-amber-950 dark:hover:bg-amber-900 text-amber-800 dark:text-amber-200 font-semibold rounded transition text-[11px]" title="Compile clause notes across all books">
+                    All Books
+                </button>
+            </div>
             <div class="flex items-center space-x-2">
                 <button onclick="exportMasterNotesToPDF()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded transition shadow-sm flex items-center space-x-1.5">
                     <i class="fa-solid fa-file-pdf"></i>
@@ -6161,31 +6198,25 @@ const modernBiblicalToLexiconSynonyms = {
         }
 
         function insertThayersEntryIntoClauseNotes(entry, extId, btnEl) {
-            let targetBlock = activeThayersClauseBlock || activeNoteBlock || rightClickedBlock || lastSelectedBlock;
-            if (!targetBlock && editor && editor.firstElementChild) {
-                targetBlock = editor.firstElementChild;
-            }
-            if (!targetBlock) {
+            const preferredBlock = activeThayersClauseBlock || activeNoteBlock || rightClickedBlock || lastSelectedBlock;
+            const extEl = document.getElementById(extId);
+            const extHTML = (extEl && !extEl.classList.contains('hidden')) ? `<div style="margin-top:6px;">${extEl.innerHTML}</div>` : '';
+            const headerLabel = [entry.lemma, entry.translit ? `(${entry.translit})` : '', entry.strongs ? `[${entry.strongs}]` : ''].filter(Boolean).join(' ');
+            const snippet = `<div style="margin: 8px 0; padding: 8px 10px; border-left: 3px solid #9333ea; background: rgba(147, 51, 234, 0.06); border-radius: 4px;"><strong>Thayer's Lexicon — ${headerLabel}:</strong><br>${entry.definition.replace(/\n/g, '<br>')}${extHTML}</div>`;
+
+            const addedTo = addNoteToPassageClauseNotes(snippet, {
+                preferredBlock,
+                openDrawer: true,
+                sourceLabel: "Thayer's Lexicon"
+            });
+            if (!addedTo) {
                 alert('Please click on or load a scripture clause in the workspace first.');
                 return;
             }
 
-            const extEl = document.getElementById(extId);
-            const extHTML = (extEl && !extEl.classList.contains('hidden')) ? `<div style="margin-top:6px;">${extEl.innerHTML}</div>` : '';
-            const existingNotes = targetBlock.dataset.exegeticalNotes || '';
-            const headerLabel = [entry.lemma, entry.translit ? `(${entry.translit})` : '', entry.strongs ? `[${entry.strongs}]` : ''].filter(Boolean).join(' ');
-            const snippet = `<div style="margin: 8px 0; padding: 8px 10px; border-left: 3px solid #9333ea; background: rgba(147, 51, 234, 0.06); border-radius: 4px;"><strong>Thayer's Lexicon — ${headerLabel}:</strong><br>${entry.definition.replace(/\n/g, '<br>')}${extHTML}</div>`;
-
-            targetBlock.dataset.exegeticalNotes = existingNotes ? (existingNotes + snippet) : snippet;
-            if (activeNoteBlock === targetBlock && clauseNoteEditor) {
-                clauseNoteEditor.innerHTML = targetBlock.dataset.exegeticalNotes;
-            }
-            syncOverlayControls();
-            saveActiveProjectData();
-
             if (btnEl) {
                 const origHTML = btnEl.innerHTML;
-                btnEl.innerHTML = `<i class="fa-solid fa-check text-[10px]"></i><span>Added to Notes!</span>`;
+                btnEl.innerHTML = `<i class="fa-solid fa-check text-[10px]"></i><span>Added to Clause Notes!</span>`;
                 setTimeout(() => { btnEl.innerHTML = origHTML; }, 1400);
             }
         }
@@ -7491,30 +7522,24 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
         }
 
         function insertBdbEntryIntoClauseNotes(entry, extId, btnEl) {
-            let targetBlock = activeBdbClauseBlock || activeThayersClauseBlock || activeNoteBlock || rightClickedBlock || lastSelectedBlock;
-            if (!targetBlock && editor && editor.firstElementChild) {
-                targetBlock = Array.from(editor.children).find(b => !b.classList.contains('lex-chapter-banner')) || editor.firstElementChild;
-            }
-            if (!targetBlock) return;
-
+            const preferredBlock = activeBdbClauseBlock || activeThayersClauseBlock || activeNoteBlock || rightClickedBlock || lastSelectedBlock;
             const extEl = document.getElementById(extId);
             const extHTML = (extEl && !extEl.classList.contains('hidden')) ? `<div style="margin-top:6px;">${extEl.innerHTML}</div>` : '';
             const bdbBodyHTML = entry.bdbHtml ? `<div style="margin-bottom:6px;">${entry.bdbHtml}</div>` : '';
-            const existingNotes = targetBlock.dataset.exegeticalNotes || '';
             const codeTag = [entry.strongs, entry.bdbId ? `BDB ${entry.bdbId}` : ''].filter(Boolean).join(' • ');
             const headerLabel = [entry.lemma, entry.translit ? `(${entry.translit})` : '', codeTag ? `[${codeTag}]` : ''].filter(Boolean).join(' ');
             const snippet = `<div style="margin: 8px 0; padding: 8px 10px; border-left: 3px solid #0d9488; background: rgba(13, 148, 136, 0.06); border-radius: 4px;"><strong>BDB Hebrew Lexicon — ${headerLabel}:</strong><br>${bdbBodyHTML}${entry.definition.replace(/\n/g, '<br>')}${extHTML}</div>`;
 
-            targetBlock.dataset.exegeticalNotes = existingNotes ? (existingNotes + snippet) : snippet;
-            if (activeNoteBlock === targetBlock && clauseNoteEditor) {
-                clauseNoteEditor.innerHTML = targetBlock.dataset.exegeticalNotes;
-            }
-            syncOverlayControls();
-            scheduleSaveActiveProjectData();
+            const addedTo = addNoteToPassageClauseNotes(snippet, {
+                preferredBlock,
+                openDrawer: true,
+                sourceLabel: 'BDB Hebrew Lexicon'
+            });
+            if (!addedTo) return;
 
             if (btnEl) {
                 const origHTML = btnEl.innerHTML;
-                btnEl.innerHTML = `<i class="fa-solid fa-check text-[10px]"></i><span>Added to Notes!</span>`;
+                btnEl.innerHTML = `<i class="fa-solid fa-check text-[10px]"></i><span>Added to Clause Notes!</span>`;
                 setTimeout(() => { btnEl.innerHTML = origHTML; }, 1400);
             }
         }
@@ -11151,12 +11176,258 @@ function showContextMenu(x, y) {
             hideContextMenu();
         }
 
+        let isInternalClauseNoteWrite = false;
+
+        function getPassageBoxParsedRange() {
+            const inp = document.getElementById('passageRefInput');
+            const raw = inp ? inp.value.trim() : '';
+            if (!raw) return null;
+            const parsed = parseScriptureReference(raw);
+            if (!parsed) return null;
+            return {
+                ...parsed,
+                rawLabel: raw
+            };
+        }
+
+        function isBlockInsidePassageRange(block, rangeObj) {
+            if (!block || !rangeObj || !block.dataset) return false;
+            const bNum = parseInt(block.dataset.bookNum || '0', 10);
+            const cNum = parseInt(block.dataset.chapterNum || '0', 10);
+            const vNum = parseInt(block.dataset.verseNum || '0', 10);
+            if (bNum !== rangeObj.bookNum || cNum !== rangeObj.chapter) return false;
+            return vNum >= rangeObj.startVerse && vNum <= rangeObj.endVerse;
+        }
+
+        function resolveTargetClauseBlockForPassageRange(opts = {}) {
+            if (!editor) return null;
+            const rangeObj = getPassageBoxParsedRange();
+
+            if (rangeObj) {
+                // Ensure target book is rendered in #flowEditor if a different book is currently loaded
+                if (currentRenderedBookNum !== rangeObj.bookNum || !editor.querySelector(`div[data-book-num="${rangeObj.bookNum}"]`)) {
+                    const cachedCorpus = scriptureDataCache.fullVerses && scriptureDataCache.fullVerses[currentCorpusType];
+                    if (Array.isArray(cachedCorpus) && cachedCorpus.length > 0) {
+                        if (isEditorPopulatedWithScripture()) {
+                            captureModifiedChaptersFromDOM(currentCorpusType);
+                        }
+                        window.renderFullCorpusIntoEditor(cachedCorpus, currentCorpusType, rangeObj.bookNum);
+                    }
+                }
+
+                // 1. If caller supplied a preferredBlock that IS inside the passage box range, honor it
+                if (opts.preferredBlock && editor.contains(opts.preferredBlock) && isBlockInsidePassageRange(opts.preferredBlock, rangeObj)) {
+                    return opts.preferredBlock;
+                }
+
+                // 2. If caller supplied a specific verse inside the passage box range, use its first clause
+                if (opts.preferredVerse) {
+                    const pv = parseInt(opts.preferredVerse, 10);
+                    if (pv >= rangeObj.startVerse && pv <= rangeObj.endVerse) {
+                        const vMatch = editor.querySelector(
+                            `div[data-book-num="${rangeObj.bookNum}"][data-chapter-num="${rangeObj.chapter}"][data-verse-num="${pv}"]:not(.lex-chapter-banner):not(.lex-thought-spacer)`
+                        );
+                        if (vMatch) return vMatch;
+                    }
+                }
+
+                // 3. Otherwise anchor all notes for this passage box range to the first clause in the range!
+                const rangeBlocks = Array.from(editor.querySelectorAll(
+                    `div[data-book-num="${rangeObj.bookNum}"][data-chapter-num="${rangeObj.chapter}"]:not(.lex-chapter-banner):not(.lex-thought-spacer)`
+                )).filter((b) => {
+                    const v = parseInt(b.dataset.verseNum || '0', 10);
+                    return v >= rangeObj.startVerse && v <= rangeObj.endVerse;
+                });
+                if (rangeBlocks.length > 0) {
+                    return rangeBlocks[0];
+                }
+            }
+
+            // Fallback when #passageRefInput is empty: use preferredBlock, active/selected block, or top visible verse block
+            const fallback = opts.preferredBlock || activeNoteBlock || activeThayersClauseBlock || (typeof activeBdbClauseBlock !== 'undefined' ? activeBdbClauseBlock : null) || rightClickedBlock || lastSelectedBlock || findTopVisibleVerseBlock();
+            if (fallback && editor.contains(fallback) && !fallback.classList.contains('lex-chapter-banner')) {
+                return fallback;
+            }
+            return Array.from(editor.children).find((b) => !b.classList.contains('lex-chapter-banner') && !b.classList.contains('lex-thought-spacer')) || null;
+        }
+
+        function refreshReadModeNoteIndicators() {
+            if (!editor) return;
+            editor.querySelectorAll('.lf-readmode-note-pill').forEach((el) => el.remove());
+            const notedBlocks = editor.querySelectorAll('div[data-exegetical-notes]:not(.lex-chapter-banner)');
+            notedBlocks.forEach((blk) => {
+                const val = (blk.dataset.exegeticalNotes || '').trim();
+                if (!val) return;
+                const pill = document.createElement('span');
+                pill.className = 'lf-readmode-note-pill';
+                pill.contentEditable = 'false';
+                pill.title = 'Click to view or edit Exegetical Clause Notes';
+                pill.innerHTML = '<i class="fa-solid fa-file-lines text-[9px]"></i><span>Clause Note</span>';
+                pill.addEventListener('click', (ev) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    openNoteDrawerForBlock(blk);
+                });
+                blk.appendChild(pill);
+            });
+        }
+
+        function addNoteToPassageClauseNotes(noteHtml, opts = {}) {
+            const cleanSnippet = String(noteHtml || '').trim();
+            if (!cleanSnippet) return null;
+
+            const targetBlock = resolveTargetClauseBlockForPassageRange(opts);
+            if (!targetBlock) return null;
+
+            const rangeObj = getPassageBoxParsedRange();
+            const rangeBadgeHtml = (rangeObj && !cleanSnippet.includes('data-lf-range-tag'))
+                ? `<div data-lf-range-tag="1" style="font-size:10.5px;font-weight:800;color:#4f46e5;margin-bottom:3px;text-transform:uppercase;letter-spacing:0.03em;"><i class="fa-solid fa-bookmark" style="margin-right:4px;"></i>Passage Range: ${escapeHtmlText(rangeObj.rawLabel)}</div>`
+                : '';
+
+            const wrappedSnippet = `<div class="lf-clause-note-entry" style="margin:8px 0;">${rangeBadgeHtml}${cleanSnippet}</div>`;
+            const existingNotes = (targetBlock.dataset.exegeticalNotes || '').trim();
+
+            isInternalClauseNoteWrite = true;
+            try {
+                targetBlock.dataset.exegeticalNotes = existingNotes ? (existingNotes + wrappedSnippet) : wrappedSnippet;
+                targetBlock.dataset.edited = 'true';
+            } finally {
+                isInternalClauseNoteWrite = false;
+            }
+
+            if (activeNoteBlock === targetBlock && clauseNoteEditor) {
+                clauseNoteEditor.innerHTML = targetBlock.dataset.exegeticalNotes;
+            }
+
+            refreshReadModeNoteIndicators();
+            if (typeof syncOverlayControls === 'function') syncOverlayControls();
+            if (typeof saveActiveProjectData === 'function') saveActiveProjectData(false);
+
+            // Open the Exegetical Clause Notes drawer by default so the added note is immediately visible!
+            if (opts.openDrawer !== false) {
+                openNoteDrawerForBlock(targetBlock);
+            }
+
+            const refDisplay = rangeObj
+                ? rangeObj.rawLabel
+                : `${targetBlock.dataset.bookName || ''} ${targetBlock.dataset.chapterNum || 1}:${targetBlock.dataset.verseNum || 1}`.trim();
+
+            let toastEl = document.getElementById('lfQuickToast');
+            if (!toastEl) {
+                toastEl = document.createElement('div');
+                toastEl.id = 'lfQuickToast';
+                toastEl.style.cssText = 'position:fixed;bottom:78px;left:50%;transform:translateX(-50%);z-index:2147483596;padding:8px 16px;border-radius:999px;font-size:12px;font-weight:700;background:#1e293b;color:#fff;box-shadow:0 8px 20px rgba(0,0,0,0.28);transition:opacity 0.18s;pointer-events:none;max-width:92vw;text-align:center;';
+                document.body.appendChild(toastEl);
+            }
+            toastEl.textContent = `Added to Clause Notes (${refDisplay})`;
+            toastEl.style.opacity = '1';
+            clearTimeout(toastEl.__t);
+            toastEl.__t = setTimeout(() => { toastEl.style.opacity = '0'; }, 2600);
+
+            return targetBlock;
+        }
+        window.addNoteToPassageClauseNotes = addNoteToPassageClauseNotes;
+
+        // Universal Interceptor for External Scripts (Church Fathers, Maps, Phase 3, etc.):
+        // 1) If an external script sets `data-exegetical-notes` directly on a block, ensure it lands on the
+        //    #passageRefInput range block AND opens the Clause Notes drawer immediately!
+        // 2) If an external modal's "Add to Notes" button writes into `masterNoteEditor`, redirect it into Clause Notes!
+        (function installUniversalClauseNotesBridge() {
+            if (window.__lfClauseNotesBridgeInstalled) return;
+            window.__lfClauseNotesBridgeInstalled = true;
+
+            if (editor && typeof MutationObserver !== 'undefined') {
+                const attrObs = new MutationObserver((mutations) => {
+                    if (isInternalClauseNoteWrite) return;
+                    mutations.forEach((m) => {
+                        if (m.type !== 'attributes' || m.attributeName !== 'data-exegetical-notes') return;
+                        const mutatedBlk = m.target;
+                        if (!mutatedBlk || !mutatedBlk.dataset) return;
+                        const newVal = (mutatedBlk.dataset.exegeticalNotes || '').trim();
+                        if (!newVal) return;
+
+                        const prevVal = (m.oldValue || '').trim();
+                        const addedChunk = (prevVal && newVal.startsWith(prevVal))
+                            ? newVal.slice(prevVal.length).trim()
+                            : newVal;
+                        if (!addedChunk) return;
+
+                        const rangeObj = getPassageBoxParsedRange();
+                        const desiredTarget = resolveTargetClauseBlockForPassageRange({ preferredBlock: mutatedBlk });
+
+                        isInternalClauseNoteWrite = true;
+                        try {
+                            if (desiredTarget && desiredTarget !== mutatedBlk) {
+                                if (prevVal) mutatedBlk.dataset.exegeticalNotes = prevVal;
+                                else mutatedBlk.removeAttribute('data-exegetical-notes');
+
+                                const destPrev = (desiredTarget.dataset.exegeticalNotes || '').trim();
+                                const rangeTag = rangeObj
+                                    ? `<div data-lf-range-tag="1" style="font-size:10.5px;font-weight:800;color:#4f46e5;margin-bottom:3px;text-transform:uppercase;letter-spacing:0.03em;"><i class="fa-solid fa-bookmark" style="margin-right:4px;"></i>Passage Range: ${escapeHtmlText(rangeObj.rawLabel)}</div>`
+                                    : '';
+                                const wrapped = `<div class="lf-clause-note-entry" style="margin:8px 0;">${rangeTag}${addedChunk}</div>`;
+                                desiredTarget.dataset.exegeticalNotes = destPrev ? (destPrev + wrapped) : wrapped;
+                                desiredTarget.dataset.edited = 'true';
+                            } else if (desiredTarget) {
+                                desiredTarget.dataset.edited = 'true';
+                            }
+                        } finally {
+                            isInternalClauseNoteWrite = false;
+                        }
+
+                        const finalBlk = desiredTarget || mutatedBlk;
+                        refreshReadModeNoteIndicators();
+                        if (typeof syncOverlayControls === 'function') syncOverlayControls();
+                        if (typeof saveActiveProjectData === 'function') saveActiveProjectData(false);
+                        openNoteDrawerForBlock(finalBlk);
+                    });
+                });
+                attrObs.observe(editor, {
+                    subtree: true,
+                    attributes: true,
+                    attributeFilter: ['data-exegetical-notes'],
+                    attributeOldValue: true
+                });
+            }
+
+            // Capture any external modal button ("Add to Notes" / "Save to Notes") that dumps directly into #masterNoteEditor
+            document.addEventListener('click', (e) => {
+                const btn = e.target && e.target.closest && e.target.closest('button, a');
+                if (!btn) return;
+                if (btn.closest('#masterNoteDrawer, #exegeticalNoteDrawer')) return;
+                const label = (btn.textContent || '').replace(/\s+/g, ' ').trim();
+                if (!/\b(?:add|save|send)\b[\s\S]{0,28}\bnotes?\b/i.test(label)) return;
+                if (!masterNoteEditor) return;
+
+                const beforeMasterHtml = masterNoteEditor.innerHTML;
+                setTimeout(() => {
+                    const afterMasterHtml = masterNoteEditor.innerHTML;
+                    if (afterMasterHtml !== beforeMasterHtml && afterMasterHtml.startsWith(beforeMasterHtml)) {
+                        const hijackedSnippet = afterMasterHtml.slice(beforeMasterHtml.length).trim();
+                        if (hijackedSnippet) {
+                            masterNoteEditor.innerHTML = beforeMasterHtml;
+                            if (masterNoteDrawer) masterNoteDrawer.classList.remove('open');
+                            addNoteToPassageClauseNotes(hijackedSnippet, { openDrawer: true });
+                        }
+                    }
+                }, 40);
+            }, true);
+
+            window.addEventListener('lexflow:bookRendered', () => {
+                setTimeout(refreshReadModeNoteIndicators, 80);
+            });
+            setTimeout(refreshReadModeNoteIndicators, 600);
+        })();
+
         function openNoteDrawerForBlock(block) {
             if (activeNoteBlock && activeNoteBlock !== block) {
                 saveActiveNoteToBlock();
             }
             activeNoteBlock = block;
-            drawerClauseText.textContent = `"${block.textContent.trim() || ''}"`;
+            const clone = block.cloneNode(true);
+            clone.querySelectorAll('.lf-readmode-note-pill, .ot-in-nt-inline-badge, .lf-luther-inline-badge, .lf-cf-inline-badge').forEach((n) => n.remove());
+            const vBadge = block.dataset.bookName ? `${block.dataset.bookName} ${block.dataset.chapterNum || 1}:${block.dataset.verseNum || 1} — ` : '';
+            drawerClauseText.textContent = `${vBadge}"${clone.textContent.trim() || ''}"`;
             clauseNoteEditor.innerHTML = block.dataset.exegeticalNotes || '';
             noteDrawer.classList.add('open');
             if (masterNoteDrawer) masterNoteDrawer.classList.remove('open');
@@ -11174,11 +11445,17 @@ function showContextMenu(x, y) {
             if (!activeNoteBlock) return;
             const textContent = clauseNoteEditor.innerText.trim();
             const hasImages = clauseNoteEditor.querySelector('img') !== null;
-            if (textContent.length > 0 || hasImages) {
-                activeNoteBlock.dataset.exegeticalNotes = clauseNoteEditor.innerHTML.trim();
-            } else {
-                activeNoteBlock.removeAttribute('data-exegetical-notes');
+            isInternalClauseNoteWrite = true;
+            try {
+                if (textContent.length > 0 || hasImages) {
+                    activeNoteBlock.dataset.exegeticalNotes = clauseNoteEditor.innerHTML.trim();
+                } else {
+                    activeNoteBlock.removeAttribute('data-exegetical-notes');
+                }
+            } finally {
+                isInternalClauseNoteWrite = false;
             }
+            refreshReadModeNoteIndicators();
             syncOverlayControls();
             scheduleSaveActiveProjectData();
         }
@@ -11237,7 +11514,7 @@ function showContextMenu(x, y) {
             scheduleSaveActiveProjectData();
         }
 
-        function importAllNotes() {
+        function importAllNotes(ignorePassageFilter = false) {
             if (activeNoteBlock) {
                 saveActiveNoteToBlock();
             }
@@ -11245,6 +11522,7 @@ function showContextMenu(x, y) {
             if (isEditorPopulatedWithScripture()) {
                 captureModifiedChaptersFromDOM(currentCorpusType);
             }
+            const rangeFilter = !ignorePassageFilter ? getPassageBoxParsedRange() : null;
             const blocks = [];
             const savedMap = (projectModifiedChapters && projectModifiedChapters[currentCorpusType]) ? projectModifiedChapters[currentCorpusType] : {};
             const sortedChapKeys = Object.keys(savedMap).sort((a, b) => {
@@ -11259,16 +11537,20 @@ function showContextMenu(x, y) {
                 if (!html || !html.includes('data-exegetical-notes')) return;
                 seenChapKeys.add(ck);
                 parserBox.innerHTML = html;
-                Array.from(parserBox.querySelectorAll('div[data-exegetical-notes]:not(.lex-chapter-banner)')).forEach(el => blocks.push(el));
+                Array.from(parserBox.querySelectorAll('div[data-exegetical-notes]:not(.lex-chapter-banner)')).forEach(el => {
+                    if (!rangeFilter || isBlockInsidePassageRange(el, rangeFilter)) blocks.push(el);
+                });
             });
             // Also include any unsaved notes currently visible in #flowEditor
             Array.from(editor.querySelectorAll('div[data-exegetical-notes]:not(.lex-chapter-banner)')).forEach(el => {
                 const ck = `${el.dataset.bookNum}_${el.dataset.chapterNum}`;
-                if (!seenChapKeys.has(ck)) blocks.push(el);
+                if (!seenChapKeys.has(ck)) {
+                    if (!rangeFilter || isBlockInsidePassageRange(el, rangeFilter)) blocks.push(el);
+                }
             });
 
-            const passageRef = document.getElementById('passageRefInput').value.trim() || 'All Books';
-            let compiledHTML = `<h2 style="font-size: 1.15rem; font-weight: bold; margin-bottom: 1rem; color: #6366f1; border-bottom: 1px solid rgba(156, 163, 175, 0.3); padding-bottom: 0.5rem;">${passageRef} &bull; Compiled Exegetical Notes</h2>`;
+            const passageRef = rangeFilter ? rangeFilter.rawLabel : 'All Books';
+            let compiledHTML = `<h2 style="font-size: 1.15rem; font-weight: bold; margin-bottom: 1rem; color: #6366f1; border-bottom: 1px solid rgba(156, 163, 175, 0.3); padding-bottom: 0.5rem;">${escapeHtmlText(passageRef)} &bull; Compiled Exegetical Notes</h2>`;
             let notesFound = 0;
 
             blocks.forEach((block, index) => {
@@ -21064,7 +21346,7 @@ function showContextMenu(x, y) {
 
         function insertAnalyticsTableIntoMasterNotes() {
             const { buckets } = computeUnifiedAnalyticsBuckets();
-            if (!buckets || buckets.length === 0 || !masterNoteEditor) return;
+            if (!buckets || buckets.length === 0) return;
 
             const title = computedAnalyticsSeriesResults.map(sr => sr.config.label).join(' vs. ');
             const rowsHtml = buckets.map(b => {
@@ -21072,14 +21354,9 @@ function showContextMenu(x, y) {
                 return `<li><strong>${escapeHtmlText(b.label)}:</strong> ${vals}</li>`;
             }).join('');
 
-            const noteBlockHtml = `<div style="margin-top:12px;padding:10px;border-left:3px solid #5b6abf;background:rgba(91,106,191,0.08);"><strong>Comparative Study: ${escapeHtmlText(title)}</strong><ul>${rowsHtml}</ul></div>`;
-            masterNoteEditor.innerHTML += noteBlockHtml;
-            saveActiveProjectData();
+            const noteBlockHtml = `<div style="margin-top:8px;padding:10px;border-left:3px solid #5b6abf;background:rgba(91,106,191,0.08);border-radius:4px;"><strong>Comparative Study: ${escapeHtmlText(title)}</strong><ul>${rowsHtml}</ul></div>`;
             closeVisualAnalyticsModal();
-            const drawer = document.getElementById('masterNoteDrawer');
-            if (drawer && drawer.classList.contains('translate-x-full')) {
-                toggleMasterNoteDrawer();
-            }
+            addNoteToPassageClauseNotes(noteBlockHtml, { openDrawer: true });
         }
 
         function detachVisualAnalyticsToBrowserWindow() {
@@ -38885,8 +39162,9 @@ function showContextMenu(x, y) {
 	<script src="./js/lexflow-fix.js"></script>
 	<script src="./js/lexflow-church-fathers.js?v=3"></script>
 	<script src="./js/lexflow-bible-maps.js?v=3"></script>
-	<script src="./js/lexflow-power-suite.js?v=7"></script>
+	<script src="./js/lexflow-power-suite.js?v=8"></script>
 	<script src="./js/lexflow-liturgical-plan.js?v=3"></script>
+	<script src="./js/lexflow-luther-insights.js?v=3"></script>
 
 </body>
 </html>
