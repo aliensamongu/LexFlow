@@ -727,65 +727,570 @@
     }
 
     /* =========================================================================
-       6. HYPERLINK JUMP ENGINE (JUMPS STRAIGHT TO PASSAGE IN LEXFLOW!)
+       6. HYPERLINK JUMP & DEVOTIONAL READING FOCUS MODE ENGINE
+       Displays ONLY the verses for the chosen devotional reading, with a
+       "← Back to Reading Plan" button right at the end of the passage!
        ========================================================================= */
+    const devLinkRegistry = new Map();
+    let devLinkSeq = 0;
+    let activeDevotionalSession = null;
+    let isInternalDevotionalJump = false;
+    let devEditorObserver = null;
+    let devHooksInstalled = false;
+
+    function registerDevotionalLinkContext(ctx) {
+        devLinkSeq++;
+        const id = `__dev_${devLinkSeq}`;
+        devLinkRegistry.set(id, ctx);
+        return id;
+    }
+
+    function clearDevotionalLinkRegistry() {
+        devLinkRegistry.clear();
+        devLinkSeq = 0;
+    }
+
+    function ensureDevotionalFocusStyles() {
+        if (document.getElementById('lfDevotionalFocusStyles')) return;
+        const st = document.createElement('style');
+        st.id = 'lfDevotionalFocusStyles';
+        st.textContent = `
+            body.lf-devotional-focus-mode #flowEditor > *:not(.lf-dev-visible) {
+                display: none !important;
+            }
+            body.lf-devotional-focus-mode #flowEditor {
+                min-height: 0 !important;
+                padding-bottom: 0.75rem !important;
+            }
+            body.lf-devotional-focus-mode #lfBookNavFooter {
+                display: none !important;
+            }
+            #lfDevotionalTopBar,
+            #lfDevotionalBottomBar {
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            }
+            .lf-dev-back-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 7px;
+                padding: 9px 18px;
+                border-radius: 999px;
+                border: none;
+                color: #ffffff;
+                font-size: 13px;
+                font-weight: 800;
+                cursor: pointer;
+                box-shadow: 0 6px 18px rgba(15, 23, 42, 0.20);
+                transition: transform 0.12s ease, filter 0.12s ease;
+            }
+            .lf-dev-back-btn:hover {
+                transform: translateY(-1px);
+                filter: brightness(1.06);
+            }
+            .lf-dev-sibling-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                padding: 5px 11px;
+                border-radius: 10px;
+                font-size: 12px;
+                font-weight: 700;
+                cursor: pointer;
+                border: 1px solid rgba(148, 163, 184, 0.35);
+                background: rgba(255, 255, 255, 0.85);
+                color: #334155;
+                transition: all 0.12s ease;
+            }
+            html.dark .lf-dev-sibling-pill {
+                background: rgba(39, 39, 42, 0.88);
+                color: #e2e8f0;
+                border-color: rgba(82, 82, 91, 0.75);
+            }
+            .lf-dev-sibling-pill:hover {
+                border-color: #4f46e5;
+                color: #4f46e5;
+            }
+            html.dark .lf-dev-sibling-pill:hover {
+                color: #a5b4fc;
+                border-color: #818cf8;
+            }
+            .lf-dev-sibling-pill.is-current {
+                background: rgba(79, 70, 229, 0.14);
+                border-color: #4f46e5;
+                color: #3730a3;
+                cursor: default;
+            }
+            html.dark .lf-dev-sibling-pill.is-current {
+                background: rgba(99, 102, 241, 0.25);
+                border-color: #818cf8;
+                color: #c7d2fe;
+            }
+        `;
+        document.head.appendChild(st);
+    }
+
     function parsePassageLinkRef(refStr) {
-        let cleaned = String(refStr || '').trim()
+        const rawDisplay = String(refStr || '').trim();
+        let cleaned = rawDisplay
             .replace(/[–—]/g, '-')
             .replace(/\bSong of Songs\b/gi, 'Song of Solomon')
             .replace(/\bPsalm\s+/gi, 'Psalms ');
 
-        // Handle multi-chapter verse ranges like "Isaiah 52:13-53:12" -> jump cleanly to start chapter & verse
-        const multiChap = cleaned.match(/^(.+?)\s+(\d+):(\d+)\s*-\s*\d+:\d+$/);
+        let startChap = 1, startVerse = 1, endChap = 1, endVerse = 999;
+        let queryForCore = cleaned;
+
+        // 1. Multi-chapter verse range: e.g. "Isaiah 24:14-25:12" or "1 John 1:1-2:14"
+        const multiChap = cleaned.match(/^(.+?)\s+(\d+):(\d+)\s*-\s*(\d+):(\d+)$/);
         if (multiChap) {
-            cleaned = `${multiChap[1]} ${multiChap[2]}:${multiChap[3]}-200`;
+            startChap = parseInt(multiChap[2], 10);
+            startVerse = parseInt(multiChap[3], 10);
+            endChap = parseInt(multiChap[4], 10);
+            endVerse = parseInt(multiChap[5], 10);
+            queryForCore = `${multiChap[1].trim()} ${startChap}:${startVerse}-200`;
         } else {
-            // Handle chapter-only ranges like "Genesis 1-3" -> jump cleanly to start chapter ("Genesis 1")
-            const chapRange = cleaned.match(/^([1-3]?\s*[A-Za-z][A-Za-z\s\.]+?)\s+(\d+)\s*-\s*\d+$/);
-            if (chapRange) {
-                cleaned = `${chapRange[1].trim()} ${chapRange[2]}`;
+            // 2. Single-chapter verse range or single verse: e.g. "Isaiah 28:14-29" or "John 3:16"
+            const singleChapV = cleaned.match(/^(.+?)\s+(\d+):(\d+)(?:\s*-\s*(\d+))?$/);
+            if (singleChapV) {
+                startChap = parseInt(singleChapV[2], 10);
+                startVerse = parseInt(singleChapV[3], 10);
+                endChap = startChap;
+                endVerse = singleChapV[4] ? parseInt(singleChapV[4], 10) : startVerse;
+                queryForCore = `${singleChapV[1].trim()} ${startChap}:${startVerse}-${endVerse}`;
+            } else {
+                // 3. Multi-chapter range: e.g. "Genesis 1-3"
+                const chapRange = cleaned.match(/^([1-3]?\s*[A-Za-z][A-Za-z\s\.]+?)\s+(\d+)\s*-\s*(\d+)$/);
+                if (chapRange) {
+                    startChap = parseInt(chapRange[2], 10);
+                    startVerse = 1;
+                    endChap = parseInt(chapRange[3], 10);
+                    endVerse = 999;
+                    queryForCore = `${chapRange[1].trim()} ${startChap}`;
+                } else {
+                    // 4. Single whole chapter: e.g. "Psalm 122" or "Matthew 1"
+                    const wholeChap = cleaned.match(/^([1-3]?\s*[A-Za-z][A-Za-z\s\.]+?)\s+(\d+)$/);
+                    if (wholeChap) {
+                        startChap = parseInt(wholeChap[2], 10);
+                        startVerse = 1;
+                        endChap = startChap;
+                        endVerse = 999;
+                        queryForCore = `${wholeChap[1].trim()} ${startChap}`;
+                    }
+                }
             }
         }
 
         if (typeof window.parseScriptureReference === 'function') {
-            const parsed = window.parseScriptureReference(cleaned);
-            if (parsed) return { parsed, displayRef: refStr };
+            const parsed = window.parseScriptureReference(queryForCore);
+            if (parsed) {
+                return {
+                    parsed,
+                    displayRef: rawDisplay,
+                    range: {
+                        bookNum: parsed.bookNum,
+                        bookName: parsed.bookName,
+                        startChap,
+                        startVerse,
+                        endChap,
+                        endVerse
+                    }
+                };
+            }
         }
         return null;
     }
 
-    function jumpToLiturgicalReading(refStr) {
+    function isNodeInDevotionalRange(el, range) {
+        if (!el || !range || el.nodeType !== 1) return false;
+        const b = parseInt(el.dataset.bookNum || '0', 10);
+        const c = parseInt(el.dataset.chapterNum || '0', 10);
+        if (b !== range.bookNum || c < range.startChap || c > range.endChap) return false;
+
+        if (el.classList.contains('lex-chapter-banner')) {
+            return true;
+        }
+        const v = parseInt(el.dataset.verseNum || '0', 10);
+        if (!v) return false;
+        if (c === range.startChap && v < range.startVerse) return false;
+        if (c === range.endChap && v > range.endVerse) return false;
+        return true;
+    }
+
+    function applyDevotionalVisibilityFilter() {
+        const ed = document.getElementById('flowEditor');
+        if (!ed || !activeDevotionalSession) return;
+        const range = activeDevotionalSession.range;
+        const kids = ed.children;
+        for (let i = 0; i < kids.length; i++) {
+            const el = kids[i];
+            if (isNodeInDevotionalRange(el, range)) {
+                el.classList.add('lf-dev-visible');
+            } else {
+                el.classList.remove('lf-dev-visible');
+            }
+        }
+        document.body.classList.add('lf-devotional-focus-mode');
+        if (typeof window.syncOverlayControls === 'function') {
+            window.syncOverlayControls();
+        }
+    }
+
+    function installDevotionalWorkspaceHooks() {
+        if (devHooksInstalled) return;
+        devHooksInstalled = true;
+
+        // 1. Keep Flow Mode overlay controls accurate when only devotional verses are visible
+        if (typeof window.getVisibleViewportBlocks === 'function' && !window.getVisibleViewportBlocks.__lfDevWrapped) {
+            const origGetVis = window.getVisibleViewportBlocks;
+            const wrappedGetVis = function (...args) {
+                if (activeDevotionalSession && document.body.classList.contains('lf-devotional-focus-mode')) {
+                    const ed = document.getElementById('flowEditor');
+                    if (ed) {
+                        return Array.from(ed.children).filter(
+                            (el) => el.classList.contains('lf-dev-visible') &&
+                                    !el.classList.contains('lex-chapter-banner') &&
+                                    (el.textContent || '').trim().length > 0
+                        );
+                    }
+                }
+                return origGetVis.apply(this, args);
+            };
+            wrappedGetVis.__lfDevWrapped = true;
+            window.getVisibleViewportBlocks = wrappedGetVis;
+        }
+
+        // 2. Keep active verse detection focused on the visible devotional passage
+        if (typeof window.findTopVisibleVerseBlock === 'function' && !window.findTopVisibleVerseBlock.__lfDevWrapped) {
+            const origTopBlk = window.findTopVisibleVerseBlock;
+            const wrappedTopBlk = function (...args) {
+                if (activeDevotionalSession && document.body.classList.contains('lf-devotional-focus-mode')) {
+                    const ed = document.getElementById('flowEditor');
+                    if (ed) {
+                        const firstVis = ed.querySelector('.lf-dev-visible:not(.lex-chapter-banner)');
+                        if (firstVis) return firstVis;
+                    }
+                }
+                return origTopBlk.apply(this, args);
+            };
+            wrappedTopBlk.__lfDevWrapped = true;
+            window.findTopVisibleVerseBlock = wrappedTopBlk;
+        }
+
+        // 3. Auto-exit devotional focus mode whenever user explicitly navigates elsewhere (Go bar, Prev/Next Ch, TSK, etc.)
+        if (typeof window.scrollToPassageInDocument === 'function' && !window.scrollToPassageInDocument.__lfDevWrapped) {
+            const origScroll = window.scrollToPassageInDocument;
+            const wrappedScroll = function (...args) {
+                if (activeDevotionalSession && !isInternalDevotionalJump) {
+                    exitDevotionalFocusMode(false);
+                }
+                return origScroll.apply(this, args);
+            };
+            wrappedScroll.__lfDevWrapped = true;
+            window.scrollToPassageInDocument = wrappedScroll;
+        }
+
+        // 4. Preserve devotional focus if user switches Bible translation on the same book; exit if switching to a different book
+        window.addEventListener('lexflow:bookRendered', (ev) => {
+            if (!activeDevotionalSession || isInternalDevotionalJump) return;
+            const renderedBook = ev && ev.detail ? parseInt(ev.detail.bookNum, 10) : 0;
+            if (renderedBook && renderedBook === activeDevotionalSession.range.bookNum) {
+                setTimeout(() => {
+                    applyDevotionalVisibilityFilter();
+                    scrollDevotionalReadingToTop();
+                }, 40);
+            } else {
+                exitDevotionalFocusMode(false);
+            }
+        });
+    }
+
+    function renderDevotionalFocusChrome(session) {
+        ensureDevotionalFocusStyles();
+        const dualGrid = document.getElementById('workspaceDualGrid');
+        if (!dualGrid || !dualGrid.parentElement) return;
+
+        // Remove any previous devotional chrome bars first
+        document.getElementById('lfDevotionalTopBar')?.remove();
+        document.getElementById('lfDevotionalBottomBar')?.remove();
+
+        const accent = session.accentSolid || '#1d4ed8';
+        const planLabel = session.planLabel || 'Reading Plan';
+        const daySubtitle = session.daySubtitle || '';
+        const readings = Array.isArray(session.dayReadings) ? session.dayReadings : [];
+        const curIdx = typeof session.currentIndex === 'number' ? session.currentIndex : -1;
+        const nextReading = (curIdx >= 0 && curIdx + 1 < readings.length) ? readings[curIdx + 1] : null;
+
+        // 1. Compact Top Devotional Banner (right above the passage)
+        const topBar = document.createElement('div');
+        topBar.id = 'lfDevotionalTopBar';
+        topBar.className = 'mb-4 px-3.5 py-2.5 rounded-2xl bg-white/85 dark:bg-zinc-800/85 border flex flex-wrap items-center justify-between gap-2 text-xs shadow-xs print:hidden';
+        topBar.style.borderColor = `${accent}55`;
+        topBar.innerHTML = `
+            <div class="flex items-center flex-wrap gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${accent};"></span>
+                <span class="font-extrabold text-gray-900 dark:text-white">${escapeHtml(planLabel)}</span>
+                <span class="px-2 py-0.5 rounded-full font-bold text-[11px]" style="background:${accent}1c;color:${accent};">${escapeHtml(session.displayRef)}</span>
+                ${daySubtitle ? `<span class="text-[11px] text-gray-500 dark:text-gray-400 truncate">${escapeHtml(daySubtitle)}</span>` : ''}
+            </div>
+            <div class="flex items-center flex-wrap gap-1.5">
+                <button type="button" id="lfDevTopBackBtn" class="px-2.5 py-1 rounded-xl text-white font-bold text-[11px] transition hover:brightness-105 cursor-pointer flex items-center space-x-1.5 shadow-2xs" style="background:${accent};">
+                    <i class="fa-solid fa-arrow-left text-[10px]"></i>
+                    <span>Back to Reading Plan</span>
+                </button>
+                <button type="button" id="lfDevTopFullBookBtn" class="glass-control px-2.5 py-1 text-[11px] font-bold text-gray-700 dark:text-gray-200 cursor-pointer" title="Exit reading focus and show the full book">
+                    Show Full Book
+                </button>
+            </div>
+        `;
+        dualGrid.parentElement.insertBefore(topBar, dualGrid);
+
+        topBar.querySelector('#lfDevTopBackBtn').addEventListener('click', () => returnToDevotionalReadingPlan());
+        topBar.querySelector('#lfDevTopFullBookBtn').addEventListener('click', () => exitDevotionalFocusMode(false));
+
+        // 2. Bottom Devotional Footer Card (right at the end of the passage!)
+        const botBar = document.createElement('div');
+        botBar.id = 'lfDevotionalBottomBar';
+        botBar.className = 'mt-6 p-4 rounded-2xl bg-white/90 dark:bg-zinc-800/90 border shadow-sm space-y-3 print:hidden';
+        botBar.style.borderColor = `${accent}55`;
+
+        const siblingPillsHtml = readings.length > 1
+            ? `
+                <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-gray-200/70 dark:border-zinc-700/70">
+                    <span class="text-[11px] font-bold text-gray-500 dark:text-gray-400 mr-1">Day's Readings:</span>
+                    ${readings.map((r, idx) => {
+                        const isCur = idx === curIdx;
+                        return `
+                            <button type="button" data-dev-sib-idx="${idx}"
+                                    class="lf-dev-sibling-pill ${isCur ? 'is-current' : ''}"
+                                    ${isCur ? 'disabled' : ''}>
+                                ${r.tag ? `<span class="text-[9.5px] uppercase opacity-75 font-extrabold">${escapeHtml(r.tag)}</span>` : ''}
+                                <span>${escapeHtml(r.ref)}</span>
+                                ${isCur ? '<i class="fa-solid fa-book-open text-[9px]"></i>' : '<i class="fa-solid fa-arrow-right text-[9px] opacity-60"></i>'}
+                            </button>
+                        `;
+                    }).join('')}
+                </div>
+            `
+            : '';
+
+        botBar.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="space-y-0.5">
+                    <div class="text-xs font-extrabold text-gray-900 dark:text-white flex items-center space-x-2">
+                        <i class="fa-solid fa-bookmark" style="color:${accent};"></i>
+                        <span>End of Reading &bull; ${escapeHtml(session.displayRef)}</span>
+                    </div>
+                    <div class="text-[11px] text-gray-500 dark:text-gray-400">
+                        ${escapeHtml(planLabel)}${daySubtitle ? ' · ' + escapeHtml(daySubtitle) : ''}
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="lfDevBottomBackBtn" class="lf-dev-back-btn" style="background:linear-gradient(135deg, ${accent}, #4338ca);">
+                        <i class="fa-solid fa-arrow-left"></i>
+                        <span>Back to Reading Plan</span>
+                    </button>
+                    ${nextReading ? `
+                        <button type="button" id="lfDevBottomNextBtn" class="glass-control px-3.5 py-2 text-xs font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer flex items-center space-x-1.5" title="Jump directly to the next reading for this day">
+                            <span>Next: ${nextReading.tag ? escapeHtml(nextReading.tag) + ' ' : ''}${escapeHtml(nextReading.ref)}</span>
+                            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                        </button>
+                    ` : ''}
+                    <button type="button" id="lfDevBottomFullBookBtn" class="glass-control px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300 cursor-pointer">
+                        Show Full Book
+                    </button>
+                </div>
+            </div>
+            ${siblingPillsHtml}
+        `;
+
+        if (dualGrid.nextSibling) {
+            dualGrid.parentElement.insertBefore(botBar, dualGrid.nextSibling);
+        } else {
+            dualGrid.parentElement.appendChild(botBar);
+        }
+
+        botBar.querySelector('#lfDevBottomBackBtn').addEventListener('click', () => returnToDevotionalReadingPlan());
+        botBar.querySelector('#lfDevBottomFullBookBtn').addEventListener('click', () => exitDevotionalFocusMode(false));
+
+        const nextBtn = botBar.querySelector('#lfDevBottomNextBtn');
+        if (nextBtn && nextReading) {
+            nextBtn.addEventListener('click', () => {
+                openDevotionalPassageInFocusMode({
+                    ...session,
+                    refStr: nextReading.ref,
+                    currentIndex: curIdx + 1
+                });
+            });
+        }
+
+        botBar.querySelectorAll('[data-dev-sib-idx]').forEach((pill) => {
+            pill.addEventListener('click', () => {
+                const idx = parseInt(pill.getAttribute('data-dev-sib-idx'), 10);
+                const target = readings[idx];
+                if (!target || idx === curIdx) return;
+                openDevotionalPassageInFocusMode({
+                    ...session,
+                    refStr: target.ref,
+                    currentIndex: idx
+                });
+            });
+        });
+    }
+
+    function scrollDevotionalReadingToTop() {
+        const mainEl = document.querySelector('main');
+        const topBar = document.getElementById('lfDevotionalTopBar');
+        const stickyBar = document.getElementById('lfPowerQuickBar');
+        if (!mainEl) return;
+        if (topBar) {
+            const clearance = stickyBar ? (stickyBar.getBoundingClientRect().bottom + 10) : (mainEl.getBoundingClientRect().top + 90);
+            const delta = topBar.getBoundingClientRect().top - clearance;
+            if (Math.abs(delta) > 2) mainEl.scrollTop += delta;
+        } else {
+            mainEl.scrollTop = 0;
+        }
+    }
+
+    function startDevotionalEditorObserver() {
+        stopDevotionalEditorObserver();
+        const ed = document.getElementById('flowEditor');
+        if (!ed || typeof MutationObserver === 'undefined') return;
+        let timer = 0;
+        devEditorObserver = new MutationObserver(() => {
+            if (!activeDevotionalSession) return;
+            if (timer) return;
+            timer = setTimeout(() => {
+                timer = 0;
+                if (activeDevotionalSession) applyDevotionalVisibilityFilter();
+            }, 60);
+        });
+        devEditorObserver.observe(ed, { childList: true });
+    }
+
+    function stopDevotionalEditorObserver() {
+        if (devEditorObserver) {
+            devEditorObserver.disconnect();
+            devEditorObserver = null;
+        }
+    }
+
+    function exitDevotionalFocusMode(keepScrollOnCurrentVerse = true) {
+        const prevSession = activeDevotionalSession;
+        activeDevotionalSession = null;
+        stopDevotionalEditorObserver();
+
+        document.body.classList.remove('lf-devotional-focus-mode');
+        document.getElementById('lfDevotionalTopBar')?.remove();
+        document.getElementById('lfDevotionalBottomBar')?.remove();
+
+        const ed = document.getElementById('flowEditor');
+        if (ed) {
+            ed.querySelectorAll('.lf-dev-visible').forEach((el) => el.classList.remove('lf-dev-visible'));
+        }
+        if (typeof window.syncOverlayControls === 'function') {
+            window.syncOverlayControls();
+        }
+        if (keepScrollOnCurrentVerse && prevSession && prevSession.range) {
+            isInternalDevotionalJump = true;
+            try {
+                if (typeof window.scrollToPassageInDocument === 'function') {
+                    window.scrollToPassageInDocument({
+                        bookNum: prevSession.range.bookNum,
+                        chapter: prevSession.range.startChap,
+                        startVerse: prevSession.range.startVerse,
+                        endVerse: prevSession.range.startVerse
+                    }, false);
+                }
+            } finally {
+                isInternalDevotionalJump = false;
+            }
+        }
+    }
+    window.exitDevotionalFocusMode = exitDevotionalFocusMode;
+
+    function returnToDevotionalReadingPlan() {
+        const planType = activeDevotionalSession ? activeDevotionalSession.planType : 'wels_daily';
+        exitDevotionalFocusMode(true);
+        if (planType === 'horner') {
+            openHornerPlanModal();
+        } else if (planType === 'plan365') {
+            openBible365PlanModal();
+        } else if (planType === 'wels_sundays') {
+            openLiturgicalPlanModal('sundays');
+        } else if (planType === 'wels_live') {
+            openLiturgicalPlanModal('wels_live');
+        } else {
+            openLiturgicalPlanModal('daily');
+        }
+    }
+    window.returnToDevotionalReadingPlan = returnToDevotionalReadingPlan;
+
+    function openDevotionalPassageInFocusMode(ctx) {
+        installDevotionalWorkspaceHooks();
+        const refStr = ctx && ctx.refStr ? ctx.refStr : '';
         const res = parsePassageLinkRef(refStr);
         if (!res || !res.parsed) return;
 
         closeLiturgicalPlanModal();
         if (typeof closeHornerPlanModal === 'function') closeHornerPlanModal();
         if (typeof closeBible365PlanModal === 'function') closeBible365PlanModal();
+
         const inp = document.getElementById('passageRefInput');
         if (inp) inp.value = String(refStr || '').trim();
+
+        activeDevotionalSession = {
+            ...ctx,
+            displayRef: res.displayRef,
+            range: res.range
+        };
 
         if (typeof window.lfAllowExplicitNavigation === 'function') {
             window.lfAllowExplicitNavigation(5000);
         }
-        if (typeof window.scrollToPassageInDocument === 'function') {
-            window.scrollToPassageInDocument(res.parsed, true);
-        }
-        // Ensure heading/verse clears both sticky bars cleanly
-        setTimeout(() => {
-            const ed = document.getElementById('flowEditor');
-            const bar = document.getElementById('lfPowerQuickBar');
-            const mainEl = document.querySelector('main');
-            if (ed && bar && mainEl) {
-                const target = ed.querySelector(
-                    `div[data-book-num="${res.parsed.bookNum}"][data-chapter-num="${res.parsed.chapter}"][data-verse-num="${res.parsed.startVerse}"]:not(.lex-chapter-banner)`
-                );
-                if (target) {
-                    const wantTop = bar.getBoundingClientRect().bottom + 14;
-                    const diff = target.getBoundingClientRect().top - wantTop;
-                    if (Math.abs(diff) > 2) mainEl.scrollTop += diff;
-                }
+
+        isInternalDevotionalJump = true;
+        try {
+            if (typeof window.scrollToPassageInDocument === 'function') {
+                window.scrollToPassageInDocument(res.parsed, false);
             }
-        }, 60);
+        } finally {
+            isInternalDevotionalJump = false;
+        }
+
+        applyDevotionalVisibilityFilter();
+        renderDevotionalFocusChrome(activeDevotionalSession);
+        startDevotionalEditorObserver();
+
+        // Scroll cleanly to the top of the focused devotional reading
+        const mainEl = document.querySelector('main');
+        if (mainEl) mainEl.scrollTop = 0;
+        requestAnimationFrame(() => {
+            applyDevotionalVisibilityFilter();
+            scrollDevotionalReadingToTop();
+        });
+        setTimeout(() => {
+            if (activeDevotionalSession) {
+                applyDevotionalVisibilityFilter();
+                scrollDevotionalReadingToTop();
+            }
+        }, 120);
+    }
+
+    function jumpToLiturgicalReading(refOrCtxId) {
+        const key = String(refOrCtxId || '').trim();
+        if (key && devLinkRegistry.has(key)) {
+            openDevotionalPassageInFocusMode(devLinkRegistry.get(key));
+            return;
+        }
+        // Fallback when called directly with a raw reference string (e.g. "Isaiah 28:14-29")
+        openDevotionalPassageInFocusMode({
+            refStr: key,
+            planType: 'wels_daily',
+            planLabel: 'WELS Liturgical Plan',
+            daySubtitle: '',
+            accentSolid: '#1d4ed8',
+            dayReadings: [{ ref: key, tag: '' }],
+            currentIndex: 0
+        });
     }
     window.jumpToLiturgicalReading = jumpToLiturgicalReading;
 
@@ -852,14 +1357,19 @@
         return { season: found || anchors.seasonRanges[0], anchors };
     }
 
-    function renderPassageLinkPill(refStr, tagLabel, accentBg, accentText) {
+    function renderPassageLinkPill(refStr, tagLabel, accentBg, accentText, planCtx = null) {
         const safeRef = escapeHtml(refStr);
-        const safeJs = String(refStr || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        let clickArg;
+        if (planCtx && typeof planCtx === 'object') {
+            clickArg = registerDevotionalLinkContext({ ...planCtx, refStr });
+        } else {
+            clickArg = String(refStr || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
         return `
-            <button type="button" onclick="jumpToLiturgicalReading('${safeJs}')"
+            <button type="button" onclick="jumpToLiturgicalReading('${clickArg}')"
                     style="background:${accentBg};color:${accentText};border:1px solid ${accentText}33;"
                     class="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-xs font-bold hover:brightness-95 hover:scale-[1.02] transition cursor-pointer shadow-2xs"
-                    title="Click to open ${safeRef} directly in LexFlow">
+                    title="Click to read ONLY ${safeRef} in focused devotional view">
                 ${tagLabel ? `<span class="text-[9.5px] uppercase tracking-wider opacity-75 font-extrabold">${escapeHtml(tagLabel)}</span>` : ''}
                 <span class="underline decoration-dotted underline-offset-2">${safeRef}</span>
                 <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
@@ -1010,6 +1520,7 @@
     function renderLiturgicalModalUI() {
         const modal = document.getElementById('welsLiturgicalModal');
         if (!modal) return;
+        clearDevotionalLinkRegistry();
 
         const anchors = computeChurchYearAnchors(litState.startYear);
         const dailySchedule = buildDailyScheduleForChurchYear(anchors);
@@ -1200,12 +1711,27 @@
                             </div>
                             <span class="text-xs font-mono font-semibold text-gray-500 dark:text-gray-400">${formatFullDate(sf.date)}</span>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2 pt-0.5">
-                            ${renderPassageLinkPill(sf.first, '1st', 'rgba(20,184,166,0.13)', '#0f766e')}
-                            ${renderPassageLinkPill(sf.psalm, 'Psalm', 'rgba(217,119,6,0.13)', '#b45309')}
-                            ${renderPassageLinkPill(sf.second, '2nd', 'rgba(99,102,241,0.13)', '#4338ca')}
-                            ${renderPassageLinkPill(sf.gospel, 'Gospel', 'rgba(225,29,72,0.13)', '#be123c')}
-                        </div>
+                        ${(() => {
+                            const sfReadings = [
+                                { ref: sf.first, tag: '1st' },
+                                { ref: sf.psalm, tag: 'Psalm' },
+                                { ref: sf.second, tag: '2nd' },
+                                { ref: sf.gospel, tag: 'Gospel' }
+                            ];
+                            const baseCtx = {
+                                planType: 'wels_sundays',
+                                planLabel: 'WELS Sundays & Festivals',
+                                daySubtitle: `${sf.title} · ${formatFullDate(sf.date)}`,
+                                accentSolid: seasonObj.solid,
+                                dayReadings: sfReadings
+                            };
+                            return `<div class="flex flex-wrap items-center gap-2 pt-0.5">
+                                ${renderPassageLinkPill(sf.first, '1st', 'rgba(20,184,166,0.13)', '#0f766e', { ...baseCtx, currentIndex: 0 })}
+                                ${renderPassageLinkPill(sf.psalm, 'Psalm', 'rgba(217,119,6,0.13)', '#b45309', { ...baseCtx, currentIndex: 1 })}
+                                ${renderPassageLinkPill(sf.second, '2nd', 'rgba(99,102,241,0.13)', '#4338ca', { ...baseCtx, currentIndex: 2 })}
+                                ${renderPassageLinkPill(sf.gospel, 'Gospel', 'rgba(225,29,72,0.13)', '#be123c', { ...baseCtx, currentIndex: 3 })}
+                            </div>`;
+                        })()}
                     </div>
                 `;
             }).join('');
@@ -1263,11 +1789,25 @@
                             </div>
                         </div>
                     </div>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        ${renderPassageLinkPill(d.ot, 'OT', 'rgba(20,184,166,0.13)', '#0f766e')}
-                        ${renderPassageLinkPill(d.nt, 'NT', 'rgba(99,102,241,0.13)', '#4338ca')}
-                        ${renderPassageLinkPill(d.psalm, 'Psalm', 'rgba(217,119,6,0.13)', '#b45309')}
-                    </div>
+                    ${(() => {
+                        const dayReads = [
+                            { ref: d.ot, tag: 'OT' },
+                            { ref: d.nt, tag: 'NT' },
+                            { ref: d.psalm, tag: 'Psalm' }
+                        ];
+                        const baseCtx = {
+                            planType: 'wels_daily',
+                            planLabel: 'WELS Liturgical Plan',
+                            daySubtitle: `${formatFullDate(d.date)} · ${d.dayTitle}`,
+                            accentSolid: so.solid,
+                            dayReadings: dayReads
+                        };
+                        return `<div class="flex flex-wrap items-center gap-1.5">
+                            ${renderPassageLinkPill(d.ot, 'OT', 'rgba(20,184,166,0.13)', '#0f766e', { ...baseCtx, currentIndex: 0 })}
+                            ${renderPassageLinkPill(d.nt, 'NT', 'rgba(99,102,241,0.13)', '#4338ca', { ...baseCtx, currentIndex: 1 })}
+                            ${renderPassageLinkPill(d.psalm, 'Psalm', 'rgba(217,119,6,0.13)', '#b45309', { ...baseCtx, currentIndex: 2 })}
+                        </div>`;
+                    })()}
                 </div>
             `;
         }).join('');
@@ -1309,7 +1849,14 @@
                         </div>
                         ${it.refs && it.refs.length ? `
                             <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-                                ${it.refs.map((r) => renderPassageLinkPill(r, 'Read', 'rgba(79,70,229,0.13)', '#4338ca')).join('')}
+                                ${it.refs.map((r, rIdx) => renderPassageLinkPill(r, 'Read', 'rgba(79,70,229,0.13)', '#4338ca', {
+                                    planType: 'wels_live',
+                                    planLabel: title,
+                                    daySubtitle: it.title || '',
+                                    accentSolid: accent,
+                                    dayReadings: it.refs.map((rr) => ({ ref: rr, tag: 'Read' })),
+                                    currentIndex: rIdx
+                                })).join('')}
                             </div>
                         ` : ''}
                         ${it.snippet ? `<p class="text-[11.5px] text-gray-600 dark:text-gray-300 leading-relaxed">${escapeHtml(it.snippet)}…</p>` : ''}
@@ -1605,6 +2152,7 @@
     function renderHornerModalUI() {
         const modal = document.getElementById('hornerPlanModal');
         if (!modal) return;
+        clearDevotionalLinkRegistry();
         const dayNum = Math.max(1, hornerState.currentDay || 1);
         const dKey = String(dayNum);
         const dayChecked = (hornerState.checkedByDay && hornerState.checkedByDay[dKey]) ? hornerState.checkedByDay[dKey] : {};
@@ -1730,7 +2278,14 @@
                                     <div class="text-xs font-bold text-gray-900 dark:text-white">Day ${u.day} ${u.day === dayNum ? '<span class="ml-1 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[9px]">TODAY</span>' : ''}</div>
                                     <div class="text-[10.5px] text-gray-500 dark:text-gray-400">Cycle #${u.cycle} &bull; Ch ${u.posInCycle}/${listObj.total}</div>
                                 </div>
-                                ${renderPassageLinkPill(u.chapterObj.ref, '', 'rgba(79,70,229,0.13)', '#4338ca')}
+                                ${renderPassageLinkPill(u.chapterObj.ref, '', 'rgba(79,70,229,0.13)', '#4338ca', {
+                                    planType: 'horner',
+                                    planLabel: 'Grant Horner 10-List',
+                                    daySubtitle: `Day ${u.day} · ${listObj.short}`,
+                                    accentSolid: listObj.solid,
+                                    dayReadings: [{ ref: u.chapterObj.ref, tag: listObj.name }],
+                                    currentIndex: 0
+                                })}
                             </div>
                         `).join('')}
                     </div>
@@ -1740,9 +2295,13 @@
         }
 
         // All 10 lists for the active day (2-column checklist grid)
+        const hornerDayReads = HORNER_LISTS.map((hl) => ({
+            ref: getHornerReadingForListOnDay(hl, dayNum).chapterObj.ref,
+            tag: `L${hl.id}`
+        }));
         box.innerHTML = `
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                ${HORNER_LISTS.map((l) => {
+                ${HORNER_LISTS.map((l, lIdx) => {
                     const info = getHornerReadingForListOnDay(l, dayNum);
                     const isDone = Boolean(dayChecked[l.id]);
                     return `
@@ -1763,7 +2322,14 @@
                                     </div>
                                 </div>
                             </div>
-                            ${renderPassageLinkPill(info.chapterObj.ref, 'Read', `${l.solid}1f`, l.solid)}
+                            ${renderPassageLinkPill(info.chapterObj.ref, 'Read', `${l.solid}1f`, l.solid, {
+                                planType: 'horner',
+                                planLabel: 'Grant Horner 10-List',
+                                daySubtitle: `Day ${dayNum} · ${l.short}`,
+                                accentSolid: l.solid,
+                                dayReadings: hornerDayReads,
+                                currentIndex: lIdx
+                            })}
                         </div>
                     `;
                 }).join('')}
@@ -2023,6 +2589,7 @@
     function renderBible365ModalUI() {
         const modal = document.getElementById('bible365PlanModal');
         if (!modal) return;
+        clearDevotionalLinkRegistry();
 
         const schedule = plan365State.mode === 'balanced' ? build365BalancedSchedule() : build365CanonicalSchedule();
         const startDateObj = parseIsoDateUtc(plan365State.startDate);
@@ -2166,13 +2733,27 @@
             const isToday = d.day === todayDayNum;
             const isDone = Boolean(checkedMap[`${plan365State.mode}_${d.day}`]);
 
+            const day365Reads = plan365State.mode === 'balanced'
+                ? [
+                    ...d.otRanges.map((r) => ({ ref: r.ref, tag: 'OT' })),
+                    { ref: d.ntRef, tag: 'NT' },
+                    { ref: d.wisdomRef, tag: 'Ps/Pr' }
+                  ]
+                : d.ranges.map((r) => ({ ref: r.ref, tag: '' }));
+            const p365BaseCtx = {
+                planType: 'plan365',
+                planLabel: '365-Day Bible Plan',
+                daySubtitle: `Day ${d.day} · ${formatShortDate(calDate)} · ${secObj.name}`,
+                accentSolid: secObj.solid,
+                dayReadings: day365Reads
+            };
             const linksHtml = plan365State.mode === 'balanced'
                 ? [
-                    ...d.otRanges.map((r) => renderPassageLinkPill(r.ref, 'OT', 'rgba(20,184,166,0.13)', '#0f766e')),
-                    renderPassageLinkPill(d.ntRef, 'NT', 'rgba(99,102,241,0.13)', '#4338ca'),
-                    renderPassageLinkPill(d.wisdomRef, 'Ps/Pr', 'rgba(217,119,6,0.13)', '#b45309')
+                    ...d.otRanges.map((r, rIdx) => renderPassageLinkPill(r.ref, 'OT', 'rgba(20,184,166,0.13)', '#0f766e', { ...p365BaseCtx, currentIndex: rIdx })),
+                    renderPassageLinkPill(d.ntRef, 'NT', 'rgba(99,102,241,0.13)', '#4338ca', { ...p365BaseCtx, currentIndex: d.otRanges.length }),
+                    renderPassageLinkPill(d.wisdomRef, 'Ps/Pr', 'rgba(217,119,6,0.13)', '#b45309', { ...p365BaseCtx, currentIndex: d.otRanges.length + 1 })
                   ].join('')
-                : d.ranges.map((r) => renderPassageLinkPill(r.ref, '', `${secObj.solid}1f`, secObj.solid)).join('');
+                : d.ranges.map((r, rIdx) => renderPassageLinkPill(r.ref, '', `${secObj.solid}1f`, secObj.solid, { ...p365BaseCtx, currentIndex: rIdx })).join('');
 
             return `
                 <div class="p-3 rounded-2xl bg-white/95 dark:bg-zinc-800/95 border ${isToday ? 'border-emerald-400 ring-2 ring-emerald-300/60' : 'border-gray-200/90 dark:border-zinc-700'} shadow-2xs flex flex-wrap items-center justify-between gap-2.5 transition ${isDone ? 'opacity-80' : ''}">
@@ -2288,9 +2869,14 @@
         }
     }
 
+    function bootLiturgicalSuite() {
+        installDevotionalWorkspaceHooks();
+        hydrateDevotionalSidebarBadges();
+    }
+
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => setTimeout(hydrateDevotionalSidebarBadges, 200));
+        document.addEventListener('DOMContentLoaded', () => setTimeout(bootLiturgicalSuite, 220));
     } else {
-        setTimeout(hydrateDevotionalSidebarBadges, 200);
+        setTimeout(bootLiturgicalSuite, 220);
     }
 })();
