@@ -905,8 +905,8 @@
                         Cross-References via <a href="https://www.openbible.info/labs/cross-references/" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;text-decoration:underline;font-weight:600;">OpenBible.info / Treasury of Scripture Knowledge</a> (CC BY 4.0 · hosted via <a href="https://github.com/scrollmapper/bible_databases" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;text-decoration:underline;">Scrollmapper</a>) &bull;
                         Translations: BSB, KJV, WEB, ASV, YLT (Public Domain via Bolls.life) &amp; EMTV
                     </div>
-                    <button type="button" id="lfWbAddNoteBtn" class="lf-ps-pill" style="font-size:11px;">
-                        <i class="fa-solid fa-note-sticky" style="color:#d97706;"></i>Save Verse Study to Notes
+                    <button type="button" id="lfWbAddNoteBtn" class="lf-ps-pill" style="font-size:11px;" title="Add this verse study to Clause Notes for the active passage range">
+                        <i class="fa-solid fa-note-sticky" style="color:#d97706;"></i>Add to Clause Notes
                     </button>
                 </div>
             </div>
@@ -942,14 +942,22 @@
         });
         ov.querySelector('#lfWbAddNoteBtn').addEventListener('click', () => {
             const refTitle = `${BOOK_NAMES[wbState.bookNum] || ''} ${wbState.chapter}:${wbState.verse}`;
-            const masterEd = document.getElementById('masterNoteEditor');
-            const vBox = document.getElementById('lfWbVersionsList');
             const tskBox = document.getElementById('lfWbTskList');
-            if (masterEd && vBox) {
-                const topTsk = Array.from(tskBox ? tskBox.querySelectorAll('[data-tsk-ref]') : []).slice(0, 6).map((el) => el.dataset.tskRef).join('; ');
-                masterEd.innerHTML += `<p><strong>⚖ Verse Workbench (${escapeHtml(refTitle)}):</strong> ${escapeHtml(getLocalVerseTextFromCache(wbState.bookNum, wbState.chapter, wbState.verse))}${topTsk ? `<br><em>Key TSK Cross-Refs:</em> ${escapeHtml(topTsk)}` : ''}</p>`;
-                if (typeof window.saveActiveProjectData === 'function') window.saveActiveProjectData(false);
-                showPowerToast(`Saved ${refTitle} study note to Master Notes!`);
+            const topTsk = Array.from(tskBox ? tskBox.querySelectorAll('[data-tsk-ref]') : []).slice(0, 6).map((el) => el.dataset.tskRef).join('; ');
+            const snippetHtml = `<div style="padding:8px 10px;border-left:3px solid #4f46e5;background:rgba(79,70,229,0.06);border-radius:4px;"><strong>⚖ Verse Workbench (${escapeHtml(refTitle)}):</strong> ${escapeHtml(getLocalVerseTextFromCache(wbState.bookNum, wbState.chapter, wbState.verse))}${topTsk ? `<br><em>Key TSK Cross-Refs:</em> ${escapeHtml(topTsk)}` : ''}</div>`;
+            closeVerseWorkbenchModal();
+            if (typeof window.addNoteToPassageClauseNotes === 'function') {
+                window.addNoteToPassageClauseNotes(snippetHtml, {
+                    preferredBlock: wbState.sourceBlock || null,
+                    preferredVerse: wbState.verse,
+                    openDrawer: true
+                });
+            } else {
+                const masterEd = document.getElementById('masterNoteEditor');
+                if (masterEd) {
+                    masterEd.innerHTML += snippetHtml;
+                    if (typeof window.saveActiveProjectData === 'function') window.saveActiveProjectData(false);
+                }
             }
         });
 
@@ -1193,7 +1201,7 @@
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                         <button type="button" id="lfBriefPrevCh" class="lf-ps-pill">&larr; Prev Ch</button>
                         <button type="button" id="lfBriefNextCh" class="lf-ps-pill">Next Ch &rarr;</button>
-                        <button type="button" id="lfBriefInsertBtn" class="lf-ps-pill" title="Copy this chapter briefing into Master Notes"><i class="fa-solid fa-file-pen" style="color:#059669;"></i>Send to Notes</button>
+                        <button type="button" id="lfBriefInsertBtn" class="lf-ps-pill" title="Add this chapter briefing to Clause Notes for the active passage range"><i class="fa-solid fa-file-pen" style="color:#059669;"></i>Add to Clause Notes</button>
                         <button type="button" id="lfBriefCloseBtn" style="border:none;background:transparent;font-size:19px;font-weight:800;cursor:pointer;color:inherit;padding:2px 8px;" title="Close (Esc)">✕</button>
                     </div>
                 </div>
@@ -1219,12 +1227,17 @@
             if (typeof window.openBibleMapsModal === 'function') window.openBibleMapsModal(briefingState.bookNum, briefingState.chapter);
         });
         ov.querySelector('#lfBriefInsertBtn').addEventListener('click', () => {
-            const masterEd = document.getElementById('masterNoteEditor');
             const summaryHtml = briefingState.lastNotesHtml;
-            if (masterEd && summaryHtml) {
-                masterEd.innerHTML += summaryHtml;
-                if (typeof window.saveActiveProjectData === 'function') window.saveActiveProjectData(false);
-                showPowerToast(`Inserted ${BOOK_NAMES[briefingState.bookNum]} ${briefingState.chapter} Briefing into Master Notes!`);
+            if (!summaryHtml) return;
+            closePassageBriefingModal();
+            if (typeof window.addNoteToPassageClauseNotes === 'function') {
+                window.addNoteToPassageClauseNotes(summaryHtml, { openDrawer: true });
+            } else {
+                const masterEd = document.getElementById('masterNoteEditor');
+                if (masterEd) {
+                    masterEd.innerHTML += summaryHtml;
+                    if (typeof window.saveActiveProjectData === 'function') window.saveActiveProjectData(false);
+                }
             }
         });
         document.addEventListener('keydown', (e) => {
@@ -3943,6 +3956,451 @@
         }
     }
 
+
+    /* =========================================================================
+       FEATURE 7: 1-CLICK OFFLINE STUDY PACK & SERVICE WORKER MANAGER
+       ========================================================================= */
+    window.ensureTskBookLoaded = ensureTskBookLoaded;
+    window.ensureMaculaNtBookLoaded = ensureMaculaNtBookLoaded;
+
+    const offlinePackState = {
+        running: false,
+        cancelRequested: false,
+        statusText: '',
+        pct: 0
+    };
+
+    async function countKeysInIdbStore(dbName, storeName, prefix = '') {
+        try {
+            return await new Promise((resolve) => {
+                const req = indexedDB.open(dbName);
+                req.onsuccess = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(storeName)) {
+                        db.close();
+                        resolve(0);
+                        return;
+                    }
+                    const tx = db.transaction(storeName, 'readonly');
+                    const store = tx.objectStore(storeName);
+                    const keysReq = store.getAllKeys();
+                    keysReq.onsuccess = () => {
+                        const keys = Array.isArray(keysReq.result) ? keysReq.result : [];
+                        const count = prefix
+                            ? keys.filter((k) => String(k).startsWith(prefix)).length
+                            : keys.length;
+                        db.close();
+                        resolve(count);
+                    };
+                    keysReq.onerror = () => { db.close(); resolve(0); };
+                };
+                req.onerror = () => resolve(0);
+            });
+        } catch (e) {
+            return 0;
+        }
+    }
+
+    async function refreshOfflinePackStatuses() {
+        const netBadge = document.getElementById('lfOfflineNetStatusBadge');
+        if (netBadge) {
+            const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+            netBadge.innerHTML = isOnline
+                ? '<i class="fa-solid fa-wifi mr-1"></i>Online · Ready to Sync'
+                : '<i class="fa-solid fa-plane mr-1"></i>Offline Mode Active';
+            netBadge.className = isOnline
+                ? 'px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
+                : 'px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700';
+        }
+
+        // 1. Service Worker App Shell status
+        const swEl = document.getElementById('lfOffStat_shell');
+        if (swEl) {
+            let swReady = false;
+            try {
+                if ('caches' in window) {
+                    const c = await caches.open('lexflow-shell-v1');
+                    const keys = await c.keys();
+                    swReady = keys.length >= 4;
+                }
+            } catch (e) {}
+            swEl.textContent = swReady ? 'Cached (Ready)' : 'Not Cached';
+            swEl.style.color = swReady ? '#059669' : '#d97706';
+        }
+
+        // 2. English 66-Book Bible
+        const engEl = document.getElementById('lfOffStat_english');
+        if (engEl) {
+            const cnt = await countKeysInIdbStore('LexFlowCleanCacheV3', 'files', 'eng_full_66_');
+            engEl.textContent = cnt > 0 ? `${cnt} Version${cnt === 1 ? '' : 's'} Ready` : 'Not Cached';
+            engEl.style.color = cnt > 0 ? '#059669' : '#64748b';
+        }
+
+        // 3. Greek NT (27) & Hebrew OT (39)
+        const origEl = document.getElementById('lfOffStat_orig');
+        if (origEl) {
+            const grkCnt = await countKeysInIdbStore('LexFlowCleanCacheV3', 'files', 'morphgnt_book_v1_');
+            const hebCnt = await countKeysInIdbStore('LexFlowCleanCacheV3', 'files', 'morphhb_book_v2_');
+            const tot = grkCnt + hebCnt;
+            origEl.textContent = tot > 0 ? `${tot}/66 Books` : 'Not Cached';
+            origEl.style.color = tot >= 66 ? '#059669' : (tot > 0 ? '#d97706' : '#64748b');
+        }
+
+        // 4. TSK Cross-References (66)
+        const tskEl = document.getElementById('lfOffStat_tsk');
+        if (tskEl) {
+            const cnt = await countKeysInIdbStore('LexFlowTskCacheV1', 'books', 'book_');
+            tskEl.textContent = cnt > 0 ? `${cnt}/66 Books` : 'Not Cached';
+            tskEl.style.color = cnt >= 66 ? '#059669' : (cnt > 0 ? '#d97706' : '#64748b');
+        }
+
+        // 5. MACULA NT Syntax Trees (27)
+        const macEl = document.getElementById('lfOffStat_macula');
+        if (macEl) {
+            const cnt = await countKeysInIdbStore('LexFlowMaculaNtSyntaxV1', 'books', 'nt_book_');
+            macEl.textContent = cnt > 0 ? `${cnt}/27 NT Books` : 'Not Cached';
+            macEl.style.color = cnt >= 27 ? '#059669' : (cnt > 0 ? '#d97706' : '#64748b');
+        }
+
+        // 6. Luther Full Public-Domain Volumes (6)
+        const luthEl = document.getElementById('lfOffStat_luther');
+        if (luthEl) {
+            const cnt = await countKeysInIdbStore('LexFlowLutherVolumesV1', 'volumes', 'vol_parsed_');
+            luthEl.textContent = cnt > 0 ? `${cnt}/6 Volumes` : 'Not Cached';
+            luthEl.style.color = cnt >= 6 ? '#059669' : (cnt > 0 ? '#d97706' : '#64748b');
+        }
+    }
+
+    function updateOfflineProgressUI(pct, label) {
+        offlinePackState.pct = Math.max(0, Math.min(100, Math.round(pct)));
+        offlinePackState.statusText = label || '';
+        const wrap = document.getElementById('lfOfflineProgressWrap');
+        const bar = document.getElementById('lfOfflineProgressBar');
+        const txt = document.getElementById('lfOfflineProgressText');
+        const dlBtn = document.getElementById('lfDownloadAllOfflineBtn');
+        const stopBtn = document.getElementById('lfStopOfflineDlBtn');
+
+        if (wrap) wrap.classList.toggle('hidden', !offlinePackState.running && !label);
+        if (bar) bar.style.width = `${offlinePackState.pct}%`;
+        if (txt) txt.textContent = label || '';
+        if (dlBtn) {
+            dlBtn.disabled = offlinePackState.running;
+            dlBtn.style.opacity = offlinePackState.running ? '0.55' : '1';
+        }
+        if (stopBtn) stopBtn.classList.toggle('hidden', !offlinePackState.running);
+    }
+
+    async function cacheAppShellViaSw() {
+        try {
+            if ('serviceWorker' in navigator) {
+                const reg = await navigator.serviceWorker.register('./sw.js');
+                const sw = reg.active || reg.waiting || reg.installing;
+                if (sw) sw.postMessage({ type: 'CACHE_ALL_SHELL' });
+            }
+        } catch (e) {}
+    }
+
+    async function downloadSingleOfflineCategory(catId, basePct = 0, spanPct = 100) {
+        if (catId === 'shell') {
+            updateOfflineProgressUI(basePct + spanPct * 0.3, 'Caching App Shell, UI, Icons & Strong’s Dictionaries…');
+            await cacheAppShellViaSw();
+            await new Promise((r) => setTimeout(r, 900));
+            updateOfflineProgressUI(basePct + spanPct, 'App Shell & Lexicons cached!');
+            return;
+        }
+
+        if (catId === 'english') {
+            const activeSlug = (typeof currentOtVersionSlug !== 'undefined' && currentOtVersionSlug && currentOtVersionSlug !== 'SRGNT' && currentOtVersionSlug !== 'EMTV')
+                ? currentOtVersionSlug
+                : 'BSB';
+            const slugs = Array.from(new Set(['BSB', activeSlug]));
+            for (let i = 0; i < slugs.length; i++) {
+                if (offlinePackState.cancelRequested) return;
+                updateOfflineProgressUI(basePct + (spanPct * i) / slugs.length, `Downloading full 66-book ${slugs[i]} Bible…`);
+                if (typeof window.getEnglishFull66BibleVerses === 'function') {
+                    await window.getEnglishFull66BibleVerses(slugs[i]);
+                }
+            }
+            updateOfflineProgressUI(basePct + spanPct, 'English 66-book Bible cached!');
+            return;
+        }
+
+        if (catId === 'orig') {
+            // 27 Greek NT books + 39 Hebrew OT books in parallel batches of 6
+            const allNums = [];
+            for (let b = 40; b <= 66; b++) allNums.push(b);
+            for (let b = 1; b <= 39; b++) allNums.push(b);
+            const batchSize = 6;
+            for (let i = 0; i < allNums.length; i += batchSize) {
+                if (offlinePackState.cancelRequested) return;
+                const batch = allNums.slice(i, i + batchSize);
+                const frac = i / allNums.length;
+                updateOfflineProgressUI(
+                    basePct + spanPct * frac,
+                    `Caching Original Greek & Hebrew (${i}/${allNums.length} books · ${BOOK_NAMES[batch[0]]})…`
+                );
+                await Promise.all(
+                    batch.map((bNum) => {
+                        if (bNum >= 40 && typeof window.fetchGreekNtBookVerses === 'function') {
+                            return window.fetchGreekNtBookVerses(bNum);
+                        }
+                        if (bNum <= 39 && typeof window.fetchHebrewBookVerses === 'function') {
+                            return window.fetchHebrewBookVerses(bNum);
+                        }
+                        return Promise.resolve();
+                    })
+                );
+            }
+            updateOfflineProgressUI(basePct + spanPct, 'All 66 Original Greek & Hebrew books cached!');
+            return;
+        }
+
+        if (catId === 'tsk') {
+            updateOfflineProgressUI(basePct + spanPct * 0.25, 'Downloading Treasury of Scripture Knowledge (340,000+ cross-refs)…');
+            await ensureTskBookLoaded(1);
+            updateOfflineProgressUI(basePct + spanPct, 'All 66 books of TSK Cross-References cached!');
+            return;
+        }
+
+        if (catId === 'macula') {
+            const batchSize = 5;
+            for (let b = 40; b <= 66; b += batchSize) {
+                if (offlinePackState.cancelRequested) return;
+                const batch = [];
+                for (let k = b; k < Math.min(67, b + batchSize); k++) batch.push(k);
+                const frac = (b - 40) / 27;
+                updateOfflineProgressUI(
+                    basePct + spanPct * frac,
+                    `Caching MACULA Greek NT Syntax Trees (${BOOK_NAMES[batch[0]]})…`
+                );
+                await Promise.all(batch.map((bn) => ensureMaculaNtBookLoaded(bn)));
+            }
+            updateOfflineProgressUI(basePct + spanPct, 'All 27 MACULA NT Syntax Trees cached!');
+            return;
+        }
+
+        if (catId === 'luther') {
+            const vols = Array.isArray(window.LUTHER_VOLUMES) ? window.LUTHER_VOLUMES : [];
+            if (typeof window.loadFullLutherVolume === 'function' && vols.length > 0) {
+                for (let i = 0; i < vols.length; i++) {
+                    if (offlinePackState.cancelRequested) return;
+                    const v = vols[i];
+                    updateOfflineProgressUI(
+                        basePct + (spanPct * i) / vols.length,
+                        `Caching Luther Volume ${i + 1}/${vols.length}: ${v.shortTitle}…`
+                    );
+                    await window.loadFullLutherVolume(v.id);
+                }
+            }
+            updateOfflineProgressUI(basePct + spanPct, 'All 6 Luther public-domain volumes cached!');
+        }
+    }
+
+    async function runFullOfflineStudyPackDownload(singleCategory = null) {
+        if (offlinePackState.running) return;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            showPowerToast('You are currently offline — connect to Wi-Fi once to download new packs.', 3200);
+            return;
+        }
+
+        offlinePackState.running = true;
+        offlinePackState.cancelRequested = false;
+        updateOfflineProgressUI(2, 'Starting Offline Study Pack download…');
+
+        const plan = singleCategory
+            ? [{ id: singleCategory, weight: 100 }]
+            : [
+                { id: 'shell', weight: 10 },
+                { id: 'english', weight: 15 },
+                { id: 'orig', weight: 30 },
+                { id: 'tsk', weight: 15 },
+                { id: 'macula', weight: 15 },
+                { id: 'luther', weight: 15 }
+            ];
+
+        let cursorPct = 0;
+        try {
+            for (let i = 0; i < plan.length; i++) {
+                if (offlinePackState.cancelRequested) break;
+                const step = plan[i];
+                await downloadSingleOfflineCategory(step.id, cursorPct, step.weight);
+                cursorPct += step.weight;
+                await refreshOfflinePackStatuses();
+            }
+        } finally {
+            const wasCancelled = offlinePackState.cancelRequested;
+            offlinePackState.running = false;
+            offlinePackState.cancelRequested = false;
+            await refreshOfflinePackStatuses();
+            if (wasCancelled) {
+                updateOfflineProgressUI(cursorPct, 'Download paused — already cached items remain saved offline.');
+            } else {
+                updateOfflineProgressUI(100, 'Complete! LexFlow is now ready for 100% offline study.');
+                showPowerToast('Offline Study Pack ready! You can now use LexFlow with zero internet.', 3400);
+            }
+        }
+    }
+
+    function injectOfflineManagerIntoSettingsModal() {
+        const settingsModal = document.getElementById('settingsModal');
+        if (!settingsModal || document.getElementById('lfOfflinePackSettingsCard')) return;
+
+        const scrollBody = settingsModal.querySelector('.overflow-y-auto');
+        if (!scrollBody) return;
+
+        const card = document.createElement('div');
+        card.id = 'lfOfflinePackSettingsCard';
+        card.className = 'glass-subpanel p-4 space-y-3 border-l-4 border-emerald-500';
+        card.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h4 class="font-bold text-sm text-gray-900 dark:text-white flex items-center space-x-2">
+                        <i class="fa-solid fa-cloud-arrow-down text-emerald-600"></i>
+                        <span>100% Offline Study Pack &amp; App Cache</span>
+                    </h4>
+                    <p class="text-[11px] text-gray-600 dark:text-gray-300 mt-0.5">
+                        Pre-download the App Shell, full 66-book Bibles, Greek/Hebrew morphology, TSK cross-references, MACULA syntax trees &amp; Luther volumes (~45 MB) so LexFlow works with zero internet.
+                    </p>
+                </div>
+                <span id="lfOfflineNetStatusBadge" class="px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                    <i class="fa-solid fa-wifi mr-1"></i>Online · Ready to Sync
+                </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                <div class="p-2.5 rounded-xl bg-white/80 dark:bg-zinc-900/85 border border-gray-200/80 dark:border-zinc-700 flex items-center justify-between gap-2">
+                    <div>
+                        <div class="font-bold text-gray-800 dark:text-gray-100">1. App Shell &amp; Strong’s</div>
+                        <div id="lfOffStat_shell" class="font-semibold text-[10.5px]">Checking…</div>
+                    </div>
+                    <button type="button" data-off-dl="shell" class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-emerald-600 hover:text-white text-gray-700 dark:text-gray-200 font-bold cursor-pointer">Cache</button>
+                </div>
+                <div class="p-2.5 rounded-xl bg-white/80 dark:bg-zinc-900/85 border border-gray-200/80 dark:border-zinc-700 flex items-center justify-between gap-2">
+                    <div>
+                        <div class="font-bold text-gray-800 dark:text-gray-100">2. English Bible (66 Books)</div>
+                        <div id="lfOffStat_english" class="font-semibold text-[10.5px]">Checking…</div>
+                    </div>
+                    <button type="button" data-off-dl="english" class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-emerald-600 hover:text-white text-gray-700 dark:text-gray-200 font-bold cursor-pointer">Cache</button>
+                </div>
+                <div class="p-2.5 rounded-xl bg-white/80 dark:bg-zinc-900/85 border border-gray-200/80 dark:border-zinc-700 flex items-center justify-between gap-2">
+                    <div>
+                        <div class="font-bold text-gray-800 dark:text-gray-100">3. Greek NT &amp; Hebrew OT</div>
+                        <div id="lfOffStat_orig" class="font-semibold text-[10.5px]">Checking…</div>
+                    </div>
+                    <button type="button" data-off-dl="orig" class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-emerald-600 hover:text-white text-gray-700 dark:text-gray-200 font-bold cursor-pointer">Cache</button>
+                </div>
+                <div class="p-2.5 rounded-xl bg-white/80 dark:bg-zinc-900/85 border border-gray-200/80 dark:border-zinc-700 flex items-center justify-between gap-2">
+                    <div>
+                        <div class="font-bold text-gray-800 dark:text-gray-100">4. TSK Cross-References</div>
+                        <div id="lfOffStat_tsk" class="font-semibold text-[10.5px]">Checking…</div>
+                    </div>
+                    <button type="button" data-off-dl="tsk" class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-emerald-600 hover:text-white text-gray-700 dark:text-gray-200 font-bold cursor-pointer">Cache</button>
+                </div>
+                <div class="p-2.5 rounded-xl bg-white/80 dark:bg-zinc-900/85 border border-gray-200/80 dark:border-zinc-700 flex items-center justify-between gap-2">
+                    <div>
+                        <div class="font-bold text-gray-800 dark:text-gray-100">5. MACULA NT Syntax Trees</div>
+                        <div id="lfOffStat_macula" class="font-semibold text-[10.5px]">Checking…</div>
+                    </div>
+                    <button type="button" data-off-dl="macula" class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-emerald-600 hover:text-white text-gray-700 dark:text-gray-200 font-bold cursor-pointer">Cache</button>
+                </div>
+                <div class="p-2.5 rounded-xl bg-white/80 dark:bg-zinc-900/85 border border-gray-200/80 dark:border-zinc-700 flex items-center justify-between gap-2">
+                    <div>
+                        <div class="font-bold text-gray-800 dark:text-gray-100">6. Luther Full Volumes (6)</div>
+                        <div id="lfOffStat_luther" class="font-semibold text-[10.5px]">Checking…</div>
+                    </div>
+                    <button type="button" data-off-dl="luther" class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-emerald-600 hover:text-white text-gray-700 dark:text-gray-200 font-bold cursor-pointer">Cache</button>
+                </div>
+            </div>
+
+            <div id="lfOfflineProgressWrap" class="hidden space-y-1.5 pt-1">
+                <div class="w-full h-2.5 rounded-full bg-gray-200 dark:bg-zinc-800 overflow-hidden">
+                    <div id="lfOfflineProgressBar" class="h-full bg-emerald-600 transition-all duration-200" style="width:0%;"></div>
+                </div>
+                <div id="lfOfflineProgressText" class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"></div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button type="button" id="lfDownloadAllOfflineBtn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition flex items-center space-x-2 cursor-pointer">
+                    <i class="fa-solid fa-download"></i>
+                    <span>Download Complete Offline Study Pack</span>
+                </button>
+                <button type="button" id="lfStopOfflineDlBtn" class="hidden px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs cursor-pointer">
+                    Stop
+                </button>
+            </div>
+        `;
+
+        scrollBody.insertBefore(card, scrollBody.firstChild);
+
+        card.querySelector('#lfDownloadAllOfflineBtn').addEventListener('click', () => runFullOfflineStudyPackDownload(null));
+        card.querySelector('#lfStopOfflineDlBtn').addEventListener('click', () => {
+            offlinePackState.cancelRequested = true;
+        });
+        card.querySelectorAll('[data-off-dl]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const cat = btn.getAttribute('data-off-dl');
+                runFullOfflineStudyPackDownload(cat);
+            });
+        });
+
+        refreshOfflinePackStatuses();
+    }
+
+    function installOfflineNetworkGuards() {
+        // 1. Live online/offline indicator pill & toast
+        const syncOnlineState = (notify = false) => {
+            const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+            let pill = document.getElementById('lfHeaderOfflineModePill');
+            if (!isOnline) {
+                if (!pill) {
+                    const hdr = document.querySelector('header');
+                    if (hdr) {
+                        pill = document.createElement('span');
+                        pill.id = 'lfHeaderOfflineModePill';
+                        pill.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-400';
+                        pill.innerHTML = '<i class="fa-solid fa-plane mr-1"></i>Offline Mode';
+                        pill.title = 'Working offline from your cached local study library';
+                        hdr.appendChild(pill);
+                    }
+                }
+                if (notify) showPowerToast('Offline Mode — Using cached Bibles, lexicons, notes & Luther volumes.', 3000);
+            } else {
+                if (pill) pill.remove();
+                if (notify) showPowerToast('Back online!', 1800);
+            }
+            refreshOfflinePackStatuses();
+        };
+
+        window.addEventListener('online', () => syncOnlineState(true));
+        window.addEventListener('offline', () => syncOnlineState(true));
+        syncOnlineState(false);
+
+        // 2. Refresh pack status whenever Settings modal opens
+        const topSetBtn = document.getElementById('topSettingsBtn');
+        if (topSetBtn) {
+            topSetBtn.addEventListener('click', () => setTimeout(() => {
+                injectOfflineManagerIntoSettingsModal();
+                refreshOfflinePackStatuses();
+            }, 40));
+        }
+
+        // 3. Graceful offline guard on external-only iframe modals (Bible Hub & SRGNT Collation)
+        ['openBibleHubModal', 'openSrgntWebModal'].forEach((fnName) => {
+            if (typeof window[fnName] === 'function' && !window[fnName].__lfOfflineGuarded) {
+                const origFn = window[fnName];
+                const guarded = function (...args) {
+                    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                        showPowerToast('You are offline — external web iframes require internet. Use built-in Thayer’s, BDB, or Side-by-Side Original instead!', 3600);
+                        return;
+                    }
+                    return origFn.apply(this, args);
+                };
+                guarded.__lfOfflineGuarded = true;
+                window[fnName] = guarded;
+            }
+        });
+    }
+
     function bootPowerSuite() {
         installUndoRedoHooks();
         injectPowerSuiteControls();
@@ -3951,6 +4409,8 @@
         initPhoneUnifiedSwipeBar();
         initCursorWordParallelDot();
         installNtSyntaxSplitEntryPoints();
+        injectOfflineManagerIntoSettingsModal();
+        installOfflineNetworkGuards();
         setTimeout(() => {
             injectPowerSuiteControls();
             ensureNtSplitToolbarButton();

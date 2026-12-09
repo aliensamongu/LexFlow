@@ -1239,6 +1239,20 @@
 
         // Mode B: Original Page Scans (Internet Archive BookReader iframe)
         if (lutherModalState.volViewMode === 'scans') {
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                body.innerHTML = `
+                    <div class="p-6 rounded-2xl bg-white dark:bg-zinc-800 border border-amber-300 dark:border-zinc-700 text-center space-y-3">
+                        <div class="text-sm font-bold text-gray-900 dark:text-white"><i class="fa-solid fa-plane text-amber-600 mr-1.5"></i>You are currently offline</div>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">Original Page Scans stream from Internet Archive and require an internet connection. Switch back to <strong>Clean Text</strong> to read your cached offline copy.</p>
+                        <button type="button" id="lfVolOfflineBackTextBtn" class="px-4 py-1.5 rounded-xl bg-amber-700 text-white text-xs font-bold cursor-pointer">Switch to Clean Text Reader</button>
+                    </div>
+                `;
+                body.querySelector('#lfVolOfflineBackTextBtn')?.addEventListener('click', () => {
+                    lutherModalState.volViewMode = 'text';
+                    renderLutherInsightsModal();
+                });
+                return;
+            }
             body.innerHTML = `
                 <div class="flex flex-col h-full min-h-[420px] rounded-2xl overflow-hidden border border-amber-300/70 dark:border-zinc-700 bg-white dark:bg-zinc-950">
                     <div class="px-4 py-2 bg-amber-50/90 dark:bg-zinc-800 border-b border-amber-200/70 dark:border-zinc-700 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1688,6 +1702,8 @@
 
     window.openLutherInsightsModal = openLutherInsightsModal;
     window.closeLutherInsightsModal = closeLutherInsightsModal;
+    window.loadFullLutherVolume = loadFullLutherVolume;
+    window.LUTHER_VOLUMES = LUTHER_VOLUMES;
 
     /* =========================================================================
        4. HEADER PILL (`Luther: Off/On`), SIDEBAR, CONTEXT MENU & WELS HOOKS
