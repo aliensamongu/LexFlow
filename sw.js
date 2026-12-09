@@ -1,31 +1,67 @@
-/* === LEXFLOW SERVICE WORKER (OFFLINE PWA SUPPORT v6) === */
-const APP_CACHE = 'lexflow-app-shell-v6';
-const CDN_CACHE = 'lexflow-cdn-assets-v6';
+/* ============================================================================
+ * LexFlow Offline Service Worker (sw.js)
+ * Caches the App Shell, all local ./js/*.js modules, and external CDN assets
+ * (Tailwind, Strong's Greek & Hebrew Lexicons, sql.js WASM, Font Awesome,
+ * Google Fonts) so LexFlow launches and runs 100% offline.
+ * ============================================================================ */
+
+const SHELL_CACHE = 'lexflow-shell-v1';
+const RUNTIME_CACHE = 'lexflow-runtime-v1';
 
 const APP_SHELL_URLS = [
     './',
     './index.html',
+    './beta.html',
     './manifest.json',
     './lexflow-icon.png',
     './js/lexicon-scripture-search.js',
     './js/lexflow-phase1.js',
     './js/lexflow-phase2-dock.js',
     './js/lexflow-phase3-exegesis.js',
-    './js/lexflow-phase4-export.js',
-    './js/lexflow-church-fathers.js',
-    './js/lexflow-tablet-mode.js',
-    './js/lexflow-fix.js'
+    './js/lexflow-phase4-export.js?v=2',
+    './js/lexflow-tablet-mode.js?v=13',
+    './js/lexflow-fix.js',
+    './js/lexflow-church-fathers.js?v=3',
+    './js/lexflow-bible-maps.js?v=3',
+    './js/lexflow-power-suite.js?v=9',
+    './js/lexflow-liturgical-plan.js?v=3',
+    './js/lexflow-luther-insights.js?v=4'
 ];
+
+const CDN_PRECACHE_URLS = [
+    'https://cdn.tailwindcss.com',
+    'https://cdn.jsdelivr.net/gh/openscriptures/strongs@master/greek/strongs-greek-dictionary.js',
+    'https://cdn.jsdelivr.net/gh/openscriptures/strongs@master/hebrew/strongs-hebrew-dictionary.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.wasm',
+    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
+    'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
+    'https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+Hebrew:wght@400;600;700&display=swap'
+];
+
+async function precacheResilient(cacheName, urls) {
+    const cache = await caches.open(cacheName);
+    await Promise.allSettled(
+        urls.map(async (u) => {
+            try {
+                const req = new Request(u, { cache: 'reload' });
+                const res = await fetch(req);
+                if (res && (res.ok || res.type === 'opaque')) {
+                    await cache.put(u, res.clone());
+                }
+            } catch (e) {
+                // Ignore individual optional file misses (e.g., index.html vs beta.html)
+            }
+        })
+    );
+}
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
-        caches.open(APP_CACHE).then((cache) => {
-            return Promise.allSettled(
-                APP_SHELL_URLS.map((url) =>
-                    cache.add(new Request(url, { cache: 'reload' })).catch(() => {})
-                )
-            );
-        }).then(() => self.skipWaiting())
+        Promise.all([
+            precacheResilient(SHELL_CACHE, APP_SHELL_URLS),
+            precacheResilient(RUNTIME_CACHE, CDN_PRECACHE_URLS)
+        ]).then(() => self.skipWaiting())
     );
 });
 
@@ -33,70 +69,116 @@ self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys().then((keys) =>
             Promise.all(
-                keys
-                    .filter((k) => k !== APP_CACHE && k !== CDN_CACHE)
-                    .map((k) => caches.delete(k))
+                keys.map((k) => {
+                    if (k !== SHELL_CACHE && k !== RUNTIME_CACHE) {
+                        return caches.delete(k);
+                    }
+                })
             )
         ).then(() => self.clients.claim())
     );
 });
 
 self.addEventListener('message', (event) => {
-    if (event.data && event.data.type === 'SKIP_WAITING') {
+    const data = event.data || {};
+    if (data.type === 'SKIP_WAITING') {
         self.skipWaiting();
+    } else if (data.type === 'CACHE_ALL_SHELL') {
+        event.waitUntil(
+            Promise.all([
+                precacheResilient(SHELL_CACHE, APP_SHELL_URLS),
+                precacheResilient(RUNTIME_CACHE, CDN_PRECACHE_URLS)
+            ]).then(() => {
+                if (event.source && event.source.postMessage) {
+                    event.source.postMessage({ type: 'CACHE_ALL_SHELL_DONE' });
+                }
+            })
+        );
     }
 });
+
+function isCacheableExternalAsset(urlObj) {
+    const host = urlObj.hostname;
+    return (
+        host === 'cdn.tailwindcss.com' ||
+        host === 'cdn.jsdelivr.net' ||
+        host === 'cdnjs.cloudflare.com' ||
+        host === 'fonts.googleapis.com' ||
+        host === 'fonts.gstatic.com' ||
+        host === 'raw.githubusercontent.com' ||
+        host === 'bolls.life' ||
+        host === 'archive.org' ||
+        host.endsWith('.archive.org')
+    );
+}
 
 self.addEventListener('fetch', (event) => {
     const req = event.request;
     if (req.method !== 'GET') return;
 
-    const url = new URL(req.url);
-    const isSameOrigin = url.origin === self.location.origin;
+    const urlObj = new URL(req.url);
 
-    // 1. Same-origin app files: Network-First with cache revalidation so GitHub updates arrive immediately
-    if (isSameOrigin) {
-        const isNav = req.mode === 'navigate';
-        const isCodeOrManifest = /\.(js|json|css|html)$/i.test(url.pathname);
-        const networkReq = (!isNav && isCodeOrManifest)
-            ? new Request(req.url, { cache: 'no-cache' })
-            : req;
-
+    // 1. Same-origin app shell & ./js/* modules: Stale-While-Revalidate + resilient offline navigation fallback
+    if (urlObj.origin === self.location.origin) {
         event.respondWith(
-            fetch(networkReq)
-                .then((res) => {
-                    if (res && res.ok) {
-                        const copy = res.clone();
-                        caches.open(APP_CACHE).then((c) => c.put(req, copy)).catch(() => {});
-                    }
-                    return res;
-                })
-                .catch(() =>
-                    caches.match(req).then((cached) => {
-                        if (cached) return cached;
-                        if (isNav) return caches.match('./index.html');
-                        return Response.error();
+            caches.open(SHELL_CACHE).then(async (cache) => {
+                const cachedExact = await cache.match(req);
+                const cachedNoSearch = cachedExact || (await cache.match(req, { ignoreSearch: true }));
+
+                const networkFetch = fetch(req)
+                    .then((netRes) => {
+                        if (netRes && netRes.ok) {
+                            cache.put(req, netRes.clone());
+                        }
+                        return netRes;
                     })
-                )
+                    .catch(() => null);
+
+                if (cachedNoSearch) {
+                    event.waitUntil(networkFetch);
+                    return cachedNoSearch;
+                }
+
+                const fresh = await networkFetch;
+                if (fresh) return fresh;
+
+                // Offline navigation fallback (handles opening root / or /index.html or /beta.html)
+                if (req.mode === 'navigate') {
+                    return (
+                        (await cache.match('./index.html')) ||
+                        (await cache.match('./beta.html')) ||
+                        (await cache.match('./'))
+                    );
+                }
+
+                return new Response('Offline resource not cached yet.', {
+                    status: 503,
+                    statusText: 'Offline'
+                });
+            })
         );
         return;
     }
 
-    // 2. Static CDN libraries & fonts: Cache-First for instant offline speed
-    const isStaticCdn =
-        /cdn\.tailwindcss\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com/i.test(url.hostname);
-
-    if (isStaticCdn) {
+    // 2. External CDN libraries, fonts, lexicons, scripture JSON & archive text: Cache-First
+    if (isCacheableExternalAsset(urlObj)) {
         event.respondWith(
-            caches.match(req).then((cached) => {
+            caches.open(RUNTIME_CACHE).then(async (cache) => {
+                const cached = await cache.match(req);
                 if (cached) return cached;
-                return fetch(req).then((res) => {
-                    if (res && (res.ok || res.type === 'opaque')) {
-                        const copy = res.clone();
-                        caches.open(CDN_CACHE).then((c) => c.put(req, copy)).catch(() => {});
+
+                try {
+                    const netRes = await fetch(req);
+                    if (netRes && (netRes.ok || netRes.type === 'opaque')) {
+                        cache.put(req, netRes.clone());
                     }
-                    return res;
-                }).catch(() => cached || Response.error());
+                    return netRes;
+                } catch (e) {
+                    return new Response('Offline external resource unavailable.', {
+                        status: 503,
+                        statusText: 'Offline'
+                    });
+                }
             })
         );
     }
