@@ -1226,6 +1226,370 @@
         #otInNtComparisonModal { z-index: 2147483580 !important; }
         #grammarResultsPopupModal { z-index: 2147483585 !important; }
         #origWordParseMenu { z-index: 2147483590 !important; }
+        /* =====================================================================
+           TRUE DARK MODE FOR TAGGED LXX, 3-WAY STUDIO, CATSS, LSJ, FLOWCHART & LEXICONS
+           ===================================================================== */
+        html.dark #lfLxxOpenBtn {
+            background: linear-gradient(135deg, #134e4a 0%, #115e59 100%) !important;
+            color: #99f6e4 !important;
+            border-color: #0d9488 !important;
+        }
+        html.dark #lfLxxOpenBtn:hover {
+            background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%) !important;
+            color: #ffffff !important;
+        }
+        html.dark #lfFlowOpenBtn {
+            background: linear-gradient(135deg, #312e81 0%, #3730a3 100%) !important;
+            color: #e0e7ff !important;
+            border-color: #6366f1 !important;
+        }
+        html.dark #lfFlowOpenBtn:hover {
+            background: linear-gradient(135deg, #4338ca 0%, #4f46e5 100%) !important;
+            color: #ffffff !important;
+        }
+
+        /* 1. Tagged Septuagint (LXX) Drawer */
+        html.dark #lfLxxDrawer {
+            background: #0f172a !important;
+            border-color: #0d9488 !important;
+            color: #e2e8f0 !important;
+            box-shadow: 0 20px 56px rgba(0, 0, 0, 0.75) !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-head {
+            background: linear-gradient(135deg, #111827 0%, #0f172a 100%) !important;
+            border-bottom-color: #1e293b !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-head strong { color: #5eead4 !important; }
+        html.dark #lfLxxDrawer .lf-lxx-head div { color: #94a3b8 !important; }
+        html.dark #lfLxxDrawer .lf-lxx-controls {
+            background: #111827 !important;
+            border-bottom-color: #1e293b !important;
+        }
+        html.dark .lf-lxx-select,
+        html.dark .lf-lxx-btn,
+        html.dark .lf-lxx-font-btn {
+            background: #1e293b !important;
+            color: #e2e8f0 !important;
+            border-color: #334155 !important;
+        }
+        html.dark .lf-lxx-font-group {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+        }
+        html.dark .lf-lxx-font-readout { color: #cbd5e1 !important; }
+        html.dark .lf-lxx-btn:hover,
+        html.dark .lf-lxx-font-btn:hover { background: #334155 !important; }
+        html.dark .lf-lxx-btn.teal {
+            background: #0f766e !important;
+            color: #ffffff !important;
+            border-color: #14b8a6 !important;
+        }
+        html.dark .lf-lxx-btn.teal:hover { background: #115e59 !important; }
+        html.dark .lf-lxx-btn.active {
+            background: rgba(20, 184, 166, 0.22) !important;
+            color: #5eead4 !important;
+            border-color: #0d9488 !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-body { background: #0b1120 !important; color: #e2e8f0 !important; }
+        html.dark #lfLxxDrawerBody strong { color: #f8fafc !important; }
+        html.dark #lfLxxDrawerBody p { color: #cbd5e1 !important; }
+        html.dark #lfLxxDrawerBody code { background: #1e293b !important; color: #5eead4 !important; padding: 1px 5px; border-radius: 4px; }
+        html.dark #lfLxxProgMsg { color: #94a3b8 !important; }
+        html.dark #lfLxxDrawer .lf-lxx-verse-row { border-bottom-color: #1e293b !important; }
+        html.dark #lfLxxDrawer .lf-lxx-vnum {
+            background: rgba(20, 184, 166, 0.16) !important;
+            color: #5eead4 !important;
+            border-color: rgba(45, 212, 191, 0.4) !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-grk { color: #f8fafc !important; }
+        html.dark #lfLxxDrawer .lf-lxx-gloss-inline { color: #94a3b8 !important; }
+        html.dark #lfLxxDrawer .lf-lxx-morph-inline { color: #2dd4bf !important; }
+        html.dark #lfLxxDrawer .lf-lxx-word:hover,
+        html.dark #lfLxxDrawer .lf-lxx-word.xref-hover {
+            background: rgba(245, 158, 11, 0.24) !important;
+            box-shadow: 0 0 0 1.5px #f59e0b !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-word.xref-hover .lf-lxx-gloss-inline { color: #fde68a !important; }
+        html.dark #lfLxxDrawer .lf-lxx-word.selected {
+            background: rgba(20, 184, 166, 0.28) !important;
+            box-shadow: 0 0 0 1.5px #2dd4bf !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-word.selected .lf-lxx-gloss-inline { color: #99f6e4 !important; }
+        html.dark #lfLxxDrawer .lf-lxx-word.lemma-match {
+            background: rgba(56, 189, 248, 0.22) !important;
+            box-shadow: 0 0 0 1px #38bdf8 !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-inspector,
+        html.dark .lf-lxx-inline-box {
+            background: #111827 !important;
+            border-color: #0d9488 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-credit-bar {
+            background: #111827 !important;
+            border-top-color: #1e293b !important;
+            color: #94a3b8 !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-credit-bar a { color: #2dd4bf !important; }
+        html.dark .lf-lxx-resize-grip { background: #334155 !important; }
+        html.dark .lf-lxx-progress-track { background: #1e293b !important; }
+        html.dark #lfLxxKudosCard,
+        html.dark #lfCatssKudosCard {
+            background: #111827 !important;
+            border-color: #334155 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfLxxKudosCard a { color: #5eead4 !important; }
+        html.dark #lfCatssKudosCard a { color: #fdba74 !important; }
+
+        /* 2. MT / LXX 3-Way Parallel Studio */
+        html.dark #lfTriStudioOverlay {
+            background: rgba(11, 17, 32, 0.98) !important;
+            border-color: #0d9488 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfTriStudioOverlay .lf-tri-topbar {
+            background: linear-gradient(135deg, #111827 0%, #1e1b4b 100%) !important;
+            border-bottom-color: #1e293b !important;
+        }
+        html.dark #lfTriStudioOverlay .lf-tri-topbar strong { color: #5eead4 !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-colheads {
+            background: #111827 !important;
+            border-bottom-color: #1e293b !important;
+        }
+        html.dark #lfTriStudioOverlay .lf-tri-colheads > div { border-right-color: #1e293b !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-colheads > div:nth-child(1) { color: #cbd5e1 !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-colheads > div:nth-child(2) { color: #fdba74 !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-colheads > div:nth-child(3) { color: #5eead4 !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-body { background: #0b1120 !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-vrow { border-bottom-color: #1e293b !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-vrow:nth-child(even) { background: rgba(30, 41, 59, 0.35) !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-cell { border-right-color: #1e293b !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-vbadge {
+            background: rgba(20, 184, 166, 0.16) !important;
+            color: #5eead4 !important;
+            border-color: rgba(45, 212, 191, 0.4) !important;
+        }
+        html.dark #lfTriStudioOverlay .lf-tri-cell.heb-col .lf-tri-vbadge {
+            background: rgba(249, 115, 22, 0.18) !important;
+            color: #fdba74 !important;
+            border-color: rgba(251, 146, 60, 0.45) !important;
+        }
+        html.dark #lfTriStudioOverlay .lf-tri-tok.en-tok { color: #e2e8f0 !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-tok.heb-tok { color: #fed7aa !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-grk-w { color: #f8fafc !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-grk-g { color: #94a3b8 !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-grk-m { color: #2dd4bf !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-tok.tri-hover { background: rgba(245, 158, 11, 0.28) !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-tok.heb-tok.tri-hover { background: rgba(249, 115, 22, 0.28) !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-tok.tri-pin { background: rgba(20, 184, 166, 0.30) !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-tok.heb-tok.tri-pin { background: rgba(234, 88, 12, 0.32) !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-inspector {
+            background: #111827 !important;
+            border-top-color: #0d9488 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfTriStudioOverlay .lf-tri-insp-box {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfTriStudioOverlay .lf-tri-insp-box * { color: #e2e8f0 !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-insp-box code { color: #5eead4 !important; }
+        html.dark #lfTriStudioOverlay #lfTriInspClose {
+            background: #1e293b !important;
+            color: #e2e8f0 !important;
+            border-color: #475569 !important;
+        }
+
+        /* 3. CATSS MT↔LXX Modal & Table View */
+        html.dark .lf-catss-modal-card {
+            background: #0f172a !important;
+            border-color: #ea580c !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark .lf-catss-modal-card > div:first-child {
+            background: #1e293b !important;
+            border-bottom-color: #334155 !important;
+        }
+        html.dark .lf-catss-modal-card > div:first-child strong { color: #fdba74 !important; }
+        html.dark .lf-catss-modal-card > div:first-child div { color: #cbd5e1 !important; }
+        html.dark .lf-catss-modal-card > div:last-child,
+        html.dark .lf-catss-modal-card > div:last-child > div {
+            background: #111827 !important;
+            border-color: #334155 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark .lf-catss-vblock { border-color: #1e293b !important; }
+        html.dark .lf-catss-vhead {
+            background: #1e293b !important;
+            color: #5eead4 !important;
+            border-bottom-color: #334155 !important;
+        }
+        html.dark .lf-catss-table th {
+            background: #111827 !important;
+            color: #94a3b8 !important;
+            border-bottom-color: #1e293b !important;
+        }
+        html.dark .lf-catss-table td { border-bottom-color: #1e293b !important; }
+        html.dark .lf-catss-table tr:hover td { background: rgba(249, 115, 22, 0.14) !important; }
+        html.dark .lf-catss-col-heb { color: #fed7aa !important; }
+        html.dark .lf-catss-col-grk { color: #f8fafc !important; }
+        html.dark .lf-catss-col-note { color: #94a3b8 !important; }
+
+        /* 4. LSJ, Thayer's, Abbott-Smith, BDB & Gesenius Lexicons + OT-in-NT LXX Card */
+        html.dark .lf-lsj-trigger-btn {
+            background: rgba(99, 102, 241, 0.22) !important;
+            color: #c7d2fe !important;
+            border-color: #6366f1 !important;
+        }
+        html.dark .lf-lsj-card {
+            background: #0f172a !important;
+            border-color: #6366f1 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark .lf-lsj-head {
+            background: linear-gradient(135deg, #1e1b4b 0%, #111827 100%) !important;
+            border-bottom-color: #1e293b !important;
+        }
+        html.dark .lf-lsj-head strong { color: #c7d2fe !important; }
+        html.dark .lf-lsj-head div { color: #94a3b8 !important; }
+        html.dark .lf-lsj-searchbar,
+        html.dark .lf-lsj-foot {
+            background: #111827 !important;
+            border-color: #1e293b !important;
+            color: #94a3b8 !important;
+        }
+        html.dark .lf-lsj-foot a { color: #818cf8 !important; }
+        html.dark .lf-lsj-input {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+            color: #f8fafc !important;
+        }
+        html.dark .lf-lsj-body { background: #0b1120 !important; color: #e2e8f0 !important; }
+        html.dark .lf-lsj-entry {
+            background: #111827 !important;
+            border-color: #1e293b !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark .lf-lsj-entry-head { border-bottom-color: #1e293b !important; }
+        html.dark .lf-lsj-headword,
+        html.dark .lf-lsj-entry orth { color: #a5b4fc !important; }
+        html.dark .lf-lsj-entry foreign,
+        html.dark .lf-lsj-entry quote { color: #f8fafc !important; }
+        html.dark .lf-lsj-entry lsj-tr {
+            color: #5eead4 !important;
+            background: rgba(20, 184, 166, 0.22) !important;
+        }
+        html.dark .lf-lsj-entry sense { border-left-color: #334155 !important; }
+        html.dark .lf-lsj-entry sense[data-lvl="1"] { border-left-color: #6366f1 !important; }
+        html.dark .lf-lsj-snum,
+        html.dark .lf-lsj-snum.major { color: #818cf8 !important; }
+        html.dark .lf-lsj-entry bibl,
+        html.dark .lf-lsj-entry author,
+        html.dark .lf-lsj-entry lsj-title,
+        html.dark .lf-lsj-entry gramgrp,
+        html.dark .lf-lsj-entry gen,
+        html.dark .lf-lsj-entry pos,
+        html.dark .lf-lsj-entry itype { color: #94a3b8 !important; }
+        html.dark .lf-lsj-lxx-pill {
+            background: rgba(20, 184, 166, 0.22) !important;
+            color: #5eead4 !important;
+            border-color: #0d9488 !important;
+        }
+        html.dark .lf-lsj-sugg-chip {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark .lf-lsj-sugg-chip:hover {
+            background: #312e81 !important;
+            border-color: #6366f1 !important;
+        }
+        html.dark #thayersModal #thayersResultsContainer,
+        html.dark #bdbModal #bdbResultsContainer {
+            background: #0b1120 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #thayersModal #thayerExt_selected,
+        html.dark #bdbModal #bdbExt_selected {
+            color: #e2e8f0 !important;
+        }
+        html.dark #thayersModal #thayerExt_selected font,
+        html.dark #bdbModal #bdbExt_selected font,
+        html.dark #thayersModal #thayerExt_selected span[style*="color:#000"],
+        html.dark #bdbModal #bdbExt_selected span[style*="color:#000"],
+        html.dark #thayersModal #thayerExt_selected [style*="background:#fff"],
+        html.dark #bdbModal #bdbExt_selected [style*="background:#fff"] {
+            color: #e2e8f0 !important;
+            background: transparent !important;
+        }
+        html.dark #lfOtNtLxxCardV2 {
+            background: #111827 !important;
+            border-color: #0d9488 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfOtNtLxxCardV2 .lf-otnt-lxx-text { color: #f8fafc !important; }
+        html.dark #lfOtNtLxxCardV2 .lf-otnt-lxx-label,
+        html.dark #lfOtNtLxxCardV2 .lf-otnt-lxx-vnum { color: #5eead4 !important; }
+        html.dark #lfOtNtLxxCardV2 .lf-otnt-lxx-meta { color: #94a3b8 !important; }
+        html.dark #lfOtNtLxxCardV2 .lf-otnt-nudge-btn {
+            background: #1e293b !important;
+            color: #e2e8f0 !important;
+            border-color: #334155 !important;
+        }
+        html.dark #lfOtNtLxxCardV2 .lf-otnt-lxx-w.nt-match {
+            background: rgba(245, 158, 11, 0.25) !important;
+            border-color: #f59e0b !important;
+            color: #fef3c7 !important;
+        }
+        html.dark #lfOtNtLxxCardV2 .lf-otnt-lxx-w.active {
+            background: rgba(20, 184, 166, 0.28) !important;
+            box-shadow: 0 0 0 1.5px #2dd4bf !important;
+        }
+        html.dark #lfOtNtLxxCardV2 .lf-otnt-lxx-insp {
+            background: #1e293b !important;
+            border-color: #0d9488 !important;
+            color: #e2e8f0 !important;
+        }
+
+        /* 5. Flowchart & Big Idea Modal Dark Mode */
+        html.dark #lfFlowDialog {
+            background: #0b1120 !important;
+            color: #e2e8f0 !important;
+            border-color: #334155 !important;
+        }
+        html.dark #lfFlowDialog .lf-flow-topbar,
+        html.dark #lfFlowDialog .lf-pane-subbar,
+        html.dark #lfFlowDialog .lf-export-menu {
+            background: #111827 !important;
+            border-color: #1e293b !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfFlowDialog .lf-flow-title { color: #c7d2fe !important; }
+        html.dark #lfFlowDialog .lf-seg-group,
+        html.dark #lfFlowDialog .lf-range-bar {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+            color: #cbd5e1 !important;
+        }
+        html.dark #lfFlowDialog .lf-seg-btn { color: #94a3b8 !important; }
+        html.dark #lfFlowDialog .lf-seg-btn.active {
+            background: #312e81 !important;
+            color: #e0e7ff !important;
+        }
+        html.dark #lfFlowDialog .lf-btn,
+        html.dark #lfFlowDialog .lf-range-bar input[type="number"] {
+            background: #1e293b !important;
+            color: #e2e8f0 !important;
+            border-color: #334155 !important;
+        }
+        html.dark #lfFlowDialog .lf-export-item { color: #e2e8f0 !important; }
+        html.dark #lfFlowDialog .lf-export-item:hover { background: #1e293b !important; color: #a5b4fc !important; }
+        html.dark #lfFlowDialog .lf-canvas-pane {
+            border-right-color: #1e293b !important;
+            background: radial-gradient(circle at 1px 1px, #1e293b 1px, transparent 0) 0 0 / 22px 22px, #0b1120 !important;
+        }
     </style>
 </head>
 
@@ -1485,8 +1849,11 @@
                         <select id="projectSelect" onchange="loadSelectedProject(false, true)" class="glass-control flex-1 min-w-0 text-gray-800 dark:text-gray-200 px-2.5 py-1.5 outline-none font-medium text-xs cursor-pointer">
                             <option value="lexflow_default">Default Scratchpad</option>
                         </select>
-                        <button type="button" onclick="loadSelectedProject(false, true)" class="glass-control px-2.5 py-1.5 !bg-indigo-600 hover:!bg-indigo-700 text-white font-bold text-[11px] shrink-0 cursor-pointer" title="Load &amp; jump to the selected project's passage and thought-flow diagram">
+                        <button type="button" onclick="loadSelectedProject(false, true)" class="glass-control px-2 py-1.5 !bg-indigo-600 hover:!bg-indigo-700 text-white font-bold text-[11px] shrink-0 cursor-pointer" title="Load &amp; jump to the selected project's passage and thought-flow diagram">
                             Open
+                        </button>
+                        <button type="button" onclick="renameCurrentProject('projectSelect')" class="glass-control px-2 py-1.5 text-amber-700 dark:text-amber-300 font-bold text-[11px] shrink-0 cursor-pointer" title="Rename the selected project">
+                            <i class="fa-solid fa-pen"></i>
                         </button>
                     </div>
                     <div class="flex items-center gap-1">
@@ -1960,9 +2327,15 @@
                             <span id="settingsProjectsCountBadge" class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">1 project saved</span>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <select id="settingsProjectSelect" onchange="switchProjectFromSettings(this.value)" class="glass-control flex-1 min-w-[180px] px-3 py-1.5 text-xs font-semibold text-gray-800 dark:text-gray-100 outline-none cursor-pointer">
-                                <option value="lexflow_default">Default Scratchpad</option>
-                            </select>
+                            <div class="flex items-center gap-1.5 flex-1 min-w-[200px]">
+                                <select id="settingsProjectSelect" onchange="switchProjectFromSettings(this.value)" class="glass-control flex-1 min-w-0 px-3 py-1.5 text-xs font-semibold text-gray-800 dark:text-gray-100 outline-none cursor-pointer">
+                                    <option value="lexflow_default">Default Scratchpad</option>
+                                </select>
+                                <button type="button" onclick="renameCurrentProject('settingsProjectSelect')" class="glass-control px-2.5 py-1.5 text-amber-700 dark:text-amber-300 hover:!bg-amber-600 hover:text-white font-bold text-xs shrink-0 cursor-pointer flex items-center space-x-1" title="Rename the selected project">
+                                    <i class="fa-solid fa-pen text-[10px]"></i>
+                                    <span>Rename</span>
+                                </button>
+                            </div>
                             <input id="settingsNewProjectNameInput" type="text" placeholder="New project name (e.g. James Imperatives)..." class="select-text glass-control flex-1 min-w-[200px] px-3 py-1.5 text-xs text-gray-900 dark:text-white outline-none" onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveCurrentAsNewProject('settingsNewProjectNameInput'); }">
                             <button type="button" onclick="saveCurrentAsNewProject('settingsNewProjectNameInput')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition cursor-pointer flex items-center space-x-1">
                                 <i class="fa-solid fa-plus text-[10px]"></i>
@@ -14124,6 +14497,47 @@ function showContextMenu(x, y) {
             }
         }
 
+        function renameCurrentProject(selectElementId = 'settingsProjectSelect') {
+            const selEl = document.getElementById(selectElementId) || projectSelect;
+            const targetKey = (selEl && selEl.value) ? selEl.value : currentProjectKey;
+            if (!targetKey || targetKey === 'lexflow_default') {
+                alert('The Default Scratchpad cannot be renamed. Select one of your saved projects (or save a new project first) to rename it.');
+                return;
+            }
+            const catalog = getProjectsCatalog();
+            const oldTitle = catalog[targetKey] || targetKey;
+            const entered = prompt('Enter a new title for this project:', oldTitle);
+            if (entered === null) return;
+            const newTitle = entered.trim();
+            if (!newTitle || newTitle === oldTitle) return;
+
+            markExplicitUserModification();
+            catalog[targetKey] = newTitle;
+            try { localStorage.setItem('lexflow_catalog', JSON.stringify(catalog)); } catch (e) {}
+
+            if (lexFlowSqlDb && lexFlowSqlEngineReady) {
+                try {
+                    lexFlowSqlDb.run(
+                        `UPDATE lexflow_projects SET project_title = ?, updated_at = ? WHERE project_key = ?`,
+                        [newTitle, Date.now(), targetKey]
+                    );
+                } catch (e) {}
+            }
+
+            populateProjectsMenu();
+            if (projectSelect) projectSelect.value = currentProjectKey;
+            const settingsSel = document.getElementById('settingsProjectSelect');
+            if (settingsSel) settingsSel.value = currentProjectKey;
+
+            saveUniversalProfileState({ forceLiveSave: true });
+            showSettingsSyncStatus(`Renamed "${oldTitle}" → "${newTitle}" and synced!`);
+            if (globalSaveStatus) {
+                globalSaveStatus.textContent = `Renamed to "${newTitle}"`;
+                setTimeout(() => { globalSaveStatus.textContent = 'Auto-saved'; }, 2400);
+            }
+        }
+        window.renameCurrentProject = renameCurrentProject;
+
         function deleteCurrentProject() {
             const delLabel = document.getElementById('deleteProjectBtnLabel');
             if (!delLabel || delLabel.dataset.confirming !== 'true') {
@@ -25141,7 +25555,7 @@ function showContextMenu(x, y) {
 
         document.querySelectorAll('button, input, label, option, a, [role="button"], [role="switch"], [role="menuitem"]').forEach((el) => {
             if (ed && (el === ed || ed.contains(el))) return;
-            if (el.closest('#lfFlowModalOverlay')) return;
+            if (el.closest('#lfFlowModalOverlay, #lfNtSyntaxSplitOverlay, #lfPowerQuickBar, #lfQuickNtSplitToolbarBtn, #sidebarNtSyntaxSplitBtn, #lfDockNtSyntaxSplitBtn')) return;
             const txt = (el.textContent || '').trim();
             if (attrMatches(el) || (txt.length > 0 && txt.length <= 140 && AUTO_SPLIT_RE.test(txt))) {
                 if (el.tagName === 'INPUT' && (el.type === 'checkbox' || el.type === 'radio')) {
@@ -25158,7 +25572,7 @@ function showContextMenu(x, y) {
 
         document.querySelectorAll('span, p, div, li, dt, h4, h5').forEach((el) => {
             if (ed && (el === ed || ed.contains(el))) return;
-            if (el.closest('#lfFlowModalOverlay')) return;
+            if (el.closest('#lfFlowModalOverlay, #lfNtSyntaxSplitOverlay, #lfPowerQuickBar, #lfQuickNtSplitToolbarBtn, #sidebarNtSyntaxSplitBtn, #lfDockNtSyntaxSplitBtn')) return;
             if (el.children.length > 2) return;
             const txt = (el.textContent || '').trim();
             if (!txt || txt.length > 140 || !AUTO_SPLIT_RE.test(txt)) return;
@@ -31873,23 +32287,39 @@ function showContextMenu(x, y) {
         throw new Error(`Unsupported ZIP method: ${chosen.method}`);
     }
 
-    async function fetchRepoTextFile(relPath) {
-        const urls = [RAW_BASE + relPath, CDN_BASE + relPath];
+    async function fetchRepoTextFile(relPathOrList) {
+        const baseCandidates = Array.isArray(relPathOrList) ? relPathOrList.filter(Boolean) : [relPathOrList].filter(Boolean);
+        const candidates = [];
+        const addCand = (p) => { if (p && !candidates.includes(p)) candidates.push(p); };
+        baseCandidates.forEach((p) => {
+            addCand(p);
+            if (/\.csv\.zip$/i.test(p)) addCand(p.replace(/\.zip$/i, ''));
+            else if (/\.csv$/i.test(p)) addCand(p + '.zip');
+            else if (/\.tsv\.zip$/i.test(p)) addCand(p.replace(/\.zip$/i, ''));
+            else if (/\.tsv$/i.test(p)) addCand(p + '.zip');
+        });
         let lastErr = null;
-        for (let i = 0; i < urls.length; i++) {
-            try {
-                const res = await fetch(urls[i]);
-                if (!res.ok) throw new Error(`HTTP ${res.status} (${relPath})`);
-                if (/\.zip$/i.test(relPath)) {
+        for (let c = 0; c < candidates.length; c++) {
+            const relPath = candidates[c];
+            const encodedRel = relPath.split('/').map((seg) => encodeURIComponent(seg)).join('/');
+            const urls = [CDN_BASE + encodedRel, RAW_BASE + encodedRel];
+            for (let i = 0; i < urls.length; i++) {
+                try {
+                    const res = await fetch(urls[i]);
+                    if (!res.ok) throw new Error(`HTTP ${res.status} (${relPath})`);
                     const buf = await res.arrayBuffer();
-                    return await unzipTextFromBuffer(buf);
+                    const bytes = new Uint8Array(buf);
+                    const isZip = /\.zip$/i.test(relPath) || (bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b);
+                    if (isZip) {
+                        return await unzipTextFromBuffer(buf);
+                    }
+                    return new TextDecoder('utf-8').decode(bytes);
+                } catch (err) {
+                    lastErr = err;
                 }
-                return await res.text();
-            } catch (err) {
-                lastErr = err;
             }
         }
-        throw lastErr || new Error(`Failed to fetch ${relPath}`);
+        throw lastErr || new Error(`Failed to fetch ${candidates[0] || 'file'}`);
     }
 
     // --- 3. <GRK> XML TAG EXTRACTOR + UNIVERSAL CSV/TSV PARSER ---
@@ -32300,35 +32730,102 @@ function showContextMenu(x, y) {
     }
 
     // --- 6. GITHUB REPO DISCOVERY & ASSEMBLER ---
+    async function fetchRepoPathList() {
+        // 1. Try jsDelivr package tree API first (no 60/hr GitHub anonymous rate limit, works seamlessly on file:// & web)
+        try {
+            const jRes = await fetch(`https://data.jsdelivr.com/v1/packages/gh/${REPO_OWNER}/${REPO_NAME}@master?structure=flat`);
+            if (jRes.ok) {
+                const jJson = await jRes.json();
+                const list = (jJson.files || []).map((f) => String(f.name || '').replace(/^\/+/, '')).filter(Boolean);
+                if (list.length > 0) return list;
+            }
+        } catch (e) {}
+        // 2. Fallback to GitHub Git Trees API
+        try {
+            const gRes = await fetch(TREE_API_URL);
+            if (gRes.ok) {
+                const gJson = await gRes.json();
+                const list = (gJson.tree || []).filter((item) => item.type === 'blob').map((item) => item.path).filter(Boolean);
+                if (list.length > 0) return list;
+            }
+        } catch (e) {}
+        return [];
+    }
+
     async function discoverRepoFiles() {
         const found = {
-            versification: '12-Marvel.Bible/00-versification_original.csv',
+            versification: [
+                '12-Marvel.Bible/00-versification_original.csv',
+                '12-Marvel.Bible/00-versification_original.csv.zip',
+                '08_versification/08_versification.csv'
+            ],
             fallbackVersification: [],
-            text: '12-Marvel.Bible/01-text_accented.csv.zip',
-            lexemes: '12-Marvel.Bible/09-lexemes.csv',
-            gloss: '12-Marvel.Bible/06-gloss.csv',
+            text: [
+                '12-Marvel.Bible/01-text_accented.csv',
+                '12-Marvel.Bible/01-text_accented.csv.zip',
+                '01_wordlist_unicode/text_accented.csv',
+                '01_wordlist_unicode/LXX-Rahlfs-1935_accented.csv'
+            ],
+            lexemes: [
+                '12-Marvel.Bible/09-lexemes.csv',
+                '12-Marvel.Bible/09-lexemes.csv.zip',
+                '02_lexemes/lexemes.csv'
+            ],
+            gloss: [
+                '12-Marvel.Bible/06-gloss.csv',
+                '12-Marvel.Bible/06-gloss.csv.zip',
+                '06_English_gloss/gloss.csv'
+            ],
             morph: null, morphDesc: null, strongs: null, translit: null
         };
         try {
-            const res = await fetch(TREE_API_URL);
-            if (!res.ok) return found;
-            const json = await res.json();
-            const paths = (json.tree || [])
-                .filter((item) => item.type === 'blob')
-                .map((item) => item.path)
-                .filter((p) => /\.(csv|tsv|txt|zip)$/i.test(p) && !/readme|backup|license|declaration|\.py$/i.test(p));
-            const inDir = (prefix) => paths.filter((p) => p.startsWith(prefix));
+            const rawPaths = await fetchRepoPathList();
+            const paths = rawPaths.filter((p) => /\.(csv|tsv|txt|zip)$/i.test(p) && !/readme|backup|license|declaration|\.py$/i.test(p));
+            if (!paths.length) return found;
+
+            const inDir = (prefix) => paths.filter((p) => p.toLowerCase().startsWith(prefix.toLowerCase()));
             const pickBest = (prefix, preferRe) => {
                 const list = inDir(prefix);
                 if (!list.length) return null;
                 if (preferRe) { const hit = list.find((p) => preferRe.test(p)); if (hit) return hit; }
                 return list.find((p) => /\.(csv|tsv|zip)$/i.test(p)) || list[0];
             };
-            found.fallbackVersification = inDir('08_versification/');
-            found.morph = pickBest('03a_morphology_with_JTauber_patches/', /morph|patch|csv|zip/i);
+            const pickMarvel = (re) => inDir('12-Marvel.Bible/').find((p) => re.test(p)) || null;
+
+            const discoveredText = [
+                pickMarvel(/01.*accented|text.*accented/i),
+                pickMarvel(/accented/i),
+                pickMarvel(/^12-Marvel\.Bible\/01/i),
+                pickBest('01_wordlist_unicode/', /accented/i),
+                pickBest('01_wordlist_unicode/', /csv|tsv|zip/i),
+                paths.find((p) => /accented.*\.(csv|tsv|zip)$/i.test(p))
+            ].filter(Boolean);
+            if (discoveredText.length) found.text = [...new Set([...discoveredText, ...found.text])];
+
+            const discoveredVers = [
+                pickMarvel(/00.*versif|versif/i),
+                ...inDir('08_versification/')
+            ].filter(Boolean);
+            if (discoveredVers.length) found.versification = [...new Set([...discoveredVers, ...found.versification])];
+
+            const discoveredLex = [
+                pickMarvel(/09.*lexem|lexem/i),
+                pickBest('02_lexemes/', /lex|csv|tsv|zip/i),
+                pickBest('09a_LXX_lexicon/', /lex|csv|tsv|zip/i)
+            ].filter(Boolean);
+            if (discoveredLex.length) found.lexemes = [...new Set([...discoveredLex, ...found.lexemes])];
+
+            const discoveredGloss = [
+                pickMarvel(/06.*gloss|gloss/i),
+                pickBest('06_English_gloss/', /gloss|csv|tsv|zip/i)
+            ].filter(Boolean);
+            if (discoveredGloss.length) found.gloss = [...new Set([...discoveredGloss, ...found.gloss])];
+
+            found.fallbackVersification = [...new Set([...inDir('08_versification/'), ...inDir('12-Marvel.Bible/').filter((p) => /versif/i.test(p))])];
+            found.morph = pickBest('03a_morphology_with_JTauber_patches/', /morph|patch|csv|zip/i) || pickMarvel(/morph/i);
             found.morphDesc = pickBest('03b_descriptions_on_morphology_codes/', /desc|morph|csv|txt/i);
-            found.strongs = pickBest('07_StrongNumber/', /strong|csv|txt|zip/i);
-            found.translit = pickBest('04_SBL_transliteration/', /translit|sbl|csv|txt|zip/i);
+            found.strongs = pickBest('07_StrongNumber/', /strong|csv|txt|zip/i) || pickMarvel(/strong/i);
+            found.translit = pickBest('04_SBL_transliteration/', /translit|sbl|csv|txt|zip/i) || pickMarvel(/translit/i);
         } catch (e) {}
         return found;
     }
@@ -39169,7 +39666,7 @@ function showContextMenu(x, y) {
 	<script src="./js/lexflow-fix.js"></script>
 	<script src="./js/lexflow-church-fathers.js?v=3"></script>
 	<script src="./js/lexflow-bible-maps.js?v=3"></script>
-	<script src="./js/lexflow-power-suite.js?v=9"></script>
+	<script src="./js/lexflow-power-suite.js?v=10"></script>
 	<script src="./js/lexflow-liturgical-plan.js?v=3"></script>
 	<script src="./js/lexflow-luther-insights.js?v=4"></script>
 
