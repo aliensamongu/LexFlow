@@ -1688,7 +1688,7 @@
             ntSplitBtn.style.display = 'inline-flex';
             ntSplitBtn.style.opacity = bNum >= 40 ? '1' : '0.68';
             ntSplitBtn.title = bNum >= 40
-                ? 'Auto-split & subordinate New Testament clauses using MACULA Greek syntax trees (Editable + Undoable)'
+                ? 'Split & subordinate New Testament clauses using MACULA Greek syntax trees (Editable + Undoable)'
                 : 'NT Syntax Split (for Matthew–Revelation; click to open or switch to an NT passage)';
         }
 
@@ -1772,7 +1772,7 @@
                     <button type="button" id="lfQuickVerseWbToolbarBtn" class="glass-control inline-flex items-center space-x-1.5 cursor-pointer px-2.5 py-1 text-indigo-700 dark:text-indigo-300 font-bold text-xs" title="Open 6-Version Verse Diff &amp; Treasury of Scripture Knowledge (TSK) Cross-References">
                         <i class="fa-solid fa-code-compare text-indigo-500"></i><span>Compare &amp; TSK</span>
                     </button>
-                    <button type="button" id="lfQuickNtSplitToolbarBtn" class="glass-control inline-flex items-center space-x-1.5 cursor-pointer px-2.5 py-1 text-emerald-700 dark:text-emerald-300 font-bold text-xs" title="Auto-split &amp; subordinate New Testament clauses using MACULA Greek syntax trees (Editable + Undoable)">
+                    <button type="button" id="lfQuickNtSplitToolbarBtn" class="glass-control inline-flex items-center space-x-1.5 cursor-pointer px-2.5 py-1 text-emerald-700 dark:text-emerald-300 font-bold text-xs" title="Split &amp; subordinate New Testament clauses using MACULA Greek syntax trees (Editable + Undoable)">
                         <i class="fa-solid fa-diagram-next text-emerald-500"></i><span>NT Syntax Split</span>
                     </button>
                 </div>
@@ -1912,7 +1912,7 @@
                 ntSide.type = 'button';
                 ntSide.id = 'sidebarNtSyntaxSplitBtn';
                 ntSide.className = 'glass-control w-full text-emerald-700 dark:text-emerald-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between cursor-pointer';
-                ntSide.title = 'Auto-split & subordinate New Testament clauses using MACULA Greek syntax trees';
+                ntSide.title = 'Split & subordinate New Testament clauses using MACULA Greek syntax trees';
                 ntSide.innerHTML = '<span class="flex items-center space-x-2.5"><i class="fa-solid fa-diagram-next text-emerald-500 w-4 text-center"></i><span>NT Syntax Split</span></span><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">NT</span>';
                 ntSide.addEventListener('click', () => openNtSyntaxSplitModal());
                 wSide.parentNode.insertBefore(ntSide, wSide.nextSibling);
@@ -3858,7 +3858,7 @@
             btn.type = 'button';
             btn.id = 'lfQuickNtSplitToolbarBtn';
             btn.className = 'glass-control inline-flex items-center space-x-1.5 cursor-pointer px-2.5 py-1 text-emerald-700 dark:text-emerald-300 font-bold text-xs';
-            btn.title = 'Auto-split & subordinate New Testament clauses using MACULA Greek syntax trees (Editable + Undoable)';
+            btn.title = 'Split & subordinate New Testament clauses using MACULA Greek syntax trees (Editable + Undoable)';
             btn.innerHTML = '<i class="fa-solid fa-diagram-next text-emerald-500"></i><span>NT Syntax Split</span>';
             btn.addEventListener('click', (e) => {
                 e.preventDefault();
@@ -3923,7 +3923,7 @@
             btn.className = cantBtn.className;
             btn.style.cssText = cantBtn.style.cssText;
             btn.textContent = 'NT Syntax Split';
-            btn.title = 'Auto-split & subordinate New Testament clauses using MACULA Greek syntax trees';
+            btn.title = 'Split & subordinate New Testament clauses using MACULA Greek syntax trees';
             btn.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -4019,7 +4019,9 @@
             let swReady = false;
             try {
                 if ('caches' in window) {
-                    const c = await caches.open('lexflow-shell-v1');
+                    const names = await caches.keys();
+                    const shellName = names.find((n) => n.startsWith('lexflow-shell-')) || 'lexflow-shell-v2';
+                    const c = await caches.open(shellName);
                     const keys = await c.keys();
                     swReady = keys.length >= 4;
                 }
