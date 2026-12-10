@@ -686,12 +686,27 @@
        FEATURE 2: 6-VERSION VERSE DIFF + TSK CROSS-REFERENCES WORKBENCH
        ========================================================================= */
     const COMPARE_VERSIONS = [
-        { slug: 'BSB', name: 'Berean Standard Bible', badge: '#0284c7' },
-        { slug: 'KJV', name: 'King James Version', badge: '#b45309' },
-        { slug: 'WEB', name: 'World English Bible', badge: '#059669' },
-        { slug: 'ASV', name: 'American Standard Version', badge: '#7c3aed' },
-        { slug: 'YLT', name: "Young's Literal Translation", badge: '#db2777' },
-        { slug: 'EMTV', name: 'English Majority Text (NT)', badge: '#4f46e5' }
+        { slug: 'BSB',  name: 'Berean Standard Bible (PD)',          badge: '#0284c7', helloId: 'BSB' },
+        { slug: 'ULT',  name: 'unfoldingWord Literal Text (CC BY-SA)', badge: '#0d9488', helloId: 'eng_ulb' },
+        { slug: 'MSB',  name: 'Majority Standard Bible (PD)',        badge: '#0369a1', helloId: 'eng_msb' },
+        { slug: 'LSV',  name: 'Literal Standard Version (CC BY-SA)', badge: '#059669', helloId: 'eng_lsv' },
+        { slug: 'FBV',  name: 'Free Bible Version (CC BY-SA)',       badge: '#0f766e', helloId: 'eng_fbv' },
+        { slug: 'NET',  name: 'NET Bible® (Non-Commercial)',         badge: '#d97706', helloId: 'eng_net' },
+        { slug: 'LEB',  name: 'Lexham English Bible (Non-Comm.)',    badge: '#4f46e5', helloId: '' },
+        { slug: 'WEB',  name: 'World English Bible (PD)',            badge: '#10b981', helloId: 'eng_web' },
+        { slug: 'KJV',  name: 'King James Version (PD)',             badge: '#b45309', helloId: 'eng_kjv' },
+        { slug: 'ASV',  name: 'American Standard Version (PD)',      badge: '#7c3aed', helloId: 'eng_asv' },
+        { slug: 'YLT',  name: "Young's Literal Translation (PD)",    badge: '#db2777', helloId: '' },
+        { slug: 'EMTV', name: 'English Majority Text (NT)',          badge: '#6366f1', helloId: '' }
+    ];
+    const USFM_BOOK_IDS_BY_NUM = [
+        '', 'GEN','EXO','LEV','NUM','DEU','JOS','JDG','RUT','1SA','2SA',
+        '1KI','2KI','1CH','2CH','EZR','NEH','EST','JOB','PSA','PRO',
+        'ECC','SNG','ISA','JER','LAM','EZK','DAN','HOS','JOL','AMO',
+        'OBA','JON','MIC','NAM','HAB','ZEP','HAG','ZEC','MAL',
+        'MAT','MRK','LUK','JHN','ACT','ROM','1CO','2CO','GAL','EPH',
+        'PHP','COL','1TH','2TH','1TI','2TI','TIT','PHM','HEB','JAS',
+        '1PE','2PE','1JN','2JN','3JN','JUD','REV'
     ];
     const chapVersionCache = new Map(); // "SLUG_b_c" -> Map(verseNum -> text)
     const wbState = {
@@ -755,23 +770,49 @@
             }
         } catch (e) {}
 
-        // Fast single-chapter Bolls API fetch
-        try {
-            const res = await fetch(`https://bolls.life/get-text/${slug}/${bookNum}/${chapNum}/`);
-            if (res.ok) {
+        const meta = COMPARE_VERSIONS.find((v) => v.slug === slug);
+        const usfmCode = USFM_BOOK_IDS_BY_NUM[bookNum] || '';
+        const fetchHelloChapter = async () => {
+            if (!meta || !meta.helloId || !usfmCode) return null;
+            try {
+                const res = await fetch(`https://bible.helloao.org/api/${meta.helloId}/${usfmCode}/${chapNum}.simple.json`);
+                if (!res.ok) return null;
                 const data = await res.json();
-                if (Array.isArray(data) && data.length > 0) {
-                    const m = new Map();
-                    data.forEach((r) => {
-                        const v = parseInt(r.verse, 10);
-                        const txt = cleanRemoteCompareText(r.text, slug);
-                        if (v && txt) m.set(v, txt);
-                    });
-                    chapVersionCache.set(key, m);
-                    return m;
-                }
-            }
-        } catch (e) {}
+                const items = (data && data.chapter && Array.isArray(data.chapter.content)) ? data.chapter.content : [];
+                const m = new Map();
+                items.forEach((it) => {
+                    if (it && it.type === 'verse' && it.number && typeof it.text === 'string') {
+                        const txt = it.text.replace(/\s+/g, ' ').trim();
+                        if (txt) m.set(parseInt(it.number, 10), txt);
+                    }
+                });
+                return m.size > 0 ? m : null;
+            } catch (e) { return null; }
+        };
+        const fetchBollsChapter = async () => {
+            if (slug === 'ULT' || slug === 'FBV') return null;
+            try {
+                const res = await fetch(`https://bolls.life/get-text/${slug}/${bookNum}/${chapNum}/`);
+                if (!res.ok) return null;
+                const data = await res.json();
+                if (!Array.isArray(data) || data.length === 0) return null;
+                const m = new Map();
+                data.forEach((r) => {
+                    const v = parseInt(r.verse, 10);
+                    const txt = cleanRemoteCompareText(r.text, slug);
+                    if (v && txt) m.set(v, txt);
+                });
+                return m.size > 0 ? m : null;
+            } catch (e) { return null; }
+        };
+
+        const preferHello = ['ULT', 'MSB', 'LSV', 'FBV'].includes(slug);
+        let m = preferHello ? await fetchHelloChapter() : await fetchBollsChapter();
+        if (!m) m = preferHello ? await fetchBollsChapter() : await fetchHelloChapter();
+        if (m && m.size > 0) {
+            chapVersionCache.set(key, m);
+            return m;
+        }
         return null;
     }
 
@@ -854,10 +895,10 @@
                         </div>
                         <div>
                             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                                <strong style="font-size:15px;">Verse Workbench · 6-Version Diff &amp; TSK</strong>
+                                <strong style="font-size:15px;">Verse Workbench · Multi-Version Diff &amp; TSK</strong>
                                 <span id="lfWbRefBadge" style="padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:#e0e7ff;color:#3730a3;">Genesis 1:1</span>
                             </div>
-                            <div style="font-size:11px;opacity:0.74;">Compare 6 English translations against Original Greek/Hebrew tokens &amp; Treasury of Scripture Knowledge cross-references</div>
+                            <div style="font-size:11px;opacity:0.74;">Compare open &amp; non-commercial English translations against Original Greek/Hebrew tokens &amp; Treasury of Scripture Knowledge cross-references</div>
                         </div>
                     </div>
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -883,7 +924,7 @@
                     <div class="lf-wb-grid">
                         <div class="lf-ps-card" style="display:flex;flex-direction:column;gap:8px;">
                             <div style="display:flex;align-items:center;justify-content:space-between;">
-                                <strong style="font-size:12.5px;"><i class="fa-solid fa-layer-group" style="color:#0284c7;margin-right:5px;"></i>6-Version Translation Diff</strong>
+                                <strong style="font-size:12.5px;"><i class="fa-solid fa-layer-group" style="color:#0284c7;margin-right:5px;"></i>Multi-Version Translation Diff</strong>
                                 <span style="font-size:10.5px;opacity:0.7;">Highlighted words diverge from majority wording</span>
                             </div>
                             <div id="lfWbVersionsList" style="display:flex;flex-direction:column;gap:8px;"></div>
@@ -903,7 +944,7 @@
                     <div>
                         <strong>Credits:</strong>
                         Cross-References via <a href="https://www.openbible.info/labs/cross-references/" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;text-decoration:underline;font-weight:600;">OpenBible.info / Treasury of Scripture Knowledge</a> (CC BY 4.0 · hosted via <a href="https://github.com/scrollmapper/bible_databases" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;text-decoration:underline;">Scrollmapper</a>) &bull;
-                        Translations: BSB, KJV, WEB, ASV, YLT (Public Domain via Bolls.life) &amp; EMTV
+                        Translations: BSB/MSB/WEB/KJV/ASV/YLT (PD), ULT/LSV/FBV (CC BY-SA), <a href="https://netbible.org" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;text-decoration:underline;">NET</a> (&copy; Biblical Studies Press), <a href="https://www.lexhamenglishbible.com" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;text-decoration:underline;">LEB</a> (&copy; Logos) &amp; EMTV
                     </div>
                     <button type="button" id="lfWbAddNoteBtn" class="lf-ps-pill" style="font-size:11px;" title="Add this verse study to Clause Notes for the active passage range">
                         <i class="fa-solid fa-note-sticky" style="color:#d97706;"></i>Add to Clause Notes
@@ -990,7 +1031,7 @@
                 : 'Original Greek (SRGNT / MorphGNT — Click any word for Thayer\'s)';
         }
         if (origSlot) origSlot.innerHTML = '<span style="font-size:11.5px;opacity:0.7;"><i class="fa-solid fa-spinner fa-spin"></i> Loading original tokens…</span>';
-        if (verSlot) verSlot.innerHTML = '<span style="font-size:11.5px;opacity:0.7;"><i class="fa-solid fa-spinner fa-spin"></i> Loading 6 public-domain translations…</span>';
+        if (verSlot) verSlot.innerHTML = '<span style="font-size:11.5px;opacity:0.7;"><i class="fa-solid fa-spinner fa-spin"></i> Loading open &amp; non-commercial translations…</span>';
         if (tskSlot) tskSlot.innerHTML = '<span style="font-size:11.5px;opacity:0.7;"><i class="fa-solid fa-spinner fa-spin"></i> Loading Treasury of Scripture Knowledge…</span>';
 
         const reqToken = `${bookNum}_${chapter}_${verse}_${Date.now()}`;
