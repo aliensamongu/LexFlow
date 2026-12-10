@@ -1553,6 +1553,212 @@
             color: #e2e8f0 !important;
         }
 
+        /* Custom Drag-and-Drop Preferred Bible Dropdown */
+        #lfBiblePickerBtn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            max-width: 280px;
+            min-width: 175px;
+            padding: 5px 10px;
+            font-size: 11px;
+            font-weight: 700;
+            text-align: left;
+            cursor: pointer;
+            user-select: none;
+        }
+        #lfBiblePickerBtnLabel {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+        #lfBiblePickerMenu {
+            position: fixed;
+            z-index: 2147483594;
+            width: min(430px, 94vw);
+            max-height: min(520px, 76vh);
+            display: none;
+            flex-direction: column;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.97);
+            backdrop-filter: blur(22px) saturate(180%);
+            -webkit-backdrop-filter: blur(22px) saturate(180%);
+            border: 1.5px solid rgba(99, 102, 241, 0.38);
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            user-select: none;
+        }
+        #lfBiblePickerMenu.open { display: flex; }
+        html.dark #lfBiblePickerMenu {
+            background: rgba(15, 23, 42, 0.97);
+            border-color: rgba(129, 140, 248, 0.42);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+            color: #e2e8f0;
+        }
+        .lf-bp-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 12px;
+            background: rgba(238, 242, 255, 0.85);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+            font-size: 11px;
+            color: #475569;
+            flex-shrink: 0;
+        }
+        html.dark .lf-bp-head {
+            background: rgba(30, 41, 59, 0.92);
+            border-bottom-color: #334155;
+            color: #cbd5e1;
+        }
+        .lf-bp-list {
+            flex: 1 1 auto;
+            overflow-y: auto;
+            padding: 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .lf-bp-item {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 9px;
+            border-radius: 9px;
+            border: 1px solid transparent;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            color: #1e293b;
+            background: transparent;
+            transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.12s ease;
+        }
+        html.dark .lf-bp-item { color: #e2e8f0; }
+        .lf-bp-item:hover {
+            background: rgba(99, 102, 241, 0.10);
+            border-color: rgba(99, 102, 241, 0.28);
+        }
+        html.dark .lf-bp-item:hover {
+            background: rgba(99, 102, 241, 0.18);
+            border-color: rgba(129, 140, 248, 0.35);
+        }
+        .lf-bp-item.is-active {
+            background: linear-gradient(135deg, rgba(79, 70, 229, 0.14), rgba(14, 165, 233, 0.12));
+            border-color: rgba(79, 70, 229, 0.45);
+            color: #312e81;
+        }
+        html.dark .lf-bp-item.is-active {
+            background: linear-gradient(135deg, rgba(79, 70, 229, 0.36), rgba(14, 165, 233, 0.22));
+            border-color: #818cf8;
+            color: #ffffff;
+        }
+        .lf-bp-item.is-preferred {
+            border-color: rgba(245, 158, 11, 0.45);
+        }
+        .lf-bp-item.is-dragging {
+            opacity: 0.42;
+            background: rgba(99, 102, 241, 0.16);
+        }
+        .lf-bp-item.drop-above {
+            box-shadow: 0 -2.5px 0 0 #4f46e5;
+        }
+        .lf-bp-item.drop-below {
+            box-shadow: 0 2.5px 0 0 #4f46e5;
+        }
+        html.dark .lf-bp-item.drop-above {
+            box-shadow: 0 -2.5px 0 0 #38bdf8;
+        }
+        html.dark .lf-bp-item.drop-below {
+            box-shadow: 0 2.5px 0 0 #38bdf8;
+        }
+        .lf-bp-handle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            color: #94a3b8;
+            cursor: grab;
+            flex-shrink: 0;
+            font-size: 12px;
+            touch-action: none;
+            transition: background-color 0.12s, color 0.12s;
+        }
+        .lf-bp-handle:hover {
+            background: rgba(99, 102, 241, 0.16);
+            color: #4f46e5;
+        }
+        html.dark .lf-bp-handle:hover {
+            background: rgba(129, 140, 248, 0.24);
+            color: #c7d2fe;
+        }
+        .lf-bp-handle:active { cursor: grabbing; }
+        .lf-bp-check {
+            width: 14px;
+            text-align: center;
+            font-size: 11px;
+            font-weight: 800;
+            color: #4f46e5;
+            flex-shrink: 0;
+        }
+        html.dark .lf-bp-check { color: #38bdf8; }
+        .lf-bp-text {
+            flex: 1 1 auto;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .lf-bp-pref-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            padding: 2px 7px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #fef3c7, #fde68a);
+            color: #92400e;
+            border: 1px solid #f59e0b;
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+        html.dark .lf-bp-pref-badge {
+            background: linear-gradient(135deg, rgba(217, 119, 6, 0.35), rgba(180, 83, 9, 0.45));
+            color: #fde68a;
+            border-color: #f59e0b;
+        }
+        .lf-bp-star-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 22px;
+            border-radius: 6px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 12px;
+            cursor: pointer;
+            flex-shrink: 0;
+            opacity: 0.48;
+            transition: all 0.12s ease;
+        }
+        .lf-bp-item:hover .lf-bp-star-btn { opacity: 1; }
+        .lf-bp-star-btn:hover {
+            background: rgba(245, 158, 11, 0.18);
+            border-color: rgba(245, 158, 11, 0.55);
+            color: #d97706;
+            transform: scale(1.08);
+        }
+        html.dark .lf-bp-star-btn:hover { color: #fbbf24; }
+
         /* 5. Flowchart & Big Idea Modal Dark Mode */
         html.dark #lfFlowDialog {
             background: #0b1120 !important;
@@ -1589,6 +1795,75 @@
         html.dark #lfFlowDialog .lf-canvas-pane {
             border-right-color: #1e293b !important;
             background: radial-gradient(circle at 1px 1px, #1e293b 1px, transparent 0) 0 0 / 22px 22px, #0b1120 !important;
+        }
+        html.dark #lfFlowDialog .lf-card {
+            background: #111827 !important;
+            border-color: #334155 !important;
+            color: #e2e8f0 !important;
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35) !important;
+        }
+        html.dark #lfFlowDialog .lf-card:hover {
+            border-color: #6366f1 !important;
+        }
+        html.dark #lfFlowDialog .lf-card.is-anchor {
+            border-color: #818cf8 !important;
+            background: linear-gradient(180deg, rgba(67, 56, 202, 0.28) 0%, #111827 55%) !important;
+        }
+        html.dark #lfFlowDialog .lf-card-text { color: #f1f5f9 !important; }
+        html.dark #lfFlowDialog .lf-card.is-anchor .lf-card-text { color: #e0e7ff !important; }
+        html.dark #lfFlowDialog .lf-vbadge {
+            background: rgba(180, 83, 9, 0.35) !important;
+            color: #fde68a !important;
+            border-color: rgba(245, 158, 11, 0.5) !important;
+        }
+        html.dark #lfFlowDialog .lf-collapse-btn,
+        html.dark #lfFlowDialog .lf-code-badge {
+            background: #1e293b !important;
+            color: #cbd5e1 !important;
+            border-color: #334155 !important;
+        }
+        html.dark #lfFlowDialog .lf-attach-badge {
+            background: rgba(99, 102, 241, 0.2) !important;
+            color: #c7d2fe !important;
+            border-color: #6366f1 !important;
+        }
+        html.dark #lfFlowDialog .lf-parallel-badge {
+            background: rgba(16, 185, 129, 0.2) !important;
+            color: #6ee7b7 !important;
+            border-color: #10b981 !important;
+        }
+        html.dark #lfFlowDialog .lf-builder-pane,
+        html.dark #lfFlowDialog .lf-overview-pane {
+            background: #0f172a !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfFlowDialog #lfBuilderTitle { color: #c7d2fe !important; }
+        html.dark #lfFlowDialog .lf-field-card,
+        html.dark #lfFlowDialog .lf-overview-card {
+            background: #111827 !important;
+            border-color: #273449 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfFlowDialog .lf-field-card.lf-hom-highlight {
+            background: linear-gradient(135deg, rgba(49, 46, 129, 0.36) 0%, #111827 100%) !important;
+            border-color: #4f46e5 !important;
+        }
+        html.dark #lfFlowDialog .lf-field-label { color: #a5b4fc !important; }
+        html.dark #lfFlowDialog .lf-field-hint,
+        html.dark #lfFlowDialog .lf-sub-row label { color: #94a3b8 !important; }
+        html.dark #lfFlowDialog .lf-input,
+        html.dark #lfFlowDialog .lf-textarea,
+        html.dark #lfFlowDialog .lf-point-row {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+            color: #f8fafc !important;
+        }
+        html.dark #lfFlowDialog .lf-input::placeholder,
+        html.dark #lfFlowDialog .lf-textarea::placeholder { color: #64748b !important; }
+        html.dark #lfFlowDialog .lf-icon-btn {
+            background: #0f172a !important;
+            border-color: #334155 !important;
+            color: #cbd5e1 !important;
         }
     </style>
 </head>
@@ -1627,7 +1902,7 @@
                     <i class="fa-solid fa-xmark"></i>
                 </button>
                 <div class="h-4 w-px bg-gray-300/70 dark:bg-zinc-600/70"></div>
-               <select id="otVersionSelect" onchange="changeBibleCorpusSelection(this.value)" class="glass-control text-[11px] font-bold text-sky-700 dark:text-sky-300 px-2.5 py-1.5 rounded-lg outline-none cursor-pointer" title="Choose Full Bible Text (66 Books OT &amp; NT)">
+               <select id="otVersionSelect" onchange="changeBibleCorpusSelection(this.value)" class="hidden" aria-hidden="true" tabindex="-1">
                     <option value="BSB">BSB — Berean Standard Bible (Public Domain)</option>
                     <option value="ULT">ULT — unfoldingWord Literal Text (SRGNT/UHB Aligned · CC BY-SA)</option>
                     <option value="MSB">MSB — Majority Standard Bible (Public Domain)</option>
@@ -1642,6 +1917,11 @@
                     <option value="EMTV">EMTV — English Majority Text NT (+ BSB OT)</option>
                     <option value="SRGNT">SRGNT / WLC — Original Greek NT &amp; Hebrew OT</option>
                 </select>
+                <button type="button" id="lfBiblePickerBtn" onclick="togglePreferredBiblePickerMenu(event)" class="glass-control text-sky-700 dark:text-sky-300" title="Choose Bible version · Drag ⋮⋮ to top to set your Preferred Bible (syncs across devices)">
+                    <span id="lfBiblePickerBtnStar" class="text-amber-500 text-[11px] shrink-0" title="Preferred Bible">★</span>
+                    <span id="lfBiblePickerBtnLabel">BSB — Berean Standard Bible (Public Domain)</span>
+                    <i class="fa-solid fa-chevron-down text-[9px] opacity-70 shrink-0"></i>
+                </button>
                 <button type="button" id="btnLoadSelectedText" onclick="loadSelectedTextFromMenu()" class="text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3.5 py-1.5 rounded-lg transition shadow-sm cursor-pointer flex items-center space-x-1.5" title="Load the selected Bible translation or Original Language text into the workspace">
                     <i class="fa-solid fa-book-open text-[10px]"></i>
                     <span>Load Text</span>
@@ -3538,7 +3818,7 @@
                             </div>
                             <div class="flex items-center gap-1 shrink-0">
                                 <a href="https://github.com/morphgnt/sblgnt/blob/master/README.md" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300 font-bold hover:bg-purple-600 hover:text-white transition" title="MorphGNT License Notice">MorphGNT License &nearr;</a>
-                                <a href="https://sblgnt.com/license/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-purple-50 dark:bg-zinc-800 text-purple-800 dark:text-purple-300 font-bold hover:bg-purple-600 hover:text-white transition" title="Official SBLGNT EULA">SBLGNT EULA &nearr;</a>
+                                <a href="https://github.com/Faithlife/SBLGNT/blob/master/LICENSE" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-purple-50 dark:bg-zinc-800 text-purple-800 dark:text-purple-300 font-bold hover:bg-purple-600 hover:text-white transition" title="Faithlife SBLGNT CC BY 4.0 LICENSE">SBLGNT CC BY 4.0 &nearr;</a>
                             </div>
                         </div>
                         <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
@@ -4130,11 +4410,395 @@
             '51-PHP.usfm','52-COL.usfm','53-1TH.usfm','54-2TH.usfm','55-1TI.usfm','56-2TI.usfm','57-TIT.usfm','58-PHM.usfm','59-HEB.usfm','60-JAS.usfm',
             '61-1PE.usfm','62-2PE.usfm','63-1JN.usfm','64-2JN.usfm','65-3JN.usfm','66-JUD.usfm','67-REV.usfm'
         ];
-        let currentOtVersionSlug = (localStorage.getItem('lexflow_ot_version') || 'BSB').toUpperCase();
-        if (currentOtVersionSlug === 'NKJV' || (!FULL_66_ENGLISH_SLUGS.includes(currentOtVersionSlug) && currentOtVersionSlug !== 'EMTV' && currentOtVersionSlug !== 'SRGNT')) {
-            currentOtVersionSlug = 'BSB';
-            localStorage.setItem('lexflow_ot_version', 'BSB');
+        const BIBLE_VERSION_CATALOG = [
+            { value: 'BSB',   label: 'BSB — Berean Standard Bible (Public Domain)' },
+            { value: 'ULT',   label: 'ULT — unfoldingWord Literal Text (SRGNT/UHB Aligned · CC BY-SA)' },
+            { value: 'MSB',   label: 'MSB — Majority Standard Bible (Public Domain)' },
+            { value: 'LSV',   label: 'LSV — Literal Standard Version (CC BY-SA)' },
+            { value: 'FBV',   label: 'FBV — Free Bible Version (CC BY-SA)' },
+            { value: 'NET',   label: 'NET — NET Bible® (Non-Commercial)' },
+            { value: 'LEB',   label: 'LEB — Lexham English Bible (Non-Commercial)' },
+            { value: 'WEB',   label: 'WEB — World English Bible (Public Domain)' },
+            { value: 'KJV',   label: 'KJV — King James Version (Public Domain)' },
+            { value: 'ASV',   label: 'ASV — American Standard Version (Public Domain)' },
+            { value: 'YLT',   label: "YLT — Young's Literal Translation (Public Domain)" },
+            { value: 'EMTV',  label: 'EMTV — English Majority Text NT (+ BSB OT)' },
+            { value: 'SRGNT', label: 'SRGNT / WLC — Original Greek NT & Hebrew OT' }
+        ];
+        const BIBLE_VERSION_MAP = {};
+        BIBLE_VERSION_CATALOG.forEach(item => { BIBLE_VERSION_MAP[item.value] = item; });
+
+        function normalizeBibleVersionOrder(orderArr) {
+            const seen = new Set();
+            const out = [];
+            if (Array.isArray(orderArr)) {
+                orderArr.forEach(raw => {
+                    const code = String(raw || '').trim().toUpperCase();
+                    if (BIBLE_VERSION_MAP[code] && !seen.has(code)) {
+                        seen.add(code);
+                        out.push(code);
+                    }
+                });
+            }
+            BIBLE_VERSION_CATALOG.forEach(item => {
+                if (!seen.has(item.value)) {
+                    seen.add(item.value);
+                    out.push(item.value);
+                }
+            });
+            return out;
         }
+
+        function loadSavedBibleVersionOrder() {
+            try {
+                const raw = localStorage.getItem('lexflow_bible_version_order_v1');
+                if (raw) return normalizeBibleVersionOrder(JSON.parse(raw));
+            } catch (e) {}
+            return normalizeBibleVersionOrder(null);
+        }
+
+        let bibleVersionOrder = loadSavedBibleVersionOrder();
+        let bibleOrderUpdatedAt = parseInt(localStorage.getItem('lexflow_bible_order_updated_at_v1') || '0', 10) || 0;
+        let hasExplicitSessionBibleSwitch = false;
+
+        function getPreferredBibleVersion() {
+            return (bibleVersionOrder && bibleVersionOrder[0]) || 'BSB';
+        }
+
+        function saveBibleVersionOrderLocal(newOrder, tsOverride = null) {
+            bibleVersionOrder = normalizeBibleVersionOrder(newOrder);
+            if (tsOverride !== null) {
+                bibleOrderUpdatedAt = Number(tsOverride) || Date.now();
+            }
+            try {
+                localStorage.setItem('lexflow_bible_version_order_v1', JSON.stringify(bibleVersionOrder));
+                localStorage.setItem('lexflow_bible_order_updated_at_v1', String(bibleOrderUpdatedAt || 0));
+            } catch (e) {}
+            syncNativeSelectOptionOrder();
+        }
+
+        function syncNativeSelectOptionOrder() {
+            const otSel = document.getElementById('otVersionSelect');
+            if (!otSel) return;
+            const prevVal = otSel.value;
+            otSel.innerHTML = '';
+            bibleVersionOrder.forEach((code, idx) => {
+                const meta = BIBLE_VERSION_MAP[code];
+                if (!meta) return;
+                const opt = document.createElement('option');
+                opt.value = meta.value;
+                opt.textContent = idx === 0 ? `★ ${meta.label}` : meta.label;
+                otSel.appendChild(opt);
+            });
+            if (prevVal && BIBLE_VERSION_MAP[prevVal]) otSel.value = prevVal;
+        }
+
+        const initialPreferred = getPreferredBibleVersion();
+        const storedOtRaw = (localStorage.getItem('lexflow_ot_version') || '').toUpperCase();
+        let currentOtVersionSlug = storedOtRaw || (initialPreferred !== 'SRGNT' ? initialPreferred : 'BSB');
+        if (currentOtVersionSlug === 'NKJV' || (!FULL_66_ENGLISH_SLUGS.includes(currentOtVersionSlug) && currentOtVersionSlug !== 'EMTV' && currentOtVersionSlug !== 'SRGNT')) {
+            currentOtVersionSlug = (initialPreferred !== 'SRGNT' ? initialPreferred : 'BSB');
+            localStorage.setItem('lexflow_ot_version', currentOtVersionSlug);
+        }
+        // If the user's #1 Preferred Bible is SRGNT and they didn't explicitly have another active corpus saved, honor it on boot!
+        if (!localStorage.getItem('lexflow_activeCorpus') && initialPreferred === 'SRGNT') {
+            currentCorpusType = 'srgnt';
+        }
+
+        // Custom Drag-and-Drop Bible Picker Popover Engine
+        let lfBibleDragFromIdx = -1;
+        let lfBibleDragOverIdx = -1;
+        let lfBibleDragOverPos = 'above';
+
+        function ensureBiblePickerMenuDom() {
+            let menu = document.getElementById('lfBiblePickerMenu');
+            if (menu) return menu;
+            menu = document.createElement('div');
+            menu.id = 'lfBiblePickerMenu';
+            menu.setAttribute('role', 'listbox');
+            menu.setAttribute('aria-label', 'Bible Translations — Drag to reorder and set Preferred Bible');
+            menu.innerHTML = `
+                <div class="lf-bp-head">
+                    <span><strong style="color:#4f46e5;" class="dark:!text-indigo-300">⋮⋮ Drag</strong> any Bible to the top to set your <strong>★ Preferred</strong></span>
+                    <span id="lfBpSyncBadge" style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(16,185,129,0.14);color:#059669;">Local</span>
+                </div>
+                <div id="lfBiblePickerList" class="lf-bp-list custom-scrollbar"></div>
+            `;
+            document.body.appendChild(menu);
+
+            document.addEventListener('click', (e) => {
+                if (!menu.classList.contains('open')) return;
+                if (e.target && e.target.closest && (e.target.closest('#lfBiblePickerMenu') || e.target.closest('#lfBiblePickerBtn'))) return;
+                closePreferredBiblePickerMenu();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && menu.classList.contains('open')) closePreferredBiblePickerMenu();
+            });
+            window.addEventListener('resize', () => {
+                if (menu.classList.contains('open')) positionBiblePickerMenu();
+            }, { passive: true });
+
+            return menu;
+        }
+
+        function positionBiblePickerMenu() {
+            const btn = document.getElementById('lfBiblePickerBtn');
+            const menu = document.getElementById('lfBiblePickerMenu');
+            if (!btn || !menu) return;
+            const r = btn.getBoundingClientRect();
+            const menuW = Math.min(430, window.innerWidth * 0.94);
+            let left = r.left;
+            if (left + menuW > window.innerWidth - 10) left = Math.max(10, window.innerWidth - menuW - 10);
+            const top = Math.min(window.innerHeight - 180, r.bottom + 6);
+            menu.style.left = `${Math.round(left)}px`;
+            menu.style.top = `${Math.round(top)}px`;
+            menu.style.width = `${Math.round(menuW)}px`;
+        }
+
+        function updatePreferredBiblePickerButtonUI(activeCode) {
+            const btnLbl = document.getElementById('lfBiblePickerBtnLabel');
+            const btnStar = document.getElementById('lfBiblePickerBtnStar');
+            const meta = BIBLE_VERSION_MAP[activeCode] || BIBLE_VERSION_CATALOG[0];
+            if (btnLbl && meta) btnLbl.textContent = meta.label;
+            if (btnStar) {
+                const isPref = (activeCode === getPreferredBibleVersion());
+                btnStar.style.display = isPref ? 'inline' : 'none';
+            }
+        }
+
+        function reorderBibleVersionList(fromIdx, toIdx, autoLoadIfTopChanged = true) {
+            if (fromIdx < 0 || toIdx < 0 || fromIdx >= bibleVersionOrder.length || toIdx >= bibleVersionOrder.length || fromIdx === toIdx) {
+                return;
+            }
+            const prevTop = bibleVersionOrder[0];
+            const nextOrder = bibleVersionOrder.slice();
+            const [moved] = nextOrder.splice(fromIdx, 1);
+            nextOrder.splice(toIdx, 0, moved);
+
+            const nowTs = Date.now();
+            if (typeof markExplicitUserModification === 'function') markExplicitUserModification();
+            saveBibleVersionOrderLocal(nextOrder, nowTs);
+            const newTop = bibleVersionOrder[0];
+
+            renderPreferredBiblePickerList();
+            const activeCode = (wasOriginalLoadedBeforeParallel || currentCorpusType === 'srgnt') ? 'SRGNT' : currentOtVersionSlug;
+            updatePreferredBiblePickerButtonUI(activeCode);
+
+            // If a new Bible was dragged/starred into the #1 Preferred slot, load it immediately & sync to cloud!
+            if (autoLoadIfTopChanged && newTop !== prevTop) {
+                if (newTop !== activeCode) {
+                    hasExplicitSessionBibleSwitch = true;
+                    changeEnglishOtVersion(newTop);
+                } else {
+                    if (typeof saveUniversalProfileState === 'function') saveUniversalProfileState({ forceLiveSave: true });
+                    if (currentSignedInAccount && currentSignedInAccount.accountId && typeof syncAccountWithCloudSql === 'function') {
+                        syncAccountWithCloudSql(false, false).catch(() => {});
+                    }
+                }
+                if (typeof showSettingsSyncStatus === 'function') {
+                    showSettingsSyncStatus(`★ "${newTop}" is now your Preferred Bible and synced!`);
+                }
+                if (globalSaveStatus) {
+                    globalSaveStatus.textContent = `★ Preferred: ${newTop}`;
+                    setTimeout(() => { globalSaveStatus.textContent = 'Auto-saved'; }, 2400);
+                }
+            } else {
+                if (typeof saveUniversalProfileState === 'function') saveUniversalProfileState({ forceLiveSave: true });
+                if (currentSignedInAccount && currentSignedInAccount.accountId && typeof syncAccountWithCloudSql === 'function') {
+                    syncAccountWithCloudSql(false, false).catch(() => {});
+                }
+            }
+        }
+
+        function clearBibleDropIndicators() {
+            const listEl = document.getElementById('lfBiblePickerList');
+            if (!listEl) return;
+            listEl.querySelectorAll('.lf-bp-item').forEach(el => {
+                el.classList.remove('drop-above', 'drop-below', 'is-dragging');
+            });
+        }
+
+        function startTouchPointerReorderBible(rowEl, fromIdx, startEvt) {
+            const listEl = document.getElementById('lfBiblePickerList');
+            if (!listEl) return;
+            startEvt.preventDefault();
+            startEvt.stopPropagation();
+            rowEl.classList.add('is-dragging');
+
+            let targetIdx = fromIdx;
+            const getClientY = (ev) => (ev.touches && ev.touches[0]) ? ev.touches[0].clientY : ev.clientY;
+
+            const onMove = (ev) => {
+                if (ev.cancelable) ev.preventDefault();
+                const y = getClientY(ev);
+                const rows = Array.from(listEl.querySelectorAll('.lf-bp-item'));
+                rows.forEach(r => r.classList.remove('drop-above', 'drop-below'));
+                for (let i = 0; i < rows.length; i++) {
+                    const rect = rows[i].getBoundingClientRect();
+                    if (y >= rect.top && y <= rect.bottom) {
+                        const mid = rect.top + rect.height / 2;
+                        if (y < mid) {
+                            rows[i].classList.add('drop-above');
+                            targetIdx = i;
+                        } else {
+                            rows[i].classList.add('drop-below');
+                            targetIdx = Math.min(rows.length - 1, i + (fromIdx > i ? 1 : 0));
+                        }
+                        break;
+                    } else if (i === 0 && y < rect.top) {
+                        rows[0].classList.add('drop-above');
+                        targetIdx = 0;
+                        break;
+                    } else if (i === rows.length - 1 && y > rect.bottom) {
+                        rows[rows.length - 1].classList.add('drop-below');
+                        targetIdx = rows.length - 1;
+                        break;
+                    }
+                }
+            };
+
+            const onEnd = () => {
+                window.removeEventListener('touchmove', onMove, { passive: false });
+                window.removeEventListener('touchend', onEnd);
+                window.removeEventListener('touchcancel', onEnd);
+                clearBibleDropIndicators();
+                if (targetIdx !== fromIdx) {
+                    reorderBibleVersionList(fromIdx, targetIdx, true);
+                }
+            };
+
+            window.addEventListener('touchmove', onMove, { passive: false });
+            window.addEventListener('touchend', onEnd);
+            window.addEventListener('touchcancel', onEnd);
+        }
+
+        function renderPreferredBiblePickerList() {
+            const menu = ensureBiblePickerMenuDom();
+            const listEl = menu.querySelector('#lfBiblePickerList');
+            const syncBadge = menu.querySelector('#lfBpSyncBadge');
+            if (!listEl) return;
+
+            if (syncBadge) {
+                const signedIn = Boolean(typeof currentSignedInAccount !== 'undefined' && currentSignedInAccount && currentSignedInAccount.accountId);
+                syncBadge.textContent = signedIn ? '☁ Cloud Synced' : 'Saved Locally';
+                syncBadge.style.background = signedIn ? 'rgba(16, 185, 129, 0.16)' : 'rgba(148, 163, 184, 0.18)';
+                syncBadge.style.color = signedIn ? '#059669' : '#64748b';
+            }
+
+            const activeCode = (wasOriginalLoadedBeforeParallel || currentCorpusType === 'srgnt') ? 'SRGNT' : currentOtVersionSlug;
+            listEl.innerHTML = '';
+
+            bibleVersionOrder.forEach((code, idx) => {
+                const meta = BIBLE_VERSION_MAP[code];
+                if (!meta) return;
+                const isPreferred = (idx === 0);
+                const isActive = (code === activeCode);
+
+                const row = document.createElement('div');
+                row.className = `lf-bp-item${isActive ? ' is-active' : ''}${isPreferred ? ' is-preferred' : ''}`;
+                row.draggable = true;
+                row.dataset.index = String(idx);
+                row.dataset.code = code;
+                row.setAttribute('role', 'option');
+                row.setAttribute('aria-selected', String(isActive));
+
+                row.innerHTML = `
+                    <span class="lf-bp-handle" title="Drag up/down to reorder (top item = Preferred Bible)">⋮⋮</span>
+                    <span class="lf-bp-check">${isActive ? '✓' : ''}</span>
+                    <span class="lf-bp-text">${escapeHtmlText(meta.label)}</span>
+                    ${isPreferred
+                        ? '<span class="lf-bp-pref-badge" title="Your Preferred default Bible (syncs across browsers &amp; devices)">★ Preferred</span>'
+                        : '<button type="button" class="lf-bp-star-btn" title="Move to top as Preferred Bible">☆</button>'
+                    }
+                `;
+
+                const handleEl = row.querySelector('.lf-bp-handle');
+                handleEl.addEventListener('click', (e) => e.stopPropagation());
+                handleEl.addEventListener('touchstart', (e) => startTouchPointerReorderBible(row, idx, e), { passive: false });
+
+                const starBtn = row.querySelector('.lf-bp-star-btn');
+                if (starBtn) {
+                    starBtn.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        reorderBibleVersionList(idx, 0, true);
+                    });
+                }
+
+                // Desktop HTML5 Drag-and-Drop
+                row.addEventListener('dragstart', (e) => {
+                    lfBibleDragFromIdx = idx;
+                    row.classList.add('is-dragging');
+                    try {
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', code);
+                    } catch (err) {}
+                });
+                row.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    if (lfBibleDragFromIdx === -1 || lfBibleDragFromIdx === idx) return;
+                    try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
+                    const rect = row.getBoundingClientRect();
+                    const isAbove = (e.clientY < rect.top + rect.height / 2);
+                    lfBibleDragOverIdx = idx;
+                    lfBibleDragOverPos = isAbove ? 'above' : 'below';
+                    listEl.querySelectorAll('.lf-bp-item').forEach(el => el.classList.remove('drop-above', 'drop-below'));
+                    row.classList.add(isAbove ? 'drop-above' : 'drop-below');
+                });
+                row.addEventListener('dragleave', () => {
+                    row.classList.remove('drop-above', 'drop-below');
+                });
+                row.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const fromI = lfBibleDragFromIdx;
+                    let toI = idx;
+                    if (lfBibleDragOverPos === 'below' && fromI > idx) toI = idx + 1;
+                    else if (lfBibleDragOverPos === 'above' && fromI < idx) toI = idx - 1;
+                    lfBibleDragFromIdx = -1;
+                    lfBibleDragOverIdx = -1;
+                    clearBibleDropIndicators();
+                    if (fromI !== -1 && fromI !== toI) {
+                        reorderBibleVersionList(fromI, Math.max(0, Math.min(bibleVersionOrder.length - 1, toI)), true);
+                    }
+                });
+                row.addEventListener('dragend', () => {
+                    lfBibleDragFromIdx = -1;
+                    lfBibleDragOverIdx = -1;
+                    clearBibleDropIndicators();
+                });
+
+                // Click row -> switch active Bible immediately
+                row.addEventListener('click', (e) => {
+                    if (e.target && e.target.closest && e.target.closest('.lf-bp-handle, .lf-bp-star-btn')) return;
+                    closePreferredBiblePickerMenu();
+                    hasExplicitSessionBibleSwitch = true;
+                    changeBibleCorpusSelection(code);
+                });
+
+                listEl.appendChild(row);
+            });
+        }
+
+        function togglePreferredBiblePickerMenu(ev) {
+            if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+            const menu = ensureBiblePickerMenuDom();
+            if (menu.classList.contains('open')) {
+                closePreferredBiblePickerMenu();
+            } else {
+                renderPreferredBiblePickerList();
+                positionBiblePickerMenu();
+                menu.classList.add('open');
+            }
+        }
+
+        function closePreferredBiblePickerMenu() {
+            const menu = document.getElementById('lfBiblePickerMenu');
+            if (menu) menu.classList.remove('open');
+        }
+        window.togglePreferredBiblePickerMenu = togglePreferredBiblePickerMenu;
+        window.closePreferredBiblePickerMenu = closePreferredBiblePickerMenu;
+        window.getPreferredBibleVersion = getPreferredBibleVersion;
 
         function updateCorpusUIButtons(displayCorpusOverride = null) {
             const effectiveCorpus = displayCorpusOverride || (wasOriginalLoadedBeforeParallel ? 'srgnt' : currentCorpusType);
@@ -4143,9 +4807,11 @@
             const badge = document.getElementById('activeCorpusBadge');
             const otSel = document.getElementById('otVersionSelect');
             const desiredSelectVal = (effectiveCorpus === 'srgnt') ? 'SRGNT' : currentOtVersionSlug;
+            syncNativeSelectOptionOrder();
             if (otSel && otSel.value !== desiredSelectVal) {
                 otSel.value = desiredSelectVal;
             }
+            updatePreferredBiblePickerButtonUI(desiredSelectVal);
             if (btnSrgnt && btnEmtv) {
                 if (effectiveCorpus === 'srgnt') {
                     btnSrgnt.className = 'text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-2.5 py-1 rounded transition shadow-sm ring-2 ring-indigo-400';
@@ -4223,7 +4889,10 @@ async function loadSelectedTextFromMenu() {
                     scrollToPassageInDocument(anchorRef, false);
                 }
                 if (typeof saveUniversalProfileState === 'function') {
-                    try { saveUniversalProfileState(); } catch (e) {}
+                    try { saveUniversalProfileState({ forceLiveSave: true }); } catch (e) {}
+                }
+                if (typeof currentSignedInAccount !== 'undefined' && currentSignedInAccount && currentSignedInAccount.accountId && typeof syncAccountWithCloudSql === 'function') {
+                    syncAccountWithCloudSql(false, false).catch(() => {});
                 }
                 return;
             }
@@ -4242,7 +4911,10 @@ async function loadSelectedTextFromMenu() {
                 scrollToPassageInDocument(anchorRef, false);
             }
             if (typeof saveUniversalProfileState === 'function') {
-                try { saveUniversalProfileState(); } catch (e) {}
+                try { saveUniversalProfileState({ forceLiveSave: true }); } catch (e) {}
+            }
+            if (typeof currentSignedInAccount !== 'undefined' && currentSignedInAccount && currentSignedInAccount.accountId && typeof syncAccountWithCloudSql === 'function') {
+                syncAccountWithCloudSql(false, false).catch(() => {});
             }
         }
 
@@ -14409,6 +15081,9 @@ function showContextMenu(x, y) {
                     borderColor: currentAppBorderColor || '#3b82f6',
                     theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
                     otVersion: currentOtVersionSlug || 'BSB',
+                    bibleVersionOrder: normalizeBibleVersionOrder(bibleVersionOrder),
+                    bibleOrderUpdatedAt: bibleOrderUpdatedAt || 0,
+                    preferredBible: getPreferredBibleVersion(),
                     isTextFlowHidden: !!isTextFlowHidden,
                     isHingeWordGuideActive: !!isHingeWordGuideActive,
                     isSubordinateHoverFocusEnabled: !!isSubordinateHoverFocusEnabled,
@@ -14431,6 +15106,10 @@ function showContextMenu(x, y) {
                 localStorage.setItem('lexflow_border_color', bundle.settings.borderColor);
                 localStorage.setItem('lexflow_theme_v2', bundle.settings.theme);
                 localStorage.setItem('lexflow_ot_version', bundle.settings.otVersion);
+                if (Array.isArray(bundle.settings.bibleVersionOrder)) {
+                    localStorage.setItem('lexflow_bible_version_order_v1', JSON.stringify(bundle.settings.bibleVersionOrder));
+                    localStorage.setItem('lexflow_bible_order_updated_at_v1', String(bundle.settings.bibleOrderUpdatedAt || 0));
+                }
                 localStorage.setItem('lexflow_text_flow_hidden', String(bundle.settings.isTextFlowHidden));
                 localStorage.setItem('lexflow_hinge_guide', String(bundle.settings.isHingeWordGuideActive));
                 localStorage.setItem('lexflow_sub_focus', String(bundle.settings.isSubordinateHoverFocusEnabled));
@@ -14471,12 +15150,51 @@ function showContextMenu(x, y) {
                 const themeIcon = document.getElementById('themeIcon');
                 if (themeIcon) themeIcon.className = "fa-solid fa-sun text-amber-500 w-4 text-center";
             }
+            let syncedPreferredChanged = false;
+            const prevPreferredBeforeSync = getPreferredBibleVersion();
+            if (Array.isArray(s.bibleVersionOrder) && s.bibleVersionOrder.length > 0) {
+                const incomingOrderTs = Number(s.bibleOrderUpdatedAt || bundle.explicitModifiedAt || bundle.updatedAt || 0);
+                if (incomingOrderTs >= (bibleOrderUpdatedAt || 0) || bibleOrderUpdatedAt === 0) {
+                    saveBibleVersionOrderLocal(s.bibleVersionOrder, incomingOrderTs);
+                    if (getPreferredBibleVersion() !== prevPreferredBeforeSync) {
+                        syncedPreferredChanged = true;
+                    }
+                }
+            }
+            const preferredAfterSync = getPreferredBibleVersion();
             if (s.otVersion) {
                 const normVer = String(s.otVersion).trim().toUpperCase();
                 if (FULL_66_ENGLISH_SLUGS.includes(normVer) || normVer === 'EMTV') {
                     currentOtVersionSlug = normVer;
                 }
-                updateCorpusUIButtons();
+            } else if (preferredAfterSync && preferredAfterSync !== 'SRGNT') {
+                currentOtVersionSlug = preferredAfterSync;
+            }
+            updateCorpusUIButtons();
+            const openPicker = document.getElementById('lfBiblePickerMenu');
+            if (openPicker && openPicker.classList.contains('open')) {
+                renderPreferredBiblePickerList();
+            }
+            // When a signed-in user syncs a Preferred Bible from another browser/device, apply it seamlessly!
+            if (syncedPreferredChanged && !hasExplicitSessionBibleSwitch && isEditorPopulatedWithScripture()) {
+                const curActiveCode = (wasOriginalLoadedBeforeParallel || currentCorpusType === 'srgnt') ? 'SRGNT' : currentOtVersionSlug;
+                if (preferredAfterSync && preferredAfterSync !== curActiveCode) {
+                    const targetIsSrgnt = (preferredAfterSync === 'SRGNT');
+                    if (targetIsSrgnt) {
+                        wasOriginalLoadedBeforeParallel = true;
+                        updateCorpusUIButtons('srgnt');
+                        loadScriptureIntoWorkspace('srgnt', { silent: true }).catch(() => {});
+                    } else {
+                        wasOriginalLoadedBeforeParallel = false;
+                        currentOtVersionSlug = preferredAfterSync;
+                        try { localStorage.setItem('lexflow_ot_version', preferredAfterSync); } catch (e) {}
+                        scriptureDataCache.engOtVerses = null;
+                        scriptureDataCache.fullVerses.emtv = null;
+                        scriptureDataCache.versesByBook.emtv = null;
+                        updateCorpusUIButtons('emtv');
+                        loadScriptureIntoWorkspace('emtv', { silent: true }).catch(() => {});
+                    }
+                }
             }
             if (typeof s.isTextFlowHidden === 'boolean') {
                 toggleTextFlowVisibility(!s.isTextFlowHidden, false);
@@ -15434,6 +16152,35 @@ function showContextMenu(x, y) {
                 ? Object.assign({}, localBundle.settings, remoteBundle.settings)
                 : Object.assign({}, remoteBundle.settings, localBundle.settings);
 
+            // Reconcile Preferred Bible order strictly by its dedicated timestamp so newest reorder always wins across devices!
+            const locOrd = localBundle.settings && Array.isArray(localBundle.settings.bibleVersionOrder) ? localBundle.settings.bibleVersionOrder : null;
+            const remOrd = remoteBundle.settings && Array.isArray(remoteBundle.settings.bibleVersionOrder) ? remoteBundle.settings.bibleVersionOrder : null;
+            const locOrdTs = Number((localBundle.settings && localBundle.settings.bibleOrderUpdatedAt) || 0);
+            const remOrdTs = Number((remoteBundle.settings && remoteBundle.settings.bibleOrderUpdatedAt) || 0);
+            if (locOrd && remOrd) {
+                if (locOrdTs > remOrdTs) {
+                    chosenSettings.bibleVersionOrder = normalizeBibleVersionOrder(locOrd);
+                    chosenSettings.bibleOrderUpdatedAt = locOrdTs;
+                    chosenSettings.preferredBible = chosenSettings.bibleVersionOrder[0];
+                } else if (remOrdTs > locOrdTs || useRemoteSettings) {
+                    chosenSettings.bibleVersionOrder = normalizeBibleVersionOrder(remOrd);
+                    chosenSettings.bibleOrderUpdatedAt = remOrdTs;
+                    chosenSettings.preferredBible = chosenSettings.bibleVersionOrder[0];
+                } else {
+                    chosenSettings.bibleVersionOrder = normalizeBibleVersionOrder(locOrd);
+                    chosenSettings.bibleOrderUpdatedAt = locOrdTs;
+                    chosenSettings.preferredBible = chosenSettings.bibleVersionOrder[0];
+                }
+            } else if (remOrd) {
+                chosenSettings.bibleVersionOrder = normalizeBibleVersionOrder(remOrd);
+                chosenSettings.bibleOrderUpdatedAt = remOrdTs;
+                chosenSettings.preferredBible = chosenSettings.bibleVersionOrder[0];
+            } else if (locOrd) {
+                chosenSettings.bibleVersionOrder = normalizeBibleVersionOrder(locOrd);
+                chosenSettings.bibleOrderUpdatedAt = locOrdTs;
+                chosenSettings.preferredBible = chosenSettings.bibleVersionOrder[0];
+            }
+
             // Keep activeProjectKey valid (never switch back to a deleted project!)
             if (chosenSettings.activeProjectKey && (!mergedCatalog[chosenSettings.activeProjectKey] || mergedDeleted[chosenSettings.activeProjectKey])) {
                 chosenSettings.activeProjectKey = 'lexflow_default';
@@ -15509,6 +16256,8 @@ function showContextMenu(x, y) {
                     updated_at INTEGER
                 );
             `);
+            try { db.run(`ALTER TABLE lexflow_user_settings ADD COLUMN bible_order_json TEXT`); } catch (e) {}
+            try { db.run(`ALTER TABLE lexflow_user_settings ADD COLUMN bible_order_updated_at INTEGER DEFAULT 0`); } catch (e) {}
         }
 
         async function persistSqlBinaryToStorage() {
@@ -15589,8 +16338,9 @@ function showContextMenu(x, y) {
                         `INSERT OR REPLACE INTO lexflow_user_settings (
                             account_id, border_color, theme, ot_version, is_text_flow_hidden,
                             is_hinge_guide_active, is_sub_focus_enabled, active_corpus,
-                            active_project_key, custom_relations_json, updated_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                            active_project_key, custom_relations_json, bible_order_json,
+                            bible_order_updated_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                         [
                             acctId,
                             s.borderColor || '#3b82f6',
@@ -15602,6 +16352,8 @@ function showContextMenu(x, y) {
                             s.activeCorpus || 'emtv',
                             s.activeProjectKey || 'lexflow_default',
                             JSON.stringify(s.customRelations || []),
+                            JSON.stringify(normalizeBibleVersionOrder(s.bibleVersionOrder || bibleVersionOrder)),
+                            Number(s.bibleOrderUpdatedAt || bibleOrderUpdatedAt || 0),
                             now
                         ]
                     );
@@ -15672,11 +16424,14 @@ function showContextMenu(x, y) {
             if (!lexFlowSqlDb || !lexFlowSqlEngineReady) return directBundle;
             try {
                 const safeAcct = String(acctId).replace(/'/g, "''");
-                const setRes = lexFlowSqlDb.exec(`SELECT border_color, theme, ot_version, is_text_flow_hidden, is_hinge_guide_active, is_sub_focus_enabled, active_corpus, active_project_key, custom_relations_json, updated_at FROM lexflow_user_settings WHERE account_id = '${safeAcct}'`);
+                const setRes = lexFlowSqlDb.exec(`SELECT border_color, theme, ot_version, is_text_flow_hidden, is_hinge_guide_active, is_sub_focus_enabled, active_corpus, active_project_key, custom_relations_json, updated_at, bible_order_json, bible_order_updated_at FROM lexflow_user_settings WHERE account_id = '${safeAcct}'`);
                 if (!setRes || !setRes.length || !setRes[0].values.length) return directBundle;
                 const row = setRes[0].values[0];
                 let customRels = [];
                 try { customRels = JSON.parse(row[8] || '[]'); } catch (e) {}
+                let sqlBibleOrder = null;
+                try { if (row[10]) sqlBibleOrder = normalizeBibleVersionOrder(JSON.parse(row[10])); } catch (e) {}
+                const sqlBibleOrderTs = Number(row[11] || 0);
 
                 const catalog = { lexflow_default: 'Default Scratchpad' };
                 const projects = {};
@@ -15709,7 +16464,10 @@ function showContextMenu(x, y) {
                         isSubordinateHoverFocusEnabled: Boolean(row[5]),
                         activeCorpus: row[6] || 'emtv',
                         activeProjectKey: row[7] || 'lexflow_default',
-                        customRelations: customRels
+                        customRelations: customRels,
+                        bibleVersionOrder: sqlBibleOrder || normalizeBibleVersionOrder(null),
+                        bibleOrderUpdatedAt: sqlBibleOrderTs,
+                        preferredBible: (sqlBibleOrder && sqlBibleOrder[0]) || (row[2] || 'BSB')
                     },
                     catalog: catalog,
                     projects: projects
@@ -28586,7 +29344,7 @@ function showContextMenu(x, y) {
     function extractCleanBlockText(block) {
         if (!block) return '';
         const clone = block.cloneNode(true);
-        clone.querySelectorAll('.ot-in-nt-inline-badge, [data-lexflow-suggestion-hidden="1"], i, svg, button').forEach((el) => el.remove());
+        clone.querySelectorAll('.lf-readmode-note-pill, .ot-in-nt-inline-badge, .lf-luther-inline-badge, .lf-cf-inline-badge, .lf-inline-list-spacer, .flow-meta-group, .clause-semantic-anchor, .clause-drag-handle, [data-lexflow-suggestion-hidden="1"], i, svg, button').forEach((el) => el.remove());
         return (clone.textContent || '').replace(/\s+/g, ' ').trim();
     }
 
@@ -30400,6 +31158,7 @@ function showContextMenu(x, y) {
                     </div>
 
                     <div class="lf-export-wrap">
+                        <button type="button" class="lf-btn" id="lfOpenWysiwygTopBtn" style="background:linear-gradient(135deg,#0f766e,#4f46e5);color:#ffffff;border-color:transparent;box-shadow:0 2px 10px rgba(79,70,229,0.28);" title="Open Dedicated Full-Screen WYSIWYG Sermon &amp; Lesson Studio"><span>✍️</span><span>Sermon / Lesson Editor</span></button>
                         <button type="button" class="lf-btn lf-btn-primary" id="lfExportToggleBtn">Export ▾</button>
                         <div class="lf-export-menu" id="lfExportMenu">
                             <button type="button" class="lf-export-item" data-lf-exp="png-light"><span>PNG Slide (Light 16:9)</span><span>🖼</span></button>
@@ -30426,7 +31185,10 @@ function showContextMenu(x, y) {
                     <div class="lf-builder-pane">
                         <div class="lf-pane-subbar">
                             <strong id="lfBuilderTitle" style="color:#1e1b4b;font-size:12px;">Paragraph Builder</strong>
-                            <span id="lfSaveIndicator" style="color:#059669;font-weight:600;">Auto-saved</span>
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <span id="lfSaveIndicator" style="color:#059669;font-weight:600;">Auto-saved</span>
+                                <button type="button" class="lf-btn lf-btn-xs lf-btn-primary" id="lfPopoutWysiwygBtn" title="Pop out into Full-Screen WYSIWYG Sermon &amp; Lesson Editor">⤢ Full-Screen Editor</button>
+                            </div>
                         </div>
                         <div class="lf-builder-scroll">
                             <div class="lf-field-card">
@@ -30452,7 +31214,7 @@ function showContextMenu(x, y) {
                                 </div>
                             </div>
 
-                            <div class="lf-field-card" style="background:#eef2ff;border-color:#c7d2fe;">
+                            <div class="lf-field-card lf-hom-highlight" style="background:#eef2ff;border-color:#c7d2fe;">
                                 <div class="lf-field-head">
                                     <span class="lf-field-label">3. Homiletical Proposition (Here &amp; Now)</span>
                                 </div>
@@ -30495,7 +31257,18 @@ function showContextMenu(x, y) {
 
         document.getElementById('lfCloseModalBtn').onclick = closeModal;
 
+        const openWysiwygHandler = (e) => {
+            if (e) { e.preventDefault(); e.stopPropagation(); }
+            if (typeof openSermonWysiwygStudio === 'function') openSermonWysiwygStudio();
+        };
+        const topWBtn = document.getElementById('lfOpenWysiwygTopBtn');
+        const subWBtn = document.getElementById('lfPopoutWysiwygBtn');
+        if (topWBtn) topWBtn.onclick = openWysiwygHandler;
+        if (subWBtn) subWBtn.onclick = openWysiwygHandler;
+
         document.addEventListener('keydown', (e) => {
+            const wyOv = document.getElementById('lfWysiwygOverlay');
+            if (wyOv && wyOv.classList.contains('is-open')) return;
             if (e.key === 'Escape' && overlay.classList.contains('is-open')) closeModal();
         });
 
@@ -30670,6 +31443,1426 @@ function showContextMenu(x, y) {
     }
 
     // =========================================================================
+    // PART 8B: FULL-SCREEN POP-OUT WYSIWYG SERMON & LESSON STUDIO
+    // Dedicated full-screen manuscript & outline editor with top quick-access
+    // icon bar (Editor, Text Flow Preview, Notes, Outlines, Scripture, Drafts),
+    // ministry templates (Sermon, Homiletical, Lesson, Exegetical Sermon),
+    // multi-level outline numbering (Roman I.A.1.a, Decimal 1.1.1, Exegetical I.1.a),
+    // rich formatting, auto-save, Word/PDF/Rich-Text export.
+    // =========================================================================
+    const WYSIWYG_STORAGE_KEY = 'lexflow_wysiwyg_studio_v1';
+    const wysiwygState = {
+        activeDocId: null,
+        activeDrawer: null, // null | 'flow' | 'notes' | 'outlines' | 'scripture' | 'drafts'
+        fontSizePx: 16,
+        savedRange: null,
+        saveTimer: 0
+    };
+
+    function loadWysiwygStore() {
+        try {
+            const raw = localStorage.getItem(WYSIWYG_STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : null;
+            if (parsed && typeof parsed === 'object' && parsed.docs) return parsed;
+        } catch (e) {}
+        return { docs: {}, lastByPassage: {} };
+    }
+
+    function saveWysiwygStore(store) {
+        try { localStorage.setItem(WYSIWYG_STORAGE_KEY, JSON.stringify(store)); } catch (e) {}
+    }
+
+    function ensureWysiwygStyles() {
+        if (document.getElementById('lfWysiwygStudioStyles')) return;
+        const st = document.createElement('style');
+        st.id = 'lfWysiwygStudioStyles';
+        st.textContent = `
+            #lfWysiwygOverlay {
+                position: fixed;
+                inset: 0;
+                z-index: 2147483592;
+                display: none;
+                flex-direction: column;
+                background: #f8fafc;
+                color: #0f172a;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            }
+            #lfWysiwygOverlay.is-open { display: flex; }
+            html.dark #lfWysiwygOverlay {
+                background: #0b1120;
+                color: #e2e8f0;
+            }
+            .lf-wy-header {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                padding: 9px 16px;
+                background: #ffffff;
+                border-bottom: 1px solid #e2e8f0;
+                flex-shrink: 0;
+            }
+            html.dark .lf-wy-header {
+                background: #111827;
+                border-bottom-color: #1e293b;
+            }
+            .lf-wy-brand {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                min-width: 0;
+            }
+            .lf-wy-title-input {
+                font-size: 14.5px;
+                font-weight: 700;
+                color: #0f172a;
+                background: transparent;
+                border: 1px solid transparent;
+                border-radius: 7px;
+                padding: 4px 8px;
+                min-width: 190px;
+                max-width: 310px;
+                outline: none;
+                transition: border-color 0.14s, background-color 0.14s;
+            }
+            .lf-wy-title-input:hover, .lf-wy-title-input:focus {
+                border-color: #cbd5e1;
+                background: #f8fafc;
+            }
+            html.dark .lf-wy-title-input { color: #f8fafc; }
+            html.dark .lf-wy-title-input:hover, html.dark .lf-wy-title-input:focus {
+                border-color: #334155;
+                background: #1e293b;
+            }
+            .lf-wy-ref-pill {
+                font-size: 11px;
+                font-weight: 700;
+                padding: 3px 9px;
+                border-radius: 999px;
+                background: #eef2ff;
+                color: #3730a3;
+                border: 1px solid #c7d2fe;
+                white-space: nowrap;
+            }
+            html.dark .lf-wy-ref-pill {
+                background: rgba(79, 70, 229, 0.25);
+                color: #c7d2fe;
+                border-color: #4f46e5;
+            }
+            /* Top Quick-Access Icon Strip */
+            .lf-wy-icon-dock {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                padding: 3px;
+                border-radius: 11px;
+                background: #f1f5f9;
+                border: 1px solid #e2e8f0;
+                flex-wrap: wrap;
+            }
+            html.dark .lf-wy-icon-dock {
+                background: #1e293b;
+                border-color: #334155;
+            }
+            .lf-wy-dock-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                padding: 5px 10px;
+                border-radius: 8px;
+                border: none;
+                background: transparent;
+                color: #475569;
+                font-size: 11.5px;
+                font-weight: 700;
+                cursor: pointer;
+                white-space: nowrap;
+                transition: all 0.13s ease;
+            }
+            .lf-wy-dock-btn:hover { background: rgba(99, 102, 241, 0.1); color: #3730a3; }
+            .lf-wy-dock-btn.active {
+                background: #4f46e5;
+                color: #ffffff;
+                box-shadow: 0 2px 8px rgba(79, 70, 229, 0.3);
+            }
+            html.dark .lf-wy-dock-btn { color: #cbd5e1; }
+            html.dark .lf-wy-dock-btn:hover { background: rgba(129, 140, 248, 0.16); color: #e0e7ff; }
+            html.dark .lf-wy-dock-btn.active { background: #4f46e5; color: #ffffff; }
+
+            /* Formatting & Template Toolbar */
+            .lf-wy-toolbar {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 5px;
+                padding: 7px 16px;
+                background: #f8fafc;
+                border-bottom: 1px solid #e2e8f0;
+                flex-shrink: 0;
+            }
+            html.dark .lf-wy-toolbar {
+                background: #0f172a;
+                border-bottom-color: #1e293b;
+            }
+            .lf-wy-sep {
+                width: 1px;
+                height: 20px;
+                background: #cbd5e1;
+                margin: 0 3px;
+            }
+            html.dark .lf-wy-sep { background: #334155; }
+            .lf-wy-tbtn, .lf-wy-select {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 4px;
+                height: 28px;
+                padding: 0 8px;
+                border-radius: 7px;
+                border: 1px solid #cbd5e1;
+                background: #ffffff;
+                color: #334155;
+                font-size: 12px;
+                font-weight: 600;
+                cursor: pointer;
+                transition: all 0.12s ease;
+            }
+            .lf-wy-tbtn:hover, .lf-wy-select:hover { border-color: #6366f1; color: #3730a3; background: #eef2ff; }
+            .lf-wy-tbtn.primary { background: #4f46e5; color: #ffffff; border-color: #4f46e5; }
+            .lf-wy-tbtn.primary:hover { background: #4338ca; color: #ffffff; }
+            html.dark .lf-wy-tbtn, html.dark .lf-wy-select {
+                background: #1e293b;
+                border-color: #334155;
+                color: #e2e8f0;
+            }
+            html.dark .lf-wy-tbtn:hover, html.dark .lf-wy-select:hover {
+                border-color: #818cf8;
+                background: #312e81;
+                color: #ffffff;
+            }
+            html.dark .lf-wy-tbtn.primary { background: #4f46e5; color: #ffffff; border-color: #6366f1; }
+
+            /* Main Body: Optional Left Reference Drawer + Centered Full-Screen Editor Sheet */
+            .lf-wy-body {
+                flex: 1;
+                min-height: 0;
+                display: flex;
+                overflow: hidden;
+            }
+            .lf-wy-drawer {
+                width: 440px;
+                max-width: 46vw;
+                min-width: 300px;
+                display: none;
+                flex-direction: column;
+                border-right: 1px solid #cbd5e1;
+                background: #f1f5f9;
+                overflow: hidden;
+                flex-shrink: 0;
+            }
+            .lf-wy-drawer.open { display: flex; }
+            html.dark .lf-wy-drawer {
+                background: #0b1120;
+                border-right-color: #1e293b;
+            }
+            @media (max-width: 900px) {
+                .lf-wy-drawer.open {
+                    position: fixed;
+                    left: 0;
+                    top: 102px;
+                    bottom: 34px;
+                    width: min(440px, 92vw);
+                    max-width: 92vw;
+                    z-index: 30;
+                    box-shadow: 12px 0 36px rgba(0, 0, 0, 0.35);
+                }
+            }
+            .lf-wy-drawer-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                padding: 9px 14px;
+                background: #ffffff;
+                border-bottom: 1px solid #e2e8f0;
+                flex-shrink: 0;
+            }
+            html.dark .lf-wy-drawer-head {
+                background: #111827;
+                border-bottom-color: #1e293b;
+            }
+            .lf-wy-drawer-scroll {
+                flex: 1;
+                overflow-y: auto;
+                padding: 14px;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+            }
+            .lf-wy-ref-card {
+                background: #ffffff;
+                border: 1px solid #cbd5e1;
+                border-radius: 10px;
+                padding: 10px 12px;
+                font-size: 12.5px;
+                line-height: 1.5;
+            }
+            html.dark .lf-wy-ref-card {
+                background: #111827;
+                border-color: #273449;
+                color: #e2e8f0;
+            }
+            .lf-wy-canvas-wrap {
+                flex: 1;
+                min-width: 0;
+                overflow-y: auto;
+                padding: 26px 24px 72px;
+                background: #eef2f7;
+                display: flex;
+                justify-content: center;
+                align-items: flex-start;
+            }
+            html.dark .lf-wy-canvas-wrap {
+                background: #060913;
+            }
+            .lf-wy-sheet {
+                width: min(860px, 100%);
+                min-height: calc(100vh - 210px);
+                background: #ffffff;
+                color: #0f172a;
+                border: 1px solid #cbd5e1;
+                border-radius: 14px;
+                box-shadow: 0 14px 40px rgba(15, 23, 42, 0.08);
+                padding: 42px 54px 64px;
+                outline: none;
+                font-family: Georgia, "Times New Roman", serif;
+                font-size: 16px;
+                line-height: 1.75;
+                user-select: text !important;
+                -webkit-user-select: text !important;
+            }
+            @media (max-width: 700px) {
+                .lf-wy-sheet { padding: 24px 20px 48px; }
+            }
+            html.dark .lf-wy-sheet {
+                background: #111827;
+                color: #f1f5f9;
+                border-color: #1e293b;
+                box-shadow: 0 18px 48px rgba(0, 0, 0, 0.48);
+            }
+            .lf-wy-sheet h1 {
+                font-family: 'Inter', sans-serif;
+                font-size: 1.65em;
+                font-weight: 800;
+                margin: 0 0 0.35em 0;
+                color: #1e1b4b;
+                line-height: 1.25;
+            }
+            .lf-wy-sheet h2 {
+                font-family: 'Inter', sans-serif;
+                font-size: 1.2em;
+                font-weight: 700;
+                margin: 1.15em 0 0.35em 0;
+                color: #3730a3;
+                border-bottom: 1.5px solid rgba(99, 102, 241, 0.22);
+                padding-bottom: 3px;
+            }
+            .lf-wy-sheet h3 {
+                font-family: 'Inter', sans-serif;
+                font-size: 1.02em;
+                font-weight: 700;
+                margin: 0.9em 0 0.25em 0;
+                color: #0f766e;
+            }
+            html.dark .lf-wy-sheet h1 { color: #f8fafc; }
+            html.dark .lf-wy-sheet h2 { color: #a5b4fc; border-bottom-color: rgba(129, 140, 248, 0.28); }
+            html.dark .lf-wy-sheet h3 { color: #5eead4; }
+            .lf-wy-sheet p { margin: 0 0 0.7em 0; }
+            .lf-wy-sheet blockquote {
+                margin: 0.85em 0;
+                padding: 10px 16px;
+                border-left: 4px solid #4f46e5;
+                background: rgba(99, 102, 241, 0.08);
+                border-radius: 0 8px 8px 0;
+                font-style: italic;
+            }
+            html.dark .lf-wy-sheet blockquote {
+                background: rgba(99, 102, 241, 0.16);
+                border-left-color: #818cf8;
+            }
+            .lf-wy-callout {
+                margin: 0.9em 0;
+                padding: 11px 15px;
+                border-radius: 10px;
+                border: 1px solid rgba(16, 185, 129, 0.4);
+                background: rgba(16, 185, 129, 0.09);
+                font-family: 'Inter', sans-serif;
+                font-size: 0.92em;
+            }
+            html.dark .lf-wy-callout {
+                background: rgba(16, 185, 129, 0.14);
+                border-color: rgba(52, 211, 153, 0.45);
+            }
+            .lf-wy-meta-box {
+                margin: 0 0 1.1em 0;
+                padding: 12px 16px;
+                border-radius: 10px;
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                font-family: 'Inter', sans-serif;
+                font-size: 0.88em;
+                line-height: 1.55;
+            }
+            html.dark .lf-wy-meta-box {
+                background: #1e293b;
+                border-color: #334155;
+            }
+            .lf-wy-sheet ul { list-style: disc; padding-left: 1.7em; margin: 0.4em 0 0.8em 0; }
+            .lf-wy-sheet li { margin: 0.25em 0; }
+
+            /* Multi-Level Roman Outline System (I. -> A. -> 1. -> a. -> i.) */
+            .lf-wy-sheet ol.lf-outline-roman { list-style-type: upper-roman; padding-left: 1.85em; margin: 0.45em 0 0.85em 0; }
+            .lf-wy-sheet ol.lf-outline-roman > li { font-weight: 600; margin: 0.4em 0; }
+            .lf-wy-sheet ol.lf-outline-roman ol { list-style-type: upper-alpha; padding-left: 1.6em; margin: 0.25em 0; font-weight: 400; }
+            .lf-wy-sheet ol.lf-outline-roman ol ol { list-style-type: decimal; }
+            .lf-wy-sheet ol.lf-outline-roman ol ol ol { list-style-type: lower-alpha; }
+            .lf-wy-sheet ol.lf-outline-roman ol ol ol ol { list-style-type: lower-roman; }
+
+            /* Multi-Level Decimal Outline System (1. -> 1.1 -> 1.1.1) */
+            .lf-wy-sheet ol.lf-outline-decimal { counter-reset: lfdec; list-style-type: none; padding-left: 0.4em; margin: 0.45em 0 0.85em 0; }
+            .lf-wy-sheet ol.lf-outline-decimal ol { counter-reset: lfdec; list-style-type: none; padding-left: 1.5em; margin: 0.25em 0; }
+            .lf-wy-sheet ol.lf-outline-decimal li { counter-increment: lfdec; margin: 0.35em 0; }
+            .lf-wy-sheet ol.lf-outline-decimal li::before {
+                content: counters(lfdec, ".") ". ";
+                font-family: 'Inter', sans-serif;
+                font-weight: 700;
+                color: #4f46e5;
+                margin-right: 4px;
+            }
+            html.dark .lf-wy-sheet ol.lf-outline-decimal li::before { color: #818cf8; }
+
+            /* Exegetical Sermon Outline System (I. -> 1. -> a.) */
+            .lf-wy-sheet ol.lf-outline-exegetical { list-style-type: upper-roman; padding-left: 1.85em; margin: 0.45em 0 0.85em 0; }
+            .lf-wy-sheet ol.lf-outline-exegetical > li { font-weight: 700; margin: 0.45em 0; }
+            .lf-wy-sheet ol.lf-outline-exegetical ol { list-style-type: decimal; padding-left: 1.6em; margin: 0.25em 0; font-weight: 500; }
+            .lf-wy-sheet ol.lf-outline-exegetical ol ol { list-style-type: lower-alpha; font-weight: 400; }
+
+            /* Footer Status Bar */
+            .lf-wy-footer {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                padding: 6px 18px;
+                font-size: 11.5px;
+                color: #64748b;
+                background: #ffffff;
+                border-top: 1px solid #e2e8f0;
+                flex-shrink: 0;
+            }
+            html.dark .lf-wy-footer {
+                background: #111827;
+                color: #94a3b8;
+                border-top-color: #1e293b;
+            }
+        `;
+        document.head.appendChild(st);
+    }
+
+    function buildWysiwygTemplateHtml(templateKey, passageEntry) {
+        const refTitle = currentPassageTitle();
+        const entry = passageEntry || getOrCreatePassageData();
+        const { nodes, roots } = studioState.parsed || { nodes: [], roots: [] };
+        const skel = (entry.skeleton || '').trim();
+        const subj = (entry.exegeticalSubject || '').trim();
+        const comp = (entry.exegeticalComplement || '').trim();
+        const exegIdea = [subj, comp].filter(Boolean).join(' — ');
+        const homProp = (entry.homileticalProposition || '').trim();
+        const pts = (entry.points && entry.points.length > 0)
+            ? entry.points
+            : buildDefaultPoints(nodes, roots, entry.tagOverrides || {}, entry.customTagLabels || {});
+        const anchorNode = nodes.find((n) => n.uid === entry.anchorUid) || roots[0] || null;
+
+        const renderPointsAsRoman = (cueList) => {
+            if (!pts.length) {
+                return `<li><strong>First Main Movement (${escapeHtml(refTitle)})</strong><ol>${cueList.map((c) => `<li>${c}</li>`).join('')}</ol></li>
+                        <li><strong>Second Main Movement</strong><ol>${cueList.map((c) => `<li>${c}</li>`).join('')}</ol></li>`;
+            }
+            return pts.map((pt) => {
+                const heading = [pt.text || 'Supporting Point', pt.ref ? `(${pt.ref})` : ''].filter(Boolean).join(' ');
+                const tagBadge = pt.tag ? ` <em>[${escapeHtml(pt.tag)}]</em>` : '';
+                return `<li><strong>${escapeHtml(heading)}</strong>${tagBadge}<ol>${cueList.map((c) => `<li>${c}</li>`).join('')}</ol></li>`;
+            }).join('');
+        };
+
+        if (templateKey === 'blank') {
+            return `<h1>${escapeHtml(refTitle)}</h1><p>Begin writing your sermon, lesson, or study outline here...</p>`;
+        }
+
+        if (templateKey === 'homiletical') {
+            return `
+                <h1>${escapeHtml(subj || refTitle)}</h1>
+                <div class="lf-wy-meta-box">
+                    <strong>Text:</strong> ${escapeHtml(refTitle)}<br>
+                    <strong>Fallen Condition Focus (FCF):</strong> <em>What brokenness or spiritual need in both the original audience and today's hearers does this passage address?</em><br>
+                    <strong>Exegetical Idea (Then &amp; There):</strong> ${escapeHtml(exegIdea || '[Subject + Complement from original context]')}<br>
+                    <strong>Homiletical Proposition (Here &amp; Now):</strong> <strong>${escapeHtml(homProp || 'Because..., we must...')}</strong>
+                </div>
+                <h2>I. Introduction</h2>
+                <ol class="lf-outline-roman">
+                    <li>Opening Hook &amp; Shared Human Tension (FCF)</li>
+                    <li>Scripture Reading &amp; Context (${escapeHtml(refTitle)})</li>
+                    <li>Central Question &amp; Homiletical Big Idea: <em>${escapeHtml(homProp || '[State your preachable Big Idea clearly]')}</em></li>
+                    <li>Transitional Sentence leading into the text</li>
+                </ol>
+                <h2>II. Homiletical Movements</h2>
+                <ol class="lf-outline-roman">
+                    ${renderPointsAsRoman([
+                        '<strong>Explain the Text:</strong> Show how the clause flow establishes this truth',
+                        '<strong>Illustrate:</strong> Connect with a concrete picture or real-life story',
+                        '<strong>Apply (Here &amp; Now):</strong> What does faith and obedience look like this week?'
+                    ])}
+                </ol>
+                <h2>III. Conclusion &amp; Gospel Appeal</h2>
+                <ol class="lf-outline-roman">
+                    <li>Restate the Big Idea in fresh words</li>
+                    <li>Christ-Centered Gospel Anchor (Law &amp; Gospel resolution)</li>
+                    <li>Specific Call to Response &amp; Closing Prayer</li>
+                </ol>
+            `;
+        }
+
+        if (templateKey === 'lesson') {
+            const skelLines = skel ? skel.split(/\n+/).map((l) => `<li>${escapeHtml(l)}</li>`).join('') : '<li>List the main clauses from your Text Flow here</li>';
+            const studyItems = pts.length
+                ? pts.map((pt) => `<li><strong>${escapeHtml(pt.text || 'Key Observation')}</strong> ${pt.ref ? `<em>(${escapeHtml(pt.ref)})</em>` : ''}<ol><li><em>Observation / Meaning:</em> </li><li><em>Discussion Question:</em> </li></ol></li>`).join('')
+                : `<li><strong>Key Passage Section 1</strong><ol><li><em>Observation / Meaning:</em> </li><li><em>Discussion Question:</em> </li></ol></li>`;
+            return `
+                <h1>Bible Study Lesson: ${escapeHtml(refTitle)}</h1>
+                <div class="lf-wy-meta-box">
+                    <strong>Scripture Passage:</strong> ${escapeHtml(refTitle)}<br>
+                    <strong>Main Teaching Takeaway:</strong> ${escapeHtml(homProp || exegIdea || '[One sentence summary students should remember]')}<br>
+                    <strong>Learning Objectives:</strong> Head (Know) · Heart (Trust) · Hands (Live)
+                </div>
+                <ol class="lf-outline-decimal">
+                    <li><strong>Opening Icebreaker &amp; Context</strong>
+                        <ol>
+                            <li>Launch Question to engage the group:</li>
+                            <li>Historical &amp; Literary Setting of ${escapeHtml(refTitle)}:</li>
+                        </ol>
+                    </li>
+                    <li><strong>Observation: Following the Text Flow</strong>
+                        <ol>
+                            ${skelLines}
+                        </ol>
+                    </li>
+                    <li><strong>Interpretation: Unpacking the Passage</strong>
+                        <ol>
+                            ${studyItems}
+                        </ol>
+                    </li>
+                    <li><strong>Application &amp; Group Discussion</strong>
+                        <ol>
+                            <li>What does this passage reveal about Christ and His grace?</li>
+                            <li>Where does this truth challenge or comfort us this week?</li>
+                            <li>Take-Home Practice &amp; Prayer Requests:</li>
+                        </ol>
+                    </li>
+                </ol>
+            `;
+        }
+
+        if (templateKey === 'exegetical_sermon') {
+            const treeItems = roots.length
+                ? roots.map((r) => {
+                    const kids = (r.children || []).map((ch) => {
+                        const tObj = getTagById((entry.tagOverrides && entry.tagOverrides[ch.uid]) || ch.defaultTagId);
+                        const lbl = getDisplayTagLabel(tObj, (entry.tagOverrides && entry.tagOverrides[ch.uid]) || ch.defaultTagId, entry.customTagLabels || {}, ch.uid, studioState.mode);
+                        return `<li><strong>[${escapeHtml(lbl)}]</strong> (v.${ch.verseNum}) ${escapeHtml(ch.text)}<ol><li><em>Lexical / Syntactical Note:</em> </li><li><em>Theological &amp; Pastoral Point:</em> </li></ol></li>`;
+                    }).join('');
+                    return `<li><strong>Main Clause (v.${r.verseNum}): ${escapeHtml(r.text)}</strong>${kids ? `<ol>${kids}</ol>` : '<ol><li><em>Exegetical Analysis:</em> </li><li><em>Application:</em> </li></ol>'}</li>`;
+                }).join('')
+                : renderPointsAsRoman(['<em>Greek/Hebrew Word &amp; Grammar Observation:</em> ', '<em>Theological Significance:</em> ', '<em>Gospel Application:</em> ']);
+
+            return `
+                <h1>Exegetical Sermon: ${escapeHtml(refTitle)}</h1>
+                <div class="lf-wy-meta-box">
+                    <strong>Passage:</strong> ${escapeHtml(refTitle)}<br>
+                    <strong>Anchor Truth:</strong> ${anchorNode ? `★ (v.${anchorNode.verseNum}) ${escapeHtml(anchorNode.text)}` : '[Select ★ Anchor Truth in Text Flow]'}<br>
+                    <strong>Exegetical Idea (Subject + Complement):</strong> ${escapeHtml(exegIdea || '[State the author’s exact argument]')}<br>
+                    <strong>Preaching Proposition:</strong> <strong>${escapeHtml(homProp || '[Bridge to today’s congregation]')}</strong>
+                </div>
+                <h2>Grammatical Skeleton</h2>
+                <blockquote>${skel ? escapeHtml(skel).replace(/\n/g, '<br>') : escapeHtml(refTitle)}</blockquote>
+                <h2>Exegetical &amp; Preaching Outline</h2>
+                <ol class="lf-outline-exegetical">
+                    ${treeItems}
+                </ol>
+                <div class="lf-wy-callout">
+                    <strong>Christ-Centered Synthesis &amp; Conclusion:</strong> Tie the passage's grammatical climax to the finished work of Christ and close with a clear invitation to trust and obey.
+                </div>
+            `;
+        }
+
+        // Default: 'sermon' (Classic Preaching Outline I. -> A. -> 1. -> a.)
+        return `
+            <h1>${escapeHtml(subj || `Sermon on ${refTitle}`)}</h1>
+            <div class="lf-wy-meta-box">
+                <strong>Scripture Text:</strong> ${escapeHtml(refTitle)}<br>
+                <strong>Big Idea / Theme:</strong> <strong>${escapeHtml(homProp || exegIdea || '[Enter your central preaching theme]')}</strong>
+            </div>
+            <ol class="lf-outline-roman">
+                <li><strong>Introduction</strong>
+                    <ol>
+                        <li>Opening Illustration / Need</li>
+                        <li>Read ${escapeHtml(refTitle)} &amp; Set the Context</li>
+                        <li>Central Theme: <em>${escapeHtml(homProp || '[State the Big Idea]')}</em></li>
+                    </ol>
+                </li>
+                ${renderPointsAsRoman([
+                    '<strong>Explanation:</strong> Unpack what the text says',
+                    '<strong>Illustration:</strong> Make the truth vivid',
+                    '<strong>Application:</strong> Apply to everyday faith and life'
+                ])}
+                <li><strong>Conclusion</strong>
+                    <ol>
+                        <li>Summary of the Text's Call</li>
+                        <li>Gospel Encouragement &amp; Closing Prayer</li>
+                    </ol>
+                </li>
+            </ol>
+        `;
+    }
+
+    function getActiveWysiwygDoc(createIfMissing = true) {
+        const store = loadWysiwygStore();
+        const pKey = currentPassageKey();
+        if (wysiwygState.activeDocId && store.docs[wysiwygState.activeDocId]) {
+            return store.docs[wysiwygState.activeDocId];
+        }
+        const linkedId = store.lastByPassage && store.lastByPassage[pKey];
+        if (linkedId && store.docs[linkedId]) {
+            wysiwygState.activeDocId = linkedId;
+            return store.docs[linkedId];
+        }
+        if (!createIfMissing) return null;
+
+        const id = 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        const refTitle = currentPassageTitle();
+        const doc = {
+            id,
+            title: `${refTitle} — Sermon`,
+            passageKey: pKey,
+            passageTitle: refTitle,
+            template: 'sermon',
+            html: buildWysiwygTemplateHtml('sermon'),
+            updatedAt: Date.now()
+        };
+        store.docs[id] = doc;
+        store.lastByPassage[pKey] = id;
+        saveWysiwygStore(store);
+        wysiwygState.activeDocId = id;
+        return doc;
+    }
+
+    function persistActiveWysiwygDoc(immediate = false) {
+        const run = () => {
+            const sheet = document.getElementById('lfWysiwygSheet');
+            const titleIn = document.getElementById('lfWysiwygTitleInput');
+            const tplSel = document.getElementById('lfWysiwygTemplateSelect');
+            if (!sheet || !wysiwygState.activeDocId) return;
+            const store = loadWysiwygStore();
+            const doc = store.docs[wysiwygState.activeDocId];
+            if (!doc) return;
+            doc.html = sheet.innerHTML;
+            if (titleIn) doc.title = titleIn.value.trim() || `${currentPassageTitle()} — Draft`;
+            if (tplSel) doc.template = tplSel.value;
+            doc.updatedAt = Date.now();
+            saveWysiwygStore(store);
+            const st = document.getElementById('lfWysiwygSaveState');
+            if (st) {
+                st.textContent = 'Saved ✓';
+                clearTimeout(st._t);
+                st._t = setTimeout(() => { st.textContent = 'Auto-saved'; }, 1500);
+            }
+            updateWysiwygWordStats();
+        };
+        if (immediate) {
+            clearTimeout(wysiwygState.saveTimer);
+            run();
+        } else {
+            clearTimeout(wysiwygState.saveTimer);
+            wysiwygState.saveTimer = setTimeout(run, 320);
+        }
+    }
+
+    function updateWysiwygWordStats() {
+        const sheet = document.getElementById('lfWysiwygSheet');
+        const statsEl = document.getElementById('lfWysiwygStats');
+        if (!sheet || !statsEl) return;
+        const txt = (sheet.innerText || '').trim();
+        const words = txt ? txt.split(/\s+/).filter(Boolean).length : 0;
+        const mins = Math.max(1, Math.round(words / 130));
+        statsEl.textContent = `${words.toLocaleString()} words · ~${mins} min speaking time`;
+    }
+
+    function saveWysiwygSelection() {
+        const sheet = document.getElementById('lfWysiwygSheet');
+        const sel = window.getSelection();
+        if (!sheet || !sel || sel.rangeCount === 0) return;
+        const r = sel.getRangeAt(0);
+        if (sheet.contains(r.commonAncestorContainer)) {
+            wysiwygState.savedRange = r.cloneRange();
+        }
+    }
+
+    function insertHtmlIntoWysiwyg(htmlSnippet) {
+        const sheet = document.getElementById('lfWysiwygSheet');
+        if (!sheet) return;
+        sheet.focus();
+        const sel = window.getSelection();
+        if (wysiwygState.savedRange && sheet.contains(wysiwygState.savedRange.commonAncestorContainer)) {
+            sel.removeAllRanges();
+            sel.addRange(wysiwygState.savedRange);
+        } else {
+            const endRange = document.createRange();
+            endRange.selectNodeContents(sheet);
+            endRange.collapse(false);
+            sel.removeAllRanges();
+            sel.addRange(endRange);
+        }
+        try {
+            document.execCommand('insertHTML', false, htmlSnippet);
+        } catch (e) {
+            sheet.innerHTML += htmlSnippet;
+        }
+        saveWysiwygSelection();
+        persistActiveWysiwygDoc(true);
+        showToast('Inserted into editor!');
+    }
+
+    function applyOutlineListStyle(styleClass) {
+        const sheet = document.getElementById('lfWysiwygSheet');
+        if (!sheet) return;
+        sheet.focus();
+        const sel = window.getSelection();
+        let node = sel && sel.rangeCount ? sel.getRangeAt(0).startContainer : null;
+        let ol = node ? (node.nodeType === 1 ? node : node.parentElement).closest('ol') : null;
+        if (!ol || !sheet.contains(ol)) {
+            document.execCommand('insertOrderedList', false, null);
+            const sel2 = window.getSelection();
+            const n2 = sel2 && sel2.rangeCount ? sel2.getRangeAt(0).startContainer : null;
+            ol = n2 ? (n2.nodeType === 1 ? n2 : n2.parentElement).closest('ol') : null;
+        }
+        if (ol && sheet.contains(ol)) {
+            while (ol.parentElement && ol.parentElement.closest('ol') && sheet.contains(ol.parentElement.closest('ol'))) {
+                ol = ol.parentElement.closest('ol');
+            }
+            ol.classList.remove('lf-outline-roman', 'lf-outline-decimal', 'lf-outline-exegetical');
+            ol.classList.add(styleClass);
+        }
+        persistActiveWysiwygDoc(true);
+    }
+
+    function renderWysiwygReferenceDrawer() {
+        const drawer = document.getElementById('lfWysiwygDrawer');
+        const titleEl = document.getElementById('lfWysiwygDrawerTitle');
+        const scrollEl = document.getElementById('lfWysiwygDrawerScroll');
+        if (!drawer || !titleEl || !scrollEl) return;
+
+        document.querySelectorAll('.lf-wy-dock-btn').forEach((btn) => {
+            const tab = btn.getAttribute('data-wy-dock');
+            btn.classList.toggle('active', tab === (wysiwygState.activeDrawer || 'editor'));
+        });
+
+        if (!wysiwygState.activeDrawer) {
+            drawer.classList.remove('open');
+            const sheet = document.getElementById('lfWysiwygSheet');
+            if (sheet) sheet.focus();
+            return;
+        }
+
+        drawer.classList.add('open');
+        scrollEl.innerHTML = '';
+        const mode = wysiwygState.activeDrawer;
+        const entry = getOrCreatePassageData();
+
+        if (mode === 'flow') {
+            titleEl.innerHTML = `❖ Text Flow Preview · ${escapeHtml(currentPassageTitle())}`;
+            const { nodes, roots } = studioState.parsed || { nodes: [], roots: [] };
+
+            const topActions = document.createElement('div');
+            topActions.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+            topActions.innerHTML = `
+                <button type="button" class="lf-wy-tbtn primary" id="lfWyInsertSkelBtn">+ Insert Grammatical Skeleton</button>
+                <button type="button" class="lf-wy-tbtn" id="lfWySyncFlowMiniBtn">↻ Sync Flow</button>
+            `;
+            scrollEl.appendChild(topActions);
+            topActions.querySelector('#lfWyInsertSkelBtn').onclick = () => {
+                const sk = (entry.skeleton || buildDefaultSkeleton(nodes, entry.anchorUid) || '').trim();
+                if (!sk) return;
+                insertHtmlIntoWysiwyg(`<blockquote><strong>Grammatical Skeleton (${escapeHtml(currentPassageTitle())}):</strong><br>${escapeHtml(sk).replace(/\n/g, '<br>')}</blockquote>`);
+            };
+            topActions.querySelector('#lfWySyncFlowMiniBtn').onclick = () => {
+                reloadAndRender();
+                renderWysiwygReferenceDrawer();
+                showToast('Text Flow synced from editor!');
+            };
+
+            if (!roots.length) {
+                const empty = document.createElement('div');
+                empty.className = 'lf-wy-ref-card';
+                empty.textContent = 'No clauses found for this passage range. Indent verses in the main Thought Flow editor and click Sync Flow.';
+                scrollEl.appendChild(empty);
+                return;
+            }
+
+            const renderTree = (list, depth) => {
+                const wrap = document.createElement('div');
+                wrap.style.cssText = depth === 0
+                    ? 'display:flex;flex-direction:column;gap:8px;'
+                    : 'margin-left:16px;padding-left:10px;border-left:2px solid rgba(99,102,241,0.35);margin-top:6px;display:flex;flex-direction:column;gap:6px;';
+                list.forEach((node) => {
+                    const isAnchor = entry.anchorUid === node.uid;
+                    const tagId = (entry.tagOverrides && entry.tagOverrides[node.uid]) || node.defaultTagId;
+                    const tag = getTagById(tagId);
+                    const lbl = getDisplayTagLabel(tag, tagId, entry.customTagLabels || {}, node.uid, studioState.mode);
+                    const card = document.createElement('div');
+                    card.className = 'lf-wy-ref-card';
+                    if (isAnchor) card.style.borderColor = '#6366f1';
+                    card.innerHTML = `
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;flex-wrap:wrap;">
+                            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                                ${isAnchor ? '<span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:#4f46e5;color:#fff;">★ Anchor</span>' : ''}
+                                <span style="font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:${tag.bg};color:${tag.color};border:1px solid ${tag.border};">${escapeHtml(lbl)}</span>
+                                <span style="font-size:10px;font-weight:700;opacity:0.7;">v${node.verseNum}</span>
+                            </div>
+                            <button type="button" class="lf-wy-tbtn" style="height:22px;padding:0 7px;font-size:10.5px;">+ Insert</button>
+                        </div>
+                        <div style="font-family:Georgia,serif;font-size:13.5px;">${escapeHtml(node.text)}</div>
+                    `;
+                    card.querySelector('button').onclick = () => {
+                        insertHtmlIntoWysiwyg(`<p><strong>(v.${node.verseNum} · ${escapeHtml(lbl)}):</strong> ${escapeHtml(node.text)}</p>`);
+                    };
+                    wrap.appendChild(card);
+                    if (node.children && node.children.length > 0) {
+                        wrap.appendChild(renderTree(node.children, depth + 1));
+                    }
+                });
+                return wrap;
+            };
+            scrollEl.appendChild(renderTree(roots, 0));
+            return;
+        }
+
+        if (mode === 'notes') {
+            titleEl.innerHTML = `📝 Clause &amp; Master Notes`;
+            const ed = getEditor();
+            const clauseNotes = [];
+            if (ed) {
+                const blocks = Array.from(ed.querySelectorAll(`div[data-book-num="${studioState.bookNum}"][data-chapter-num="${studioState.chapterNum}"]:not(.lex-chapter-banner)`));
+                blocks.forEach((b) => {
+                    const noteHtml = (b.dataset.exegeticalNotes || '').trim();
+                    if (!noteHtml) return;
+                    const vNum = parseInt(b.dataset.verseNum || '0', 10);
+                    clauseNotes.push({ vNum, clause: extractCleanBlockText(b), html: noteHtml });
+                });
+            }
+
+            const hdr1 = document.createElement('div');
+            hdr1.style.cssText = 'font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#6366f1;';
+            hdr1.textContent = `Clause Notes (${studioState.bookName} ${studioState.chapterNum} · ${clauseNotes.length})`;
+            scrollEl.appendChild(hdr1);
+
+            if (!clauseNotes.length) {
+                const empty = document.createElement('div');
+                empty.className = 'lf-wy-ref-card';
+                empty.style.opacity = '0.78';
+                empty.textContent = 'No clause notes saved in this chapter yet. Add exegetical notes to any clause in the main workspace and they will appear here automatically.';
+                scrollEl.appendChild(empty);
+            } else {
+                clauseNotes.forEach((cn) => {
+                    const card = document.createElement('div');
+                    card.className = 'lf-wy-ref-card';
+                    card.innerHTML = `
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;">
+                            <strong style="font-size:11.5px;color:#059669;">v.${cn.vNum} · ${escapeHtml(cn.clause.slice(0, 48))}${cn.clause.length > 48 ? '…' : ''}</strong>
+                            <button type="button" class="lf-wy-tbtn" style="height:22px;padding:0 7px;font-size:10.5px;">+ Insert</button>
+                        </div>
+                        <div style="font-size:12.5px;line-height:1.5;">${cn.html}</div>
+                    `;
+                    card.querySelector('button').onclick = () => {
+                        insertHtmlIntoWysiwyg(`<div class="lf-wy-callout"><strong>Note (v.${cn.vNum}):</strong> ${cn.html}</div>`);
+                    };
+                    scrollEl.appendChild(card);
+                });
+            }
+
+            const masterEd = document.getElementById('masterNoteEditor');
+            const masterHtml = masterEd ? masterEd.innerHTML.trim() : '';
+            const hdr2 = document.createElement('div');
+            hdr2.style.cssText = 'font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#d97706;margin-top:6px;';
+            hdr2.textContent = 'Master Exegetical Notes';
+            scrollEl.appendChild(hdr2);
+
+            const mCard = document.createElement('div');
+            mCard.className = 'lf-wy-ref-card';
+            if (masterHtml) {
+                mCard.innerHTML = `
+                    <div style="display:flex;justify-content:flex-end;margin-bottom:6px;">
+                        <button type="button" class="lf-wy-tbtn" style="height:22px;padding:0 8px;font-size:10.5px;">+ Insert Master Notes</button>
+                    </div>
+                    <div style="font-size:12.5px;max-height:260px;overflow-y:auto;">${masterHtml}</div>
+                `;
+                mCard.querySelector('button').onclick = () => insertHtmlIntoWysiwyg(masterHtml);
+            } else {
+                mCard.style.opacity = '0.78';
+                mCard.textContent = 'Master Exegetical Notes document is currently empty.';
+            }
+            scrollEl.appendChild(mCard);
+            return;
+        }
+
+        if (mode === 'outlines') {
+            titleEl.innerHTML = `📋 Big Idea &amp; Saved Outlines`;
+            const addRowCard = (label, content, insertHtml) => {
+                const c = document.createElement('div');
+                c.className = 'lf-wy-ref-card';
+                c.innerHTML = `
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+                        <strong style="font-size:11px;text-transform:uppercase;letter-spacing:0.04em;color:#6366f1;">${escapeHtml(label)}</strong>
+                        ${content ? '<button type="button" class="lf-wy-tbtn" style="height:22px;padding:0 7px;font-size:10.5px;">+ Insert</button>' : ''}
+                    </div>
+                    <div style="font-size:12.5px;white-space:pre-wrap;">${content ? escapeHtml(content) : '<em style="opacity:0.6;">Not filled in yet</em>'}</div>
+                `;
+                const btn = c.querySelector('button');
+                if (btn) btn.onclick = () => insertHtmlIntoWysiwyg(insertHtml);
+                scrollEl.appendChild(c);
+            };
+
+            addRowCard('1. Grammatical Skeleton', entry.skeleton || '', `<blockquote><strong>Grammatical Skeleton:</strong><br>${escapeHtml(entry.skeleton || '').replace(/\n/g, '<br>')}</blockquote>`);
+            const exegText = [entry.exegeticalSubject, entry.exegeticalComplement].filter(Boolean).join(' — ');
+            addRowCard('2. Exegetical Idea (Then & There)', exegText, `<p><strong>Exegetical Idea:</strong> ${escapeHtml(exegText)}</p>`);
+            addRowCard('3. Homiletical Proposition (Here & Now)', entry.homileticalProposition || '', `<div class="lf-wy-callout"><strong>Big Idea:</strong> ${escapeHtml(entry.homileticalProposition || '')}</div>`);
+
+            const pts = entry.points || [];
+            const ptsCard = document.createElement('div');
+            ptsCard.className = 'lf-wy-ref-card';
+            ptsCard.innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
+                    <strong style="font-size:11px;text-transform:uppercase;letter-spacing:0.04em;color:#6366f1;">4. Supporting Points (${pts.length})</strong>
+                    ${pts.length ? '<button type="button" class="lf-wy-tbtn" style="height:22px;padding:0 7px;font-size:10.5px;">+ Insert Outline</button>' : ''}
+                </div>
+                ${pts.length ? `<ol style="margin:0;padding-left:18px;font-size:12.5px;">${pts.map((p) => `<li><strong>${escapeHtml(p.text || '')}</strong> <span style="opacity:0.65;">${escapeHtml([p.ref, p.tag].filter(Boolean).join(' · '))}</span></li>`).join('')}</ol>` : '<em style="opacity:0.6;">No points drafted yet</em>'}
+            `;
+            const insPtsBtn = ptsCard.querySelector('button');
+            if (insPtsBtn) {
+                insPtsBtn.onclick = () => {
+                    insertHtmlIntoWysiwyg(`<ol class="lf-outline-roman">${pts.map((p) => `<li><strong>${escapeHtml(p.text || '')}</strong> ${p.ref ? `<em>(${escapeHtml(p.ref)})</em>` : ''}</li>`).join('')}</ol>`);
+                };
+            }
+            scrollEl.appendChild(ptsCard);
+
+            const store = loadStudioStore();
+            const savedItems = Object.values(store.passages || {})
+                .filter((p) => String(p.bookNum) === String(studioState.bookNum) && String(p.chapterNum) === String(studioState.chapterNum))
+                .sort((a, b) => (a.startVerse || 0) - (b.startVerse || 0));
+            if (savedItems.length > 1) {
+                const chHdr = document.createElement('div');
+                chHdr.style.cssText = 'font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#0f766e;margin-top:6px;';
+                chHdr.textContent = `Other Saved Paragraphs in ${studioState.bookName} ${studioState.chapterNum}`;
+                scrollEl.appendChild(chHdr);
+                savedItems.forEach((it) => {
+                    const rLbl = it.startVerse === it.endVerse ? `${it.bookName} ${it.chapterNum}:${it.startVerse}` : `${it.bookName} ${it.chapterNum}:${it.startVerse}–${it.endVerse}`;
+                    const sc = document.createElement('div');
+                    sc.className = 'lf-wy-ref-card';
+                    sc.innerHTML = `
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+                            <strong>${escapeHtml(rLbl)}</strong>
+                            <button type="button" class="lf-wy-tbtn" style="height:22px;padding:0 7px;font-size:10.5px;">+ Insert</button>
+                        </div>
+                        <div style="font-size:12px;">${escapeHtml(it.homileticalProposition || it.exegeticalSubject || 'Saved paragraph outline')}</div>
+                    `;
+                    sc.querySelector('button').onclick = () => {
+                        insertHtmlIntoWysiwyg(`<h3>${escapeHtml(rLbl)}</h3>${it.homileticalProposition ? `<p><strong>${escapeHtml(it.homileticalProposition)}</strong></p>` : ''}`);
+                    };
+                    scrollEl.appendChild(sc);
+                });
+            }
+            return;
+        }
+
+        if (mode === 'scripture') {
+            titleEl.innerHTML = `📖 Scripture Text · ${escapeHtml(currentPassageTitle())}`;
+            const ed = getEditor();
+            const byVerse = new Map();
+            if (ed) {
+                const blocks = Array.from(ed.querySelectorAll(`div[data-book-num="${studioState.bookNum}"][data-chapter-num="${studioState.chapterNum}"]:not(.lex-chapter-banner):not(.lex-thought-spacer)`));
+                blocks.forEach((b) => {
+                    const vn = parseInt(b.dataset.verseNum || '0', 10);
+                    if (vn >= studioState.startVerse && vn <= studioState.endVerse) {
+                        const t = extractCleanBlockText(b);
+                        if (!t) return;
+                        byVerse.set(vn, byVerse.has(vn) ? `${byVerse.get(vn)} ${t}` : t);
+                    }
+                });
+            }
+            if (byVerse.size === 0) {
+                const emp = document.createElement('div');
+                emp.className = 'lf-wy-ref-card';
+                emp.textContent = 'No verses loaded in the active range.';
+                scrollEl.appendChild(emp);
+                return;
+            }
+            const quoteAllBtn = document.createElement('button');
+            quoteAllBtn.type = 'button';
+            quoteAllBtn.className = 'lf-wy-tbtn primary';
+            quoteAllBtn.textContent = `+ Quote Entire ${currentPassageTitle()}`;
+            quoteAllBtn.onclick = () => {
+                const joined = Array.from(byVerse.entries()).map(([v, txt]) => `<sup><strong>${v}</strong></sup> ${escapeHtml(txt)}`).join(' ');
+                insertHtmlIntoWysiwyg(`<blockquote>${joined}<br><strong>— ${escapeHtml(currentPassageTitle())}</strong></blockquote>`);
+            };
+            scrollEl.appendChild(quoteAllBtn);
+
+            byVerse.forEach((txt, vNum) => {
+                const vc = document.createElement('div');
+                vc.className = 'lf-wy-ref-card';
+                vc.innerHTML = `
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+                        <strong style="font-size:11.5px;color:#d97706;">${escapeHtml(studioState.bookName)} ${studioState.chapterNum}:${vNum}</strong>
+                        <button type="button" class="lf-wy-tbtn" style="height:22px;padding:0 7px;font-size:10.5px;">+ Quote</button>
+                    </div>
+                    <div style="font-family:Georgia,serif;font-size:13.5px;">${escapeHtml(txt)}</div>
+                `;
+                vc.querySelector('button').onclick = () => {
+                    insertHtmlIntoWysiwyg(`<blockquote>“${escapeHtml(txt)}” — <strong>${escapeHtml(studioState.bookName)} ${studioState.chapterNum}:${vNum}</strong></blockquote>`);
+                };
+                scrollEl.appendChild(vc);
+            });
+            return;
+        }
+
+        if (mode === 'drafts') {
+            titleEl.innerHTML = `📂 Saved Sermons &amp; Lessons`;
+            const newBtn = document.createElement('button');
+            newBtn.type = 'button';
+            newBtn.className = 'lf-wy-tbtn primary';
+            newBtn.textContent = `+ New Draft for ${currentPassageTitle()}`;
+            newBtn.onclick = () => {
+                persistActiveWysiwygDoc(true);
+                const tplSel = document.getElementById('lfWysiwygTemplateSelect');
+                const tpl = (tplSel && tplSel.value) || 'sermon';
+                const store = loadWysiwygStore();
+                const id = 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                const refTitle = currentPassageTitle();
+                store.docs[id] = {
+                    id,
+                    title: `${refTitle} — ${tpl.replace('_', ' ')}`,
+                    passageKey: currentPassageKey(),
+                    passageTitle: refTitle,
+                    template: tpl,
+                    html: buildWysiwygTemplateHtml(tpl),
+                    updatedAt: Date.now()
+                };
+                store.lastByPassage[currentPassageKey()] = id;
+                saveWysiwygStore(store);
+                wysiwygState.activeDocId = id;
+                hydrateWysiwygEditorFromDoc(store.docs[id]);
+                renderWysiwygReferenceDrawer();
+                showToast('Created new draft!');
+            };
+            scrollEl.appendChild(newBtn);
+
+            const store = loadWysiwygStore();
+            const docs = Object.values(store.docs || {}).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+            docs.forEach((d) => {
+                const isCur = d.id === wysiwygState.activeDocId;
+                const dc = document.createElement('div');
+                dc.className = 'lf-wy-ref-card';
+                if (isCur) dc.style.borderColor = '#4f46e5';
+                const dt = d.updatedAt ? new Date(d.updatedAt).toLocaleDateString() : '';
+                dc.innerHTML = `
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+                        <strong style="font-size:13px;">${escapeHtml(d.title || 'Untitled Draft')}</strong>
+                        <div style="display:flex;gap:4px;">
+                            ${!isCur ? '<button type="button" data-open-doc="1" class="lf-wy-tbtn" style="height:22px;padding:0 7px;font-size:10.5px;">Open</button>' : '<span style="font-size:10px;font-weight:800;color:#4f46e5;">Active</span>'}
+                            <button type="button" data-del-doc="1" class="lf-wy-tbtn" style="height:22px;padding:0 6px;font-size:10.5px;color:#e11d48;" title="Delete draft">✕</button>
+                        </div>
+                    </div>
+                    <div style="font-size:11px;opacity:0.72;">${escapeHtml(d.passageTitle || '')} · ${escapeHtml(d.template || 'sermon')} · ${escapeHtml(dt)}</div>
+                `;
+                const openB = dc.querySelector('[data-open-doc]');
+                if (openB) {
+                    openB.onclick = () => {
+                        persistActiveWysiwygDoc(true);
+                        wysiwygState.activeDocId = d.id;
+                        hydrateWysiwygEditorFromDoc(d);
+                        renderWysiwygReferenceDrawer();
+                    };
+                }
+                const delB = dc.querySelector('[data-del-doc]');
+                if (delB) {
+                    delB.onclick = () => {
+                        if (!confirm(`Delete "${d.title || 'this draft'}"?`)) return;
+                        const st2 = loadWysiwygStore();
+                        delete st2.docs[d.id];
+                        saveWysiwygStore(st2);
+                        if (wysiwygState.activeDocId === d.id) {
+                            wysiwygState.activeDocId = null;
+                            const nextDoc = getActiveWysiwygDoc(true);
+                            hydrateWysiwygEditorFromDoc(nextDoc);
+                        }
+                        renderWysiwygReferenceDrawer();
+                    };
+                }
+                scrollEl.appendChild(dc);
+            });
+        }
+    }
+
+    function hydrateWysiwygEditorFromDoc(doc) {
+        if (!doc) return;
+        const titleIn = document.getElementById('lfWysiwygTitleInput');
+        const refPill = document.getElementById('lfWysiwygRefPill');
+        const tplSel = document.getElementById('lfWysiwygTemplateSelect');
+        const sheet = document.getElementById('lfWysiwygSheet');
+        if (titleIn) titleIn.value = doc.title || `${currentPassageTitle()} — Sermon`;
+        if (refPill) refPill.textContent = doc.passageTitle || currentPassageTitle();
+        if (tplSel) tplSel.value = doc.template || 'sermon';
+        if (sheet) {
+            sheet.innerHTML = doc.html || '';
+            sheet.style.fontSize = `${wysiwygState.fontSizePx}px`;
+        }
+        updateWysiwygWordStats();
+    }
+
+    function exportWysiwygAsWordDoc() {
+        persistActiveWysiwygDoc(true);
+        const doc = getActiveWysiwygDoc(false);
+        const sheet = document.getElementById('lfWysiwygSheet');
+        if (!sheet) return;
+        const title = (doc && doc.title) || currentPassageTitle();
+        const htmlDoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
+            body{font-family:Georgia,serif;font-size:12pt;line-height:1.65;color:#111827;max-width:720px;margin:32px auto;}
+            h1{font-family:Calibri,Arial,sans-serif;font-size:20pt;color:#1e1b4b;margin-bottom:8pt;}
+            h2{font-family:Calibri,Arial,sans-serif;font-size:14pt;color:#3730a3;border-bottom:1px solid #cbd5e1;padding-bottom:3pt;margin-top:16pt;}
+            h3{font-family:Calibri,Arial,sans-serif;font-size:12pt;color:#0f766e;}
+            blockquote{border-left:3pt solid #4f46e5;padding:6pt 12pt;background:#f8fafc;font-style:italic;}
+            .lf-wy-meta-box{padding:8pt 12pt;border:1px solid #cbd5e1;background:#f8fafc;font-family:Calibri,Arial,sans-serif;font-size:10.5pt;margin-bottom:12pt;}
+            .lf-wy-callout{padding:8pt 12pt;border:1px solid #10b981;background:#ecfdf5;font-family:Calibri,Arial,sans-serif;font-size:10.5pt;}
+            ol.lf-outline-roman{list-style-type:upper-roman;} ol.lf-outline-roman ol{list-style-type:upper-alpha;} ol.lf-outline-roman ol ol{list-style-type:decimal;} ol.lf-outline-roman ol ol ol{list-style-type:lower-alpha;}
+            ol.lf-outline-exegetical{list-style-type:upper-roman;} ol.lf-outline-exegetical ol{list-style-type:decimal;} ol.lf-outline-exegetical ol ol{list-style-type:lower-alpha;}
+        </style></head><body>${sheet.innerHTML}</body></html>`;
+        const safeName = title.replace(/[^a-z0-9]+/gi, '_').toLowerCase();
+        downloadBlob(new Blob([htmlDoc], { type: 'application/msword;charset=utf-8' }), `${safeName || 'lexflow_sermon'}.doc`);
+        showToast('Word (.doc) manuscript downloaded!');
+    }
+
+    function printWysiwygManuscript() {
+        persistActiveWysiwygDoc(true);
+        const doc = getActiveWysiwygDoc(false);
+        const sheet = document.getElementById('lfWysiwygSheet');
+        if (!sheet) return;
+        const title = (doc && doc.title) || currentPassageTitle();
+        const win = window.open('', '_blank', 'width=900,height=780');
+        if (!win) { showToast('Please allow pop-ups to print PDF.'); return; }
+        win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
+            @page{margin:0.8in;}
+            body{font-family:Georgia,serif;font-size:12pt;line-height:1.7;color:#0f172a;max-width:740px;margin:0 auto;}
+            h1{font-family:-apple-system,Segoe UI,sans-serif;font-size:21pt;color:#1e1b4b;margin:0 0 10px;}
+            h2{font-family:-apple-system,Segoe UI,sans-serif;font-size:14pt;color:#3730a3;border-bottom:1.5px solid #cbd5e1;padding-bottom:4px;margin-top:20px;}
+            h3{font-family:-apple-system,Segoe UI,sans-serif;font-size:12pt;color:#0f766e;}
+            blockquote{border-left:4px solid #4f46e5;padding:8px 14px;background:#f8fafc;font-style:italic;margin:12px 0;}
+            .lf-wy-meta-box{padding:10px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;font-family:-apple-system,Segoe UI,sans-serif;font-size:10.5pt;margin-bottom:16px;}
+            .lf-wy-callout{padding:10px 14px;border:1px solid #10b981;border-radius:8px;background:#ecfdf5;font-family:-apple-system,Segoe UI,sans-serif;font-size:10.5pt;margin:12px 0;}
+            ol.lf-outline-roman{list-style-type:upper-roman;padding-left:24px;} ol.lf-outline-roman ol{list-style-type:upper-alpha;} ol.lf-outline-roman ol ol{list-style-type:decimal;} ol.lf-outline-roman ol ol ol{list-style-type:lower-alpha;}
+            ol.lf-outline-decimal{counter-reset:d;list-style:none;padding-left:6px;} ol.lf-outline-decimal ol{counter-reset:d;list-style:none;padding-left:22px;} ol.lf-outline-decimal li{counter-increment:d;} ol.lf-outline-decimal li::before{content:counters(d,".") ". ";font-weight:700;color:#4f46e5;}
+            ol.lf-outline-exegetical{list-style-type:upper-roman;padding-left:24px;} ol.lf-outline-exegetical ol{list-style-type:decimal;} ol.lf-outline-exegetical ol ol{list-style-type:lower-alpha;}
+        </style></head><body>${sheet.innerHTML}</body></html>`);
+        win.document.close();
+        win.focus();
+        setTimeout(() => win.print(), 300);
+    }
+
+    async function copyWysiwygRichText() {
+        const sheet = document.getElementById('lfWysiwygSheet');
+        if (!sheet) return;
+        const html = sheet.innerHTML;
+        const text = sheet.innerText || '';
+        try {
+            if (navigator.clipboard && window.ClipboardItem) {
+                await navigator.clipboard.write([
+                    new ClipboardItem({
+                        'text/html': new Blob([html], { type: 'text/html' }),
+                        'text/plain': new Blob([text], { type: 'text/plain' })
+                    })
+                ]);
+                showToast('Copied formatted manuscript! Paste directly into Word, Pages, or Docs.');
+                return;
+            }
+        } catch (e) {}
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            showToast('Copied manuscript text to clipboard!');
+        }
+    }
+
+    function buildWysiwygDOM() {
+        if (document.getElementById('lfWysiwygOverlay')) return;
+        ensureWysiwygStyles();
+
+        const ov = document.createElement('div');
+        ov.id = 'lfWysiwygOverlay';
+        ov.setAttribute('role', 'dialog');
+        ov.setAttribute('aria-modal', 'true');
+        ov.setAttribute('aria-label', 'Full-Screen Sermon & Lesson WYSIWYG Editor');
+
+        ov.innerHTML = `
+            <div class="lf-wy-header">
+                <div class="lf-wy-brand">
+                    <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#0f766e,#4f46e5);color:#fff;font-size:13px;flex-shrink:0;">✍️</span>
+                    <input id="lfWysiwygTitleInput" class="lf-wy-title-input" type="text" autocomplete="off" placeholder="Sermon or Lesson Title..." />
+                    <span id="lfWysiwygRefPill" class="lf-wy-ref-pill">Hebrews 1:1–4</span>
+                </div>
+
+                <!-- Compact Quick-Access Top Icons: Access Notes, Text Flows, Outlines, Scripture, Drafts & Seamlessly Return to Editor -->
+                <div class="lf-wy-icon-dock" role="toolbar" aria-label="Study Resources Quick Switcher">
+                    <button type="button" class="lf-wy-dock-btn active" data-wy-dock="editor" title="Focus Full-Screen Editor (close side reference panel)"><span>✍️</span><span>Editor</span></button>
+                    <button type="button" class="lf-wy-dock-btn" data-wy-dock="flow" title="View live Text Flow tree pulled from your editor &amp; insert clauses"><span>❖</span><span>Text Flow</span></button>
+                    <button type="button" class="lf-wy-dock-btn" data-wy-dock="notes" title="Access your Clause Notes &amp; Master Exegetical Notes"><span>📝</span><span>Notes</span></button>
+                    <button type="button" class="lf-wy-dock-btn" data-wy-dock="outlines" title="Access Grammatical Skeleton, Big Idea &amp; Saved Outlines"><span>📋</span><span>Outlines</span></button>
+                    <button type="button" class="lf-wy-dock-btn" data-wy-dock="scripture" title="Read &amp; quote verses from the active passage"><span>📖</span><span>Scripture</span></button>
+                    <button type="button" class="lf-wy-dock-btn" data-wy-dock="drafts" title="Switch between saved sermons &amp; lessons or create a new draft"><span>📂</span><span>Drafts</span></button>
+                </div>
+
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="lf-wy-tbtn" id="lfWyCopyBtn" title="Copy formatted text for Word / Google Docs">📋 Copy</button>
+                    <button type="button" class="lf-wy-tbtn" id="lfWyWordBtn" title="Download Word (.doc) file">⬇ Word</button>
+                    <button type="button" class="lf-wy-tbtn primary" id="lfWyPrintBtn" title="Print or Save as PDF">🖨 Print / PDF</button>
+                    <button type="button" class="lf-wy-tbtn" id="lfWyCloseBtn" title="Return to Flowchart &amp; Big Idea (Esc)">✕ Close</button>
+                </div>
+            </div>
+
+            <div class="lf-wy-toolbar">
+                <!-- Template Selector -->
+                <span style="font-size:11px;font-weight:700;opacity:0.72;">Template:</span>
+                <select id="lfWysiwygTemplateSelect" class="lf-wy-select" title="Choose Sermon or Lesson Outline Template">
+                    <option value="sermon">Sermon (I. A. 1. a.)</option>
+                    <option value="homiletical">Homiletical (Big Idea · I. A. 1.)</option>
+                    <option value="lesson">Lesson (Decimal · 1. 1.1 1.2)</option>
+                    <option value="exegetical_sermon">Exegetical Sermon (Clause Flow · I. 1. a.)</option>
+                    <option value="blank">Blank Manuscript</option>
+                </select>
+                <button type="button" class="lf-wy-tbtn primary" id="lfWyApplyTemplateBtn" title="Load chosen template pre-filled from your current Text Flow &amp; Big Idea">Apply Template</button>
+
+                <div class="lf-wy-sep"></div>
+
+                <!-- Block Style -->
+                <select id="lfWyBlockSelect" class="lf-wy-select" title="Paragraph / Heading Style">
+                    <option value="P">Body Text</option>
+                    <option value="H1">Title (H1)</option>
+                    <option value="H2">Section (H2)</option>
+                    <option value="H3">Sub-Heading (H3)</option>
+                    <option value="BLOCKQUOTE">Scripture Quote</option>
+                </select>
+
+                <button type="button" class="lf-wy-tbtn" data-wy-cmd="bold" title="Bold (⌘/Ctrl+B)"><strong>B</strong></button>
+                <button type="button" class="lf-wy-tbtn" data-wy-cmd="italic" title="Italic (⌘/Ctrl+I)"><em>I</em></button>
+                <button type="button" class="lf-wy-tbtn" data-wy-cmd="underline" title="Underline (⌘/Ctrl+U)"><u>U</u></button>
+                <button type="button" class="lf-wy-tbtn" data-wy-cmd="strikeThrough" title="Strikethrough"><s>S</s></button>
+
+                <div class="lf-wy-sep"></div>
+
+                <!-- Multi-Level Outline Systems -->
+                <button type="button" class="lf-wy-tbtn" id="lfWyOutlineRomanBtn" title="Roman Outline (I. → A. → 1. → a.)">I. A. 1.</button>
+                <button type="button" class="lf-wy-tbtn" id="lfWyOutlineDecBtn" title="Decimal Outline (1. → 1.1 → 1.1.1)">1. 1.1</button>
+                <button type="button" class="lf-wy-tbtn" id="lfWyOutlineExegBtn" title="Exegetical Outline (I. → 1. → a.)">I. 1. a.</button>
+                <button type="button" class="lf-wy-tbtn" data-wy-cmd="insertUnorderedList" title="Bulleted List">• List</button>
+                <button type="button" class="lf-wy-tbtn" data-wy-cmd="indent" title="Indent Outline Level (Tab)">⇥</button>
+                <button type="button" class="lf-wy-tbtn" data-wy-cmd="outdent" title="Outdent Outline Level (Shift+Tab)">⇤</button>
+
+                <div class="lf-wy-sep"></div>
+
+                <button type="button" class="lf-wy-tbtn" id="lfWyCalloutBtn" title="Insert Gospel / Application Callout Box">💡 Callout</button>
+                <button type="button" class="lf-wy-tbtn" id="lfWyHighlightBtn" title="Highlight Selected Text">🖍</button>
+                <button type="button" class="lf-wy-tbtn" data-wy-cmd="insertHorizontalRule" title="Insert Horizontal Divider">—</button>
+                <button type="button" class="lf-wy-tbtn" data-wy-cmd="removeFormat" title="Clear Formatting">🧹</button>
+
+                <div style="margin-left:auto;display:inline-flex;align-items:center;gap:4px;">
+                    <button type="button" class="lf-wy-tbtn" id="lfWyZoomOutBtn" title="Smaller Font">A−</button>
+                    <button type="button" class="lf-wy-tbtn" id="lfWyZoomInBtn" title="Larger Font">A+</button>
+                </div>
+            </div>
+
+            <div class="lf-wy-body">
+                <aside id="lfWysiwygDrawer" class="lf-wy-drawer" aria-label="Study Reference Panel">
+                    <div class="lf-wy-drawer-head">
+                        <strong id="lfWysiwygDrawerTitle" style="font-size:12.5px;">Reference</strong>
+                        <button type="button" class="lf-wy-tbtn" id="lfWyReturnToEditorBtn" style="height:24px;padding:0 9px;font-size:11px;">← Return to Editor</button>
+                    </div>
+                    <div id="lfWysiwygDrawerScroll" class="lf-wy-drawer-scroll"></div>
+                </aside>
+
+                <div class="lf-wy-canvas-wrap">
+                    <div id="lfWysiwygSheet" class="lf-wy-sheet" contenteditable="true" spellcheck="true"></div>
+                </div>
+            </div>
+
+            <div class="lf-wy-footer">
+                <div style="display:flex;align-items:center;gap:12px;">
+                    <span id="lfWysiwygSaveState" style="color:#059669;font-weight:700;">Auto-saved</span>
+                    <span id="lfWysiwygStats">0 words · ~1 min speaking time</span>
+                </div>
+                <div>Tip: Press <strong>Tab</strong> / <strong>Shift+Tab</strong> inside any numbered outline to step between <strong>I. → A. → 1. → a.</strong> or <strong>1. → 1.1</strong></div>
+            </div>
+        `;
+
+        document.body.appendChild(ov);
+
+        const sheet = ov.querySelector('#lfWysiwygSheet');
+        const closeWysiwyg = () => {
+            persistActiveWysiwygDoc(true);
+            ov.classList.remove('is-open');
+        };
+
+        ov.querySelector('#lfWyCloseBtn').onclick = closeWysiwyg;
+        ov.querySelector('#lfWyReturnToEditorBtn').onclick = () => {
+            wysiwygState.activeDrawer = null;
+            renderWysiwygReferenceDrawer();
+        };
+
+        ov.querySelectorAll('.lf-wy-dock-btn').forEach((btn) => {
+            btn.onclick = () => {
+                const target = btn.getAttribute('data-wy-dock');
+                if (target === 'editor' || wysiwygState.activeDrawer === target) {
+                    wysiwygState.activeDrawer = null;
+                } else {
+                    wysiwygState.activeDrawer = target;
+                }
+                renderWysiwygReferenceDrawer();
+            };
+        });
+
+        ov.querySelectorAll('.lf-wy-tbtn').forEach((b) => {
+            if (!b.id || b.getAttribute('data-wy-cmd')) {
+                b.addEventListener('mousedown', (e) => e.preventDefault());
+            }
+        });
+        ov.querySelectorAll('[data-wy-cmd]').forEach((btn) => {
+            btn.onclick = () => {
+                sheet.focus();
+                document.execCommand(btn.getAttribute('data-wy-cmd'), false, null);
+                saveWysiwygSelection();
+                persistActiveWysiwygDoc();
+            };
+        });
+
+        ov.querySelector('#lfWyBlockSelect').onchange = (e) => {
+            sheet.focus();
+            document.execCommand('formatBlock', false, e.target.value);
+            saveWysiwygSelection();
+            persistActiveWysiwygDoc();
+        };
+
+        ov.querySelector('#lfWyOutlineRomanBtn').onclick = () => applyOutlineListStyle('lf-outline-roman');
+        ov.querySelector('#lfWyOutlineDecBtn').onclick = () => applyOutlineListStyle('lf-outline-decimal');
+        ov.querySelector('#lfWyOutlineExegBtn').onclick = () => applyOutlineListStyle('lf-outline-exegetical');
+
+        ov.querySelector('#lfWyCalloutBtn').onclick = () => {
+            insertHtmlIntoWysiwyg(`<div class="lf-wy-callout"><strong>Gospel / Application Point:</strong> Write key takeaway here...</div><p><br></p>`);
+        };
+        ov.querySelector('#lfWyHighlightBtn').onclick = () => {
+            sheet.focus();
+            const isDark = document.documentElement.classList.contains('dark');
+            document.execCommand('hiliteColor', false, isDark ? '#854d0e' : '#fef08a');
+            persistActiveWysiwygDoc();
+        };
+
+        ov.querySelector('#lfWyZoomOutBtn').onclick = () => {
+            wysiwygState.fontSizePx = Math.max(13, wysiwygState.fontSizePx - 1);
+            sheet.style.fontSize = `${wysiwygState.fontSizePx}px`;
+        };
+        ov.querySelector('#lfWyZoomInBtn').onclick = () => {
+            wysiwygState.fontSizePx = Math.min(24, wysiwygState.fontSizePx + 1);
+            sheet.style.fontSize = `${wysiwygState.fontSizePx}px`;
+        };
+
+        ov.querySelector('#lfWyApplyTemplateBtn').onclick = () => {
+            const tpl = ov.querySelector('#lfWysiwygTemplateSelect').value;
+            const currentTxt = (sheet.innerText || '').trim();
+            if (currentTxt.length > 40 && !confirm('Replace the current draft with the selected template? (Tip: You can create a new draft under 📂 Drafts first to keep both!)')) {
+                return;
+            }
+            const html = buildWysiwygTemplateHtml(tpl);
+            sheet.innerHTML = html;
+            const titleIn = ov.querySelector('#lfWysiwygTitleInput');
+            const labelMap = { sermon: 'Sermon', homiletical: 'Homiletical Sermon', lesson: 'Bible Study Lesson', exegetical_sermon: 'Exegetical Sermon', blank: 'Notes' };
+            if (titleIn) titleIn.value = `${currentPassageTitle()} — ${labelMap[tpl] || 'Draft'}`;
+            persistActiveWysiwygDoc(true);
+            showToast(`Applied ${labelMap[tpl] || tpl} template!`);
+        };
+
+        ov.querySelector('#lfWysiwygTitleInput').oninput = () => persistActiveWysiwygDoc();
+        ov.querySelector('#lfWyCopyBtn').onclick = copyWysiwygRichText;
+        ov.querySelector('#lfWyWordBtn').onclick = exportWysiwygAsWordDoc;
+        ov.querySelector('#lfWyPrintBtn').onclick = printWysiwygManuscript;
+
+        sheet.addEventListener('input', () => {
+            saveWysiwygSelection();
+            persistActiveWysiwygDoc();
+        });
+        sheet.addEventListener('keyup', saveWysiwygSelection);
+        sheet.addEventListener('mouseup', saveWysiwygSelection);
+        sheet.addEventListener('keydown', (e) => {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                document.execCommand(e.shiftKey ? 'outdent' : 'indent', false, null);
+                persistActiveWysiwygDoc();
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && ov.classList.contains('is-open')) {
+                if (wysiwygState.activeDrawer) {
+                    wysiwygState.activeDrawer = null;
+                    renderWysiwygReferenceDrawer();
+                } else {
+                    closeWysiwyg();
+                }
+            }
+        });
+    }
+
+    function openSermonWysiwygStudio(initialDrawer = null) {
+        buildModalDOM();
+        if (!studioState.parsed || !studioState.parsed.nodes || studioState.parsed.nodes.length === 0) {
+            const ctx = detectCurrentVisibleContext();
+            if (ctx) {
+                studioState.bookNum = ctx.bookNum;
+                studioState.bookName = ctx.bookName;
+                studioState.chapterNum = ctx.chapterNum;
+                studioState.startVerse = ctx.startVerse;
+                studioState.endVerse = ctx.endVerse;
+                studioState.maxVerse = ctx.maxVerse;
+            }
+            studioState.parsed = readPassageClauses(studioState.bookNum, studioState.chapterNum, studioState.startVerse, studioState.endVerse);
+        }
+        buildWysiwygDOM();
+        const store = loadWysiwygStore();
+        const linked = store.lastByPassage && store.lastByPassage[currentPassageKey()];
+        wysiwygState.activeDocId = (linked && store.docs[linked]) ? linked : null;
+        const doc = getActiveWysiwygDoc(true);
+        hydrateWysiwygEditorFromDoc(doc);
+
+        wysiwygState.activeDrawer = initialDrawer;
+        renderWysiwygReferenceDrawer();
+        document.getElementById('lfWysiwygOverlay').classList.add('is-open');
+    }
+    window.openSermonWysiwygStudio = openSermonWysiwygStudio;
+
+    // =========================================================================
     // PART 9: INITIALIZATION
     // =========================================================================
     function initCleanState() {
@@ -30699,7 +32892,7 @@ function showContextMenu(x, y) {
             if (!t || t.nodeType !== 1) return true;
             if (t.id === 'englishHoverHighlightBox' || t.id === 'lfQuickToast' || t.id === 'parallelHoverInfoBar') return true;
             if (t.classList && (t.classList.contains('orig-word-token') || t.classList.contains('lf-cf-inline-badge') || t.classList.contains('lf-tap-pressed'))) return true;
-            if (t.closest && t.closest('#parallelOriginalPane, #lfLongPressLexPopover, #lfTabletActionBar, #lfCursorOverlay, #lfCursorMiniPill')) return true;
+            if (t.closest && t.closest('#parallelOriginalPane, #lfLongPressLexPopover, #lfTabletActionBar, #lfCursorOverlay, #lfCursorMiniPill, #lfWysiwygOverlay')) return true;
             return false;
         };
 
@@ -40274,7 +42467,7 @@ function showContextMenu(x, y) {
 
         const active = document.activeElement;
         if (active && /^(INPUT|TEXTAREA|SELECT)$/i.test(active.tagName)) return;
-        if (active && active.closest && active.closest('#lfLsjModalOverlay, #lfTriStudioOverlay, #lfCatssModalOverlay, #lfLxxDrawer')) return;
+        if (active && active.closest && active.closest('#lfLsjModalOverlay, #lfTriStudioOverlay, #lfCatssModalOverlay, #lfLxxDrawer, #lfWysiwygOverlay')) return;
 
         const ed = getThoughtEditor();
         if (!ed) return;
