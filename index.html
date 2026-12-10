@@ -1846,18 +1846,23 @@
                         <span id="globalSaveStatus" class="text-emerald-500 font-semibold text-[11px]">Auto-saved</span>
                     </div>
                   <div class="flex items-center gap-1.5">
-                        <select id="projectSelect" onchange="loadSelectedProject(false, true)" class="glass-control flex-1 min-w-0 text-gray-800 dark:text-gray-200 px-2.5 py-1.5 outline-none font-medium text-xs cursor-pointer">
+                        <select id="projectSelect" onchange="closeInlineRenameProject('sidebar'); loadSelectedProject(false, true)" class="glass-control flex-1 min-w-0 text-gray-800 dark:text-gray-200 px-2.5 py-1.5 outline-none font-medium text-xs cursor-pointer">
                             <option value="lexflow_default">Default Scratchpad</option>
                         </select>
                         <button type="button" onclick="loadSelectedProject(false, true)" class="glass-control px-2 py-1.5 !bg-indigo-600 hover:!bg-indigo-700 text-white font-bold text-[11px] shrink-0 cursor-pointer" title="Load &amp; jump to the selected project's passage and thought-flow diagram">
                             Open
                         </button>
-                        <button type="button" onclick="renameCurrentProject('projectSelect')" class="glass-control px-2 py-1.5 text-amber-700 dark:text-amber-300 font-bold text-[11px] shrink-0 cursor-pointer" title="Rename the selected project">
+                        <button type="button" onclick="openInlineRenameProject('sidebar')" class="glass-control px-2 py-1.5 text-amber-700 dark:text-amber-300 font-bold text-[11px] shrink-0 cursor-pointer" title="Edit / rename the selected project">
                             <i class="fa-solid fa-pen"></i>
                         </button>
                     </div>
+                    <div id="sidebarRenameProjectBar" class="hidden flex items-center gap-1 p-1.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/70">
+                        <input id="sidebarRenameProjectInput" type="text" name="lf_rename_sidebar" autocomplete="off" spellcheck="false" placeholder="Edit project title..." class="select-text glass-control flex-1 min-w-0 px-2 py-1 text-[11px] text-gray-900 dark:text-white outline-none" onkeydown="if(event.key==='Enter'){ event.preventDefault(); commitInlineRenameProject('sidebar'); } else if(event.key==='Escape'){ event.preventDefault(); closeInlineRenameProject('sidebar'); }">
+                        <button type="button" onclick="commitInlineRenameProject('sidebar')" class="glass-control px-2 py-1 !bg-amber-600 hover:!bg-amber-700 text-white font-bold text-[11px] shrink-0 cursor-pointer" title="Save new title"><i class="fa-solid fa-check"></i></button>
+                        <button type="button" onclick="closeInlineRenameProject('sidebar')" class="glass-control px-2 py-1 text-gray-600 dark:text-gray-300 font-bold text-[11px] shrink-0 cursor-pointer" title="Cancel"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
                     <div class="flex items-center gap-1">
-                        <input id="sidebarNewProjectNameInput" type="text" placeholder="New project name (e.g. James 1 Study)..." class="select-text glass-control flex-1 min-w-0 px-2 py-1.5 text-[11px] text-gray-900 dark:text-white outline-none" onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveCurrentAsNewProject('sidebarNewProjectNameInput'); }">
+                        <input id="sidebarNewProjectNameInput" type="text" name="lf_new_proj_sidebar" autocomplete="off" placeholder="New project name (e.g. James 1 Study)..." class="select-text glass-control flex-1 min-w-0 px-2 py-1.5 text-[11px] text-gray-900 dark:text-white outline-none" onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveCurrentAsNewProject('sidebarNewProjectNameInput'); }">
                         <button type="button" onclick="saveCurrentAsNewProject('sidebarNewProjectNameInput')" class="glass-control px-2.5 py-1.5 !bg-emerald-600 hover:!bg-emerald-700 text-white font-bold text-[11px] shrink-0 cursor-pointer" title="Save current workspace & notes as a new named project">+ Save</button>
                     </div>
                     <div class="grid grid-cols-2 gap-1.5">
@@ -2327,16 +2332,33 @@
                             <span id="settingsProjectsCountBadge" class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">1 project saved</span>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <div class="flex items-center gap-1.5 flex-1 min-w-[200px]">
-                                <select id="settingsProjectSelect" onchange="switchProjectFromSettings(this.value)" class="glass-control flex-1 min-w-0 px-3 py-1.5 text-xs font-semibold text-gray-800 dark:text-gray-100 outline-none cursor-pointer">
+                            <div class="flex items-center gap-1.5 flex-1 min-w-[220px]">
+                                <select id="settingsProjectSelect" onchange="closeInlineRenameProject('settings'); switchProjectFromSettings(this.value)" class="glass-control flex-1 min-w-0 px-3 py-1.5 text-xs font-semibold text-gray-800 dark:text-gray-100 outline-none cursor-pointer">
                                     <option value="lexflow_default">Default Scratchpad</option>
                                 </select>
-                                <button type="button" onclick="renameCurrentProject('settingsProjectSelect')" class="glass-control px-2.5 py-1.5 text-amber-700 dark:text-amber-300 hover:!bg-amber-600 hover:text-white font-bold text-xs shrink-0 cursor-pointer flex items-center space-x-1" title="Rename the selected project">
+                                <button type="button" onclick="openInlineRenameProject('settings')" class="glass-control px-2.5 py-1.5 text-amber-700 dark:text-amber-300 hover:!bg-amber-600 hover:text-white font-bold text-xs shrink-0 cursor-pointer flex items-center space-x-1" title="Edit / rename the selected project">
                                     <i class="fa-solid fa-pen text-[10px]"></i>
                                     <span>Rename</span>
                                 </button>
+                                <button type="button" onclick="deleteProjectFromSettings()" class="glass-control px-2.5 py-1.5 text-red-600 dark:text-red-400 hover:!bg-red-600 hover:text-white font-bold text-xs shrink-0 cursor-pointer flex items-center space-x-1" title="Delete the selected project">
+                                    <i class="fa-solid fa-trash-can text-[10px]"></i>
+                                    <span id="settingsDeleteProjectBtnLabel">Delete</span>
+                                </button>
                             </div>
-                            <input id="settingsNewProjectNameInput" type="text" placeholder="New project name (e.g. James Imperatives)..." class="select-text glass-control flex-1 min-w-[200px] px-3 py-1.5 text-xs text-gray-900 dark:text-white outline-none" onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveCurrentAsNewProject('settingsNewProjectNameInput'); }">
+                        </div>
+                        <div id="settingsRenameProjectBar" class="hidden flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/70">
+                            <span class="text-[11px] font-bold text-amber-800 dark:text-amber-300 shrink-0"><i class="fa-solid fa-pen-to-square mr-1"></i>Edit Name:</span>
+                            <input id="settingsRenameProjectInput" type="text" name="lf_rename_settings" autocomplete="off" spellcheck="false" placeholder="Enter new project title..." class="select-text glass-control flex-1 min-w-[180px] px-3 py-1.5 text-xs text-gray-900 dark:text-white outline-none" onkeydown="if(event.key==='Enter'){ event.preventDefault(); commitInlineRenameProject('settings'); } else if(event.key==='Escape'){ event.preventDefault(); closeInlineRenameProject('settings'); }">
+                            <button type="button" onclick="commitInlineRenameProject('settings')" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-sm transition cursor-pointer flex items-center space-x-1">
+                                <i class="fa-solid fa-check text-[10px]"></i>
+                                <span>Save Name</span>
+                            </button>
+                            <button type="button" onclick="closeInlineRenameProject('settings')" class="glass-control px-2.5 py-1.5 text-gray-600 dark:text-gray-300 font-semibold text-xs cursor-pointer">
+                                Cancel
+                            </button>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input id="settingsNewProjectNameInput" type="text" name="lf_new_proj_settings" autocomplete="off" placeholder="New project name (e.g. James Imperatives)..." class="select-text glass-control flex-1 min-w-[200px] px-3 py-1.5 text-xs text-gray-900 dark:text-white outline-none" onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveCurrentAsNewProject('settingsNewProjectNameInput'); }">
                             <button type="button" onclick="saveCurrentAsNewProject('settingsNewProjectNameInput')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition cursor-pointer flex items-center space-x-1">
                                 <i class="fa-solid fa-plus text-[10px]"></i>
                                 <span>Save New Project</span>
@@ -13641,6 +13663,20 @@ function showContextMenu(x, y) {
                 localStorage.setItem('lexflow_deleted_projects_v1', JSON.stringify(map || {}));
             } catch (e) {}
         }
+        function getCatalogUpdatedAtMap() {
+            try {
+                const raw = localStorage.getItem('lexflow_catalog_updated_at_v1');
+                const parsed = raw ? JSON.parse(raw) : {};
+                return (parsed && typeof parsed === 'object') ? parsed : {};
+            } catch (e) {
+                return {};
+            }
+        }
+        function saveCatalogUpdatedAtMap(map) {
+            try {
+                localStorage.setItem('lexflow_catalog_updated_at_v1', JSON.stringify(map || {}));
+            } catch (e) {}
+        }
         function getProjectsCatalog() {
             let parsed = {};
             try {
@@ -13930,6 +13966,7 @@ function showContextMenu(x, y) {
                     customRelations: getSavedCustomRelations()
                 },
                 catalog: catalog,
+                catalogUpdatedAt: getCatalogUpdatedAtMap(),
                 projects: projectsMap,
                 deletedProjects: getDeletedProjectsMap(),
                 lastFiveSearches: (typeof getSavedLastFiveSearches === 'function') ? getSavedLastFiveSearches() : []
@@ -14023,14 +14060,43 @@ function showContextMenu(x, y) {
             }
             saveDeletedProjectsMap(mergedDeleted);
 
-            const mergedCatalog = Object.assign({ 'lexflow_default': 'Default Scratchpad' }, getProjectsCatalog(), bundle.catalog || {});
+            const localCatNow = getProjectsCatalog();
+            const localCatTs = getCatalogUpdatedAtMap();
+            const bundleCat = (bundle.catalog && typeof bundle.catalog === 'object') ? bundle.catalog : {};
+            const bundleCatTs = (bundle.catalogUpdatedAt && typeof bundle.catalogUpdatedAt === 'object') ? bundle.catalogUpdatedAt : {};
+            const mergedCatTs = Object.assign({}, localCatTs);
+            const mergedCatalog = { 'lexflow_default': 'Default Scratchpad' };
+            const allCatKeys = new Set([...Object.keys(localCatNow), ...Object.keys(bundleCat)]);
+            allCatKeys.forEach(k => {
+                const lTs = Number(localCatTs[k]) || 0;
+                const bTs = Number(bundleCatTs[k]) || 0;
+                const hasL = Object.prototype.hasOwnProperty.call(localCatNow, k);
+                const hasB = Object.prototype.hasOwnProperty.call(bundleCat, k);
+                if (hasL && hasB) {
+                    if (lTs > bTs) {
+                        mergedCatalog[k] = localCatNow[k];
+                        mergedCatTs[k] = lTs;
+                    } else {
+                        mergedCatalog[k] = bundleCat[k];
+                        if (bTs) mergedCatTs[k] = bTs;
+                    }
+                } else if (hasB) {
+                    mergedCatalog[k] = bundleCat[k];
+                    if (bTs) mergedCatTs[k] = bTs;
+                } else if (hasL) {
+                    mergedCatalog[k] = localCatNow[k];
+                    if (lTs) mergedCatTs[k] = lTs;
+                }
+            });
             Object.keys(mergedDeleted).forEach(dk => {
                 if (dk === 'lexflow_default') return;
                 delete mergedCatalog[dk];
+                delete mergedCatTs[dk];
                 try { localStorage.removeItem(dk); } catch (e) {}
                 try { setCachedFileData('project_' + dk, null); } catch (e) {}
             });
             try { localStorage.setItem('lexflow_catalog', JSON.stringify(mergedCatalog)); } catch (e) {}
+            saveCatalogUpdatedAtMap(mergedCatTs);
 
             if (bundle.projects) {
                 Object.keys(bundle.projects).forEach(k => {
@@ -14475,9 +14541,13 @@ function showContextMenu(x, y) {
                 title = passageVal ? `${passageVal} Study` : `Study Project ${customCount}`;
             }
 
-            const newKey = 'lexflow_proj_' + Date.now();
+            const nowTs = Date.now();
+            const newKey = 'lexflow_proj_' + nowTs;
             catalog[newKey] = title;
             try { localStorage.setItem('lexflow_catalog', JSON.stringify(catalog)); } catch (e) {}
+            const catTs = getCatalogUpdatedAtMap();
+            catTs[newKey] = nowTs;
+            saveCatalogUpdatedAtMap(catTs);
             currentProjectKey = newKey;
             lastLoadedProjectKey = newKey;
             hasHydratedActiveProject = true;
@@ -14497,45 +14567,142 @@ function showContextMenu(x, y) {
             }
         }
 
-        function renameCurrentProject(selectElementId = 'settingsProjectSelect') {
-            const selEl = document.getElementById(selectElementId) || projectSelect;
+        function openInlineRenameProject(scope = 'settings') {
+            const isSidebar = (scope === 'sidebar' || scope === 'projectSelect');
+            const selEl = isSidebar ? projectSelect : (document.getElementById('settingsProjectSelect') || projectSelect);
+            const barEl = document.getElementById(isSidebar ? 'sidebarRenameProjectBar' : 'settingsRenameProjectBar');
+            const inpEl = document.getElementById(isSidebar ? 'sidebarRenameProjectInput' : 'settingsRenameProjectInput');
             const targetKey = (selEl && selEl.value) ? selEl.value : currentProjectKey;
-            if (!targetKey || targetKey === 'lexflow_default') {
-                alert('The Default Scratchpad cannot be renamed. Select one of your saved projects (or save a new project first) to rename it.');
+            if (!targetKey || !barEl || !inpEl) return;
+
+            const catalog = getProjectsCatalog();
+            const currentTitle = catalog[targetKey] || (targetKey === 'lexflow_default' ? 'Default Scratchpad' : targetKey);
+            barEl.dataset.targetKey = targetKey;
+            inpEl.value = currentTitle;
+            barEl.classList.remove('hidden');
+            setTimeout(() => {
+                inpEl.focus();
+                inpEl.select();
+            }, 20);
+        }
+
+        function closeInlineRenameProject(scope = 'settings') {
+            const scopes = (scope === 'all') ? ['settings', 'sidebar'] : [scope === 'sidebar' || scope === 'projectSelect' ? 'sidebar' : 'settings'];
+            scopes.forEach(sc => {
+                const barEl = document.getElementById(sc === 'sidebar' ? 'sidebarRenameProjectBar' : 'settingsRenameProjectBar');
+                if (barEl) {
+                    barEl.classList.add('hidden');
+                    delete barEl.dataset.targetKey;
+                }
+            });
+        }
+
+        function commitInlineRenameProject(scope = 'settings') {
+            const isSidebar = (scope === 'sidebar' || scope === 'projectSelect');
+            const selEl = isSidebar ? projectSelect : (document.getElementById('settingsProjectSelect') || projectSelect);
+            const barEl = document.getElementById(isSidebar ? 'sidebarRenameProjectBar' : 'settingsRenameProjectBar');
+            const inpEl = document.getElementById(isSidebar ? 'sidebarRenameProjectInput' : 'settingsRenameProjectInput');
+            if (!inpEl) return;
+
+            const targetKey = (barEl && barEl.dataset.targetKey) || (selEl && selEl.value) || currentProjectKey;
+            const newTitle = (inpEl.value || '').trim();
+            if (!targetKey || !newTitle) {
+                inpEl.focus();
                 return;
             }
+
             const catalog = getProjectsCatalog();
             const oldTitle = catalog[targetKey] || targetKey;
-            const entered = prompt('Enter a new title for this project:', oldTitle);
-            if (entered === null) return;
-            const newTitle = entered.trim();
-            if (!newTitle || newTitle === oldTitle) return;
+            if (newTitle === oldTitle) {
+                closeInlineRenameProject('all');
+                return;
+            }
 
+            const now = Date.now();
             markExplicitUserModification();
             catalog[targetKey] = newTitle;
             try { localStorage.setItem('lexflow_catalog', JSON.stringify(catalog)); } catch (e) {}
+
+            const catTs = getCatalogUpdatedAtMap();
+            catTs[targetKey] = now;
+            saveCatalogUpdatedAtMap(catTs);
+
+            // Bump updatedAt on the project's stored object so every storage layer stays consistent
+            try {
+                const existingRaw = localStorage.getItem(targetKey);
+                if (existingRaw) {
+                    const parsedObj = JSON.parse(existingRaw);
+                    if (parsedObj && typeof parsedObj === 'object') {
+                        parsedObj.updatedAt = now;
+                        localStorage.setItem(targetKey, JSON.stringify(parsedObj));
+                        setCachedFileData('project_' + targetKey, parsedObj);
+                    }
+                }
+            } catch (e) {}
 
             if (lexFlowSqlDb && lexFlowSqlEngineReady) {
                 try {
                     lexFlowSqlDb.run(
                         `UPDATE lexflow_projects SET project_title = ?, updated_at = ? WHERE project_key = ?`,
-                        [newTitle, Date.now(), targetKey]
+                        [newTitle, now, targetKey]
                     );
                 } catch (e) {}
             }
 
+            closeInlineRenameProject('all');
             populateProjectsMenu();
-            if (projectSelect) projectSelect.value = currentProjectKey;
+            if (projectSelect && catalog[targetKey]) projectSelect.value = currentProjectKey;
             const settingsSel = document.getElementById('settingsProjectSelect');
-            if (settingsSel) settingsSel.value = currentProjectKey;
+            if (settingsSel && catalog[targetKey]) settingsSel.value = currentProjectKey;
 
             saveUniversalProfileState({ forceLiveSave: true });
-            showSettingsSyncStatus(`Renamed "${oldTitle}" → "${newTitle}" and synced!`);
+            if (currentSignedInAccount && currentSignedInAccount.accountId && typeof syncAccountWithCloudSql === 'function') {
+                syncAccountWithCloudSql(false).catch(() => {});
+            }
+
+            showSettingsSyncStatus(`Renamed "${oldTitle}" → "${newTitle}" and saved!`);
             if (globalSaveStatus) {
                 globalSaveStatus.textContent = `Renamed to "${newTitle}"`;
-                setTimeout(() => { globalSaveStatus.textContent = 'Auto-saved'; }, 2400);
+                setTimeout(() => { globalSaveStatus.textContent = 'Auto-saved'; }, 2600);
             }
         }
+
+        let pendingSettingsDeleteTimer = null;
+        function deleteProjectFromSettings() {
+            const settingsSel = document.getElementById('settingsProjectSelect');
+            const targetKey = (settingsSel && settingsSel.value) ? settingsSel.value : currentProjectKey;
+            const delLbl = document.getElementById('settingsDeleteProjectBtnLabel');
+            if (!delLbl || delLbl.dataset.confirming !== 'true') {
+                if (delLbl) {
+                    delLbl.dataset.confirming = 'true';
+                    delLbl.textContent = targetKey === 'lexflow_default' ? 'Reset?' : 'Confirm?';
+                    if (pendingSettingsDeleteTimer) clearTimeout(pendingSettingsDeleteTimer);
+                    pendingSettingsDeleteTimer = setTimeout(() => {
+                        delLbl.dataset.confirming = 'false';
+                        delLbl.textContent = 'Delete';
+                    }, 3500);
+                }
+                return;
+            }
+            delLbl.dataset.confirming = 'false';
+            delLbl.textContent = 'Delete';
+            closeInlineRenameProject('all');
+
+            if (targetKey !== currentProjectKey) {
+                currentProjectKey = targetKey;
+            }
+            const sideLbl = document.getElementById('deleteProjectBtnLabel');
+            if (sideLbl) sideLbl.dataset.confirming = 'true';
+            deleteCurrentProject();
+        }
+
+        function renameCurrentProject(selectElementId = 'settingsProjectSelect') {
+            openInlineRenameProject(selectElementId === 'projectSelect' ? 'sidebar' : 'settings');
+        }
+        window.openInlineRenameProject = openInlineRenameProject;
+        window.closeInlineRenameProject = closeInlineRenameProject;
+        window.commitInlineRenameProject = commitInlineRenameProject;
+        window.deleteProjectFromSettings = deleteProjectFromSettings;
         window.renameCurrentProject = renameCurrentProject;
 
         function deleteCurrentProject() {
@@ -14726,14 +14893,39 @@ function showContextMenu(x, y) {
             addTombstones(localBundle.deletedProjects);
             addTombstones(remoteBundle.deletedProjects);
 
-            // Merge catalogs, stripping any project that has a deletion tombstone
-            const mergedCatalog = Object.assign(
-                { lexflow_default: 'Default Scratchpad' },
-                localBundle.catalog || {},
-                remoteBundle.catalog || {}
-            );
-            Object.keys(mergedDeleted).forEach(dk => {
-                if (dk !== 'lexflow_default') delete mergedCatalog[dk];
+            // Merge catalogs using per-project rename timestamps (so local renames NEVER revert on cloud sync!)
+            const locCat = (localBundle.catalog && typeof localBundle.catalog === 'object') ? localBundle.catalog : {};
+            const remCat = (remoteBundle.catalog && typeof remoteBundle.catalog === 'object') ? remoteBundle.catalog : {};
+            const locCatTs = (localBundle.catalogUpdatedAt && typeof localBundle.catalogUpdatedAt === 'object') ? localBundle.catalogUpdatedAt : {};
+            const remCatTs = (remoteBundle.catalogUpdatedAt && typeof remoteBundle.catalogUpdatedAt === 'object') ? remoteBundle.catalogUpdatedAt : {};
+            const mergedCatTs = {};
+            const mergedCatalog = { lexflow_default: 'Default Scratchpad' };
+            const preferRemoteTitleFallback = preferRemoteSettings || ((remoteBundle.explicitModifiedAt || remoteBundle.updatedAt || 0) > (localBundle.explicitModifiedAt || 0));
+            const allCatalogKeys = new Set(['lexflow_default', ...Object.keys(locCat), ...Object.keys(remCat)]);
+            allCatalogKeys.forEach(k => {
+                if (k !== 'lexflow_default' && mergedDeleted[k]) return;
+                const hasL = Object.prototype.hasOwnProperty.call(locCat, k);
+                const hasR = Object.prototype.hasOwnProperty.call(remCat, k);
+                const lTs = Number(locCatTs[k]) || 0;
+                const rTs = Number(remCatTs[k]) || 0;
+                if (hasL && hasR) {
+                    if (lTs > rTs) {
+                        mergedCatalog[k] = locCat[k];
+                        mergedCatTs[k] = lTs;
+                    } else if (rTs > lTs) {
+                        mergedCatalog[k] = remCat[k];
+                        mergedCatTs[k] = rTs;
+                    } else {
+                        mergedCatalog[k] = preferRemoteTitleFallback ? remCat[k] : locCat[k];
+                        if (lTs) mergedCatTs[k] = lTs;
+                    }
+                } else if (hasL) {
+                    mergedCatalog[k] = locCat[k];
+                    if (lTs) mergedCatTs[k] = lTs;
+                } else if (hasR) {
+                    mergedCatalog[k] = remCat[k];
+                    if (rTs) mergedCatTs[k] = rTs;
+                }
             });
 
             // Merge projects map (keep whichever copy of each non-deleted project has a newer updatedAt or non-empty content)
@@ -14804,6 +14996,7 @@ function showContextMenu(x, y) {
                 explicitModifiedAt: Math.max(remoteBundle.explicitModifiedAt || remoteBundle.updatedAt || 0, localBundle.explicitModifiedAt || 0),
                 settings: chosenSettings,
                 catalog: mergedCatalog,
+                catalogUpdatedAt: mergedCatTs,
                 projects: mergedProjects,
                 deletedProjects: mergedDeleted,
                 lastFiveSearches: mergedSearches.slice(0, 5)
