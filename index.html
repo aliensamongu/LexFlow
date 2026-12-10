@@ -1628,11 +1628,17 @@
                 </button>
                 <div class="h-4 w-px bg-gray-300/70 dark:bg-zinc-600/70"></div>
                <select id="otVersionSelect" onchange="changeBibleCorpusSelection(this.value)" class="glass-control text-[11px] font-bold text-sky-700 dark:text-sky-300 px-2.5 py-1.5 rounded-lg outline-none cursor-pointer" title="Choose Full Bible Text (66 Books OT &amp; NT)">
-                    <option value="BSB">BSB — Berean Standard Bible (OT &amp; NT)</option>
-                    <option value="KJV">KJV — King James Version (OT &amp; NT)</option>
-                    <option value="WEB">WEB — World English Bible (OT &amp; NT)</option>
-                    <option value="ASV">ASV — American Standard Version (OT &amp; NT)</option>
-                    <option value="YLT">YLT — Young's Literal Translation (OT &amp; NT)</option>
+                    <option value="BSB">BSB — Berean Standard Bible (Public Domain)</option>
+                    <option value="ULT">ULT — unfoldingWord Literal Text (SRGNT/UHB Aligned · CC BY-SA)</option>
+                    <option value="MSB">MSB — Majority Standard Bible (Public Domain)</option>
+                    <option value="LSV">LSV — Literal Standard Version (CC BY-SA)</option>
+                    <option value="FBV">FBV — Free Bible Version (CC BY-SA)</option>
+                    <option value="NET">NET — NET Bible® (Non-Commercial)</option>
+                    <option value="LEB">LEB — Lexham English Bible (Non-Commercial)</option>
+                    <option value="WEB">WEB — World English Bible (Public Domain)</option>
+                    <option value="KJV">KJV — King James Version (Public Domain)</option>
+                    <option value="ASV">ASV — American Standard Version (Public Domain)</option>
+                    <option value="YLT">YLT — Young's Literal Translation (Public Domain)</option>
                     <option value="EMTV">EMTV — English Majority Text NT (+ BSB OT)</option>
                     <option value="SRGNT">SRGNT / WLC — Original Greek NT &amp; Hebrew OT</option>
                 </select>
@@ -2034,7 +2040,7 @@
             <div class="flex items-center space-x-3 flex-wrap justify-center">
                 <span>Greek Data: <a href="https://greekcntr.org/" target="_blank" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition underline">SRGNT</a></span>
                 <span>&bull;</span>
-                <span>English Text: EMTV</span>
+                <span id="lfActiveTranslationLicenseNotice">English Text: BSB (Public Domain)</span>
                 <span>&bull;</span>
                 <span>Lexicon: Thayer's &amp; <a href="https://biblehub.com/" target="_blank" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition underline">Bible Hub</a></span>
             </div>
@@ -3379,16 +3385,16 @@
 
     <!-- KUDOS & OPEN BIBLICAL SCHOLARSHIP CREDITS MODAL -->
     <div id="kudosCreditsModal" class="fixed inset-0 z-[575] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 hidden">
-        <div class="glass-panel w-full max-w-4xl max-h-[90vh] flex flex-col relative overflow-hidden">
+        <div class="glass-panel w-full max-w-5xl max-h-[90vh] flex flex-col relative overflow-hidden">
             <!-- Header -->
             <div class="px-6 py-4 bg-gradient-to-r from-rose-50/95 via-white/95 to-indigo-50/95 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-800 border-b border-rose-200/80 dark:border-zinc-700 flex items-center justify-between shrink-0">
                 <div class="flex items-center space-x-3">
                     <div class="bg-rose-600 p-2 rounded-xl text-white shadow-sm">
-                        <i class="fa-solid fa-heart text-sm"></i>
+                        <i class="fa-solid fa-scale-balanced text-sm"></i>
                     </div>
                     <div>
-                        <h3 class="text-base font-bold text-gray-900 dark:text-white">Kudos &amp; Open Biblical Scholarship Credits</h3>
-                        <p class="text-xs text-gray-600 dark:text-gray-300">Grateful acknowledgment to the scholars, open-license ministries, and online tools that make LexFlow possible</p>
+                        <h3 class="text-base font-bold text-gray-900 dark:text-white">Kudos, Open Licenses &amp; Scholarship Credits</h3>
+                        <p class="text-xs text-gray-600 dark:text-gray-300">Every link below points directly to the source&rsquo;s official license, copyright notice, or public-domain terms for full transparency</p>
                     </div>
                 </div>
                 <button type="button" onclick="closeKudosCreditsModal()" class="text-gray-400 hover:text-red-500 dark:hover:text-gray-200 text-lg font-bold px-2 py-1 rounded transition cursor-pointer" title="Close Kudos (Esc)">
@@ -3398,8 +3404,8 @@
 
             <!-- Body -->
             <div class="flex-1 p-6 overflow-y-auto custom-scrollbar space-y-4 text-xs">
-                <div class="p-3.5 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-gray-800 dark:text-gray-200 leading-relaxed">
-                    <strong>Everything stays inside LexFlow</strong> for a seamless study experience, built on the shoulders of generous biblical scholars and open-licensed projects. Use any of the external arrow links (<strong>&nearr;</strong>) below if you ever wish to explore their home websites directly.
+                <div class="p-3.5 rounded-xl bg-emerald-50/85 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-gray-800 dark:text-gray-200 leading-relaxed">
+                    <strong>100% Transparent Licensing:</strong> LexFlow is a free, non-commercial Scripture study tool built exclusively on <strong>Public Domain</strong>, <strong>Creative Commons</strong>, <strong>ODbL</strong>, and explicitly permitted <strong>free non-commercial</strong> biblical datasets. Click any license button below to verify the exact terms directly at the publisher&rsquo;s official license page.
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -3410,197 +3416,251 @@
                                 <h4 class="font-bold text-sm text-gray-900 dark:text-white">SRGNT &amp; Center for New Testament Restoration (CNTR)</h4>
                                 <div class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">Dr. Alan Bunning &bull; CC BY 4.0</div>
                             </div>
-                            <a href="https://greekcntr.org" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-bold hover:bg-indigo-600 hover:text-white transition shrink-0" title="Explore CNTR / SRGNT online">CNTR &nearr;</a>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <a href="https://github.com/Center-for-New-Testament-Restoration/SR" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-bold hover:bg-indigo-600 hover:text-white transition" title="View SRGNT Repository &amp; License">SRGNT License &nearr;</a>
+                                <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-zinc-800 text-indigo-700 dark:text-indigo-300 font-bold hover:bg-indigo-600 hover:text-white transition" title="Read CC BY 4.0 Legal Deed">CC BY 4.0 &nearr;</a>
+                            </div>
                         </div>
                         <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
-                            The <strong>Statistical Restoration Greek New Testament (SRGNT)</strong> (also the Bunning Heuristic Prototype underlying the <em>unfoldingWord&reg; Greek New Testament</em>) provides the open-licensed Greek text, lexical lemmas, and Enhanced Strong&rsquo;s tagging at the core of LexFlow.
+                            The <strong>Statistical Restoration Greek New Testament (SRGNT)</strong> (&copy; 2022&ndash;2023 Alan Bunning) is released under the Creative Commons Attribution 4.0 International License and forms the Greek NT textual base for LexFlow and the unfoldingWord&reg; Greek New Testament (UGNT).
                         </p>
                     </div>
 
-                    <!-- 2. unfoldingWord UGG, UHG, UGNT & UHB -->
+                    <!-- 2. unfoldingWord ULT, UGG & UHG -->
                     <div class="glass-subpanel p-4 space-y-2 border-l-4 border-teal-600">
                         <div class="flex items-start justify-between gap-2">
                             <div>
-                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">unfoldingWord&reg; Greek (UGG) &amp; Hebrew (UHG) Grammars</h4>
-                                <div class="text-[11px] font-semibold text-teal-600 dark:text-teal-400">unfoldingWord &amp; Door43 Community &bull; CC BY-SA 4.0</div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">unfoldingWord&reg; Literal Text (ULT) &amp; Grammars (UGG/UHG)</h4>
+                                <div class="text-[11px] font-semibold text-teal-600 dark:text-teal-400">unfoldingWord &amp; Door43 &bull; CC BY-SA 4.0</div>
                             </div>
                             <div class="flex items-center gap-1 shrink-0">
-                                <a href="https://ugg.readthedocs.io/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 font-bold hover:bg-teal-600 hover:text-white transition" title="Explore unfoldingWord Greek Grammar">UGG &nearr;</a>
-                                <a href="https://uhg.readthedocs.io/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 font-bold hover:bg-teal-600 hover:text-white transition" title="Explore unfoldingWord Hebrew Grammar">UHG &nearr;</a>
+                                <a href="https://www.unfoldingword.org/license" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 font-bold hover:bg-teal-600 hover:text-white transition" title="Official unfoldingWord License Page">Official License &nearr;</a>
+                                <a href="https://git.door43.org/unfoldingWord/en_ult/src/branch/master/LICENSE.md" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-teal-50 dark:bg-zinc-800 text-teal-800 dark:text-teal-300 font-bold hover:bg-teal-600 hover:text-white transition" title="en_ult LICENSE.md on Door43">ULT LICENSE.md &nearr;</a>
                             </div>
                         </div>
                         <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
-                            Open-licensed reference grammars built around the exact morphological categories of the UGNT/SRGNT and OpenScriptures Hebrew Bible. Original works available via <a href="https://unfoldingword.org/for-translators/content/" target="_blank" rel="noopener noreferrer" class="underline text-teal-600 dark:text-teal-400">unfoldingWord.org &nearr;</a>.
+                            Provides the <strong>unfoldingWord&reg; Literal Text (ULT)</strong> with word-level Greek (UGNT/SRGNT) &amp; Hebrew (UHB) alignment tags, plus the <strong>unfoldingWord&reg; Greek Grammar (UGG)</strong> and <strong>Hebrew Grammar (UHG)</strong>, all licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" class="underline text-teal-600 dark:text-teal-400">CC BY-SA 4.0 &nearr;</a>.
                         </p>
                     </div>
 
-                    <!-- 3. OpenScriptures Hebrew Bible (OSHB / MorphHB) & WLC -->
-                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-emerald-600">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">OpenScriptures Hebrew Bible (MorphHB) &amp; WLC</h4>
-                                <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">OpenScriptures &amp; Groves Center &bull; CC BY 4.0 / Public Domain</div>
-                            </div>
-                            <a href="https://hb.openscriptures.org/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-bold hover:bg-emerald-600 hover:text-white transition shrink-0">OSHB &nearr;</a>
-                        </div>
-                        <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
-                            Provides the Westminster Leningrad Codex (WLC) Hebrew Old Testament text with word-level morphological parsing codes (<code>morphhb</code>) and Strong&rsquo;s Hebrew &amp; Greek dictionary datasets.
-                        </p>
-                    </div>
-
-                    <!-- 4. MorphGNT / SBLGNT -->
-                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-purple-600">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">MorphGNT &amp; SBL Greek New Testament</h4>
-                                <div class="text-[11px] font-semibold text-purple-600 dark:text-purple-400">James Tauber, Dr. Michael W. Holmes, SBL &amp; Logos &bull; CC BY-SA</div>
-                            </div>
-                            <a href="https://morphgnt.org/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300 font-bold hover:bg-purple-600 hover:text-white transition shrink-0">MorphGNT &nearr;</a>
-                        </div>
-                        <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
-                            Provides the full-canon Greek New Testament morphological parsing database (part of speech, person, tense, voice, mood, case, number, gender, and lemmas).
-                        </p>
-                    </div>
-
-                    <!-- 5. EMTV & Berean Standard Bible (BSB) -->
+                    <!-- 3. Berean Standard Bible (BSB) & Majority Standard Bible (MSB) -->
                     <div class="glass-subpanel p-4 space-y-2 border-l-4 border-sky-600">
                         <div class="flex items-start justify-between gap-2">
                             <div>
-                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">EMTV New Testament &amp; Berean Standard Bible (BSB)</h4>
-                                <div class="text-[11px] font-semibold text-sky-600 dark:text-sky-400">Paul Esposito (EMTV) &amp; Berean.bible (BSB Public Domain)</div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">Berean Standard Bible (BSB) &amp; Majority Standard Bible (MSB)</h4>
+                                <div class="text-[11px] font-semibold text-sky-600 dark:text-sky-400">Berean Bible Translation Committee &bull; Public Domain (CC0)</div>
                             </div>
-                            <a href="https://berean.bible/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 font-bold hover:bg-sky-600 hover:text-white transition shrink-0">BSB &nearr;</a>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <a href="https://berean.bible/terms.htm" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 font-bold hover:bg-sky-600 hover:text-white transition" title="Berean Bible Public Domain Terms">Terms &nearr;</a>
+                                <a href="https://berean.bible/licensing.htm" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-sky-50 dark:bg-zinc-800 text-sky-800 dark:text-sky-300 font-bold hover:bg-sky-600 hover:text-white transition" title="Berean Bible Free Licensing Page">Licensing &nearr;</a>
+                            </div>
                         </div>
                         <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
-                            Provides clear, literal public-domain English translations across all 66 books: Berean Standard Bible (BSB), King James Version (KJV), World English Bible (WEB), American Standard Version (ASV), Young&rsquo;s Literal Translation (YLT), and English Majority Text Version (EMTV), fetched via Bolls.life.
+                            The <strong>Berean Standard Bible (BSB)</strong> and <strong>Majority Standard Bible (MSB)</strong> texts were officially dedicated to the <strong>Public Domain</strong> on April 30, 2023 by the Berean Bible Translation Committee (in cooperation with Bible Hub, Discovery Bible &amp; OpenBible.com).
                         </p>
                     </div>
 
-                    <!-- 6. Thayer's & Brown-Driver-Briggs (BDB) Lexicons -->
-                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-amber-500">
+                    <!-- 4. Literal Standard Version (LSV) & Free Bible Version (FBV) -->
+                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-emerald-600">
                         <div class="flex items-start justify-between gap-2">
                             <div>
-                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">Thayer&rsquo;s Greek &amp; Brown-Driver-Briggs (BDB) Hebrew Lexicons</h4>
-                                <div class="text-[11px] font-semibold text-amber-700 dark:text-amber-400">J.H. Thayer, F. Brown, S.R. Driver, C.A. Briggs &amp; J. Strong</div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">Literal Standard Version (LSV) &amp; Free Bible Version (FBV)</h4>
+                                <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">Covenant Press (LSV) &amp; Dr. Jonathan Gallagher (FBV) &bull; CC BY-SA 4.0</div>
                             </div>
-                            <a href="https://biblehub.com/interlinear/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 font-bold hover:bg-amber-600 hover:text-white transition shrink-0">Bible Hub &nearr;</a>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <a href="https://www.lsvbible.com/get-the-lsv" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-bold hover:bg-emerald-600 hover:text-white transition" title="LSV License &amp; Info">LSV &nearr;</a>
+                                <a href="https://ebible.org/engfbv/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-zinc-800 text-emerald-800 dark:text-emerald-300 font-bold hover:bg-emerald-600 hover:text-white transition" title="FBV License &amp; Copyright">FBV &nearr;</a>
+                                <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-zinc-800 text-emerald-800 dark:text-emerald-300 font-bold hover:bg-emerald-600 hover:text-white transition" title="CC BY-SA 4.0 License">CC BY-SA &nearr;</a>
+                            </div>
                         </div>
                         <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
-                            Classic lexical authorities providing root derivations, semantic ranges, and contextual usage across the Hebrew Old Testament and Greek New Testament.
+                            <strong>Literal Standard Version (LSV)</strong> (&copy; 2020 Covenant Press &amp; Covenant Christian Coalition) and <strong>Free Bible Version (FBV)</strong> (&copy; 2018 Dr. Jonathan Gallagher) are both openly licensed under <strong>CC BY-SA 4.0</strong>.
                         </p>
                     </div>
 
-                    <!-- 7. OpenBible.info Bible Geocoding Data -->
-                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-sky-500">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">OpenBible.info &mdash; Bible Geocoding Data</h4>
-                                <div class="text-[11px] font-semibold text-sky-600 dark:text-sky-400">Stephen Smith / OpenBible.info &bull; CC BY 4.0 (OSM Geometry: ODbL 1.0)</div>
-                            </div>
-                            <a href="https://github.com/openbibleinfo/Bible-Geocoding-Data" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 font-bold hover:bg-sky-600 hover:text-white transition shrink-0" title="Explore OpenBible.info Geocoding Data">GitHub &nearr;</a>
-                        </div>
-                        <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
-                            Provides verse-indexed geographic coordinates, scholarly identification confidence scores, modern site mappings, and image attribution metadata (<code>ancient.jsonl</code>, <code>modern.jsonl</code>, <code>image.jsonl</code>) for every place mentioned in the Bible.
-                        </p>
-                    </div>
-
-                    <!-- 8. UBS Project MARBLE — Bible Routes & Web Image Collection -->
+                    <!-- 5. NET Bible & Lexham English Bible (Non-Commercial Free Use) -->
                     <div class="glass-subpanel p-4 space-y-2 border-l-4 border-amber-600">
                         <div class="flex items-start justify-between gap-2">
                             <div>
-                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">UBS Project MARBLE &mdash; Bible Routes &amp; Images</h4>
-                                <div class="text-[11px] font-semibold text-amber-700 dark:text-amber-400">&copy; United Bible Societies 2023 &bull; Dr. Leen Ritmeyer &bull; CC BY-SA 4.0</div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">NET Bible&reg; &amp; Lexham English Bible (LEB)</h4>
+                                <div class="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Free Non-Commercial Permission with Required Attribution</div>
                             </div>
-                            <a href="https://github.com/ubsicap/ubs-open-license" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 font-bold hover:bg-amber-600 hover:text-white transition shrink-0" title="Explore UBS Open License Repository">UBS &nearr;</a>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <a href="https://netbible.com/copyright/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 font-bold hover:bg-amber-600 hover:text-white transition" title="Official NET Bible Copyright &amp; Non-Commercial Permissions">NET Copyright &nearr;</a>
+                                <a href="https://www.biblegateway.com/versions/Lexham-English-Bible-LEB/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-amber-50 dark:bg-zinc-800 text-amber-800 dark:text-amber-300 font-bold hover:bg-amber-600 hover:text-white transition" title="LEB Copyright &amp; Permissions">LEB Terms &nearr;</a>
+                            </div>
                         </div>
                         <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
-                            Provides open-licensed biblical journey routes (nearly 200 SVG &amp; GeoJSON files created for UBS by Dr. Leen Ritmeyer) and the curated MARBLE Web Image Collection of biblical sites, artifacts, and realia with XML verse-linked attributions.
+                            Quotations designated (<a href="https://netbible.org" target="_blank" rel="noopener noreferrer" class="underline text-amber-700 dark:text-amber-400 font-bold">NET</a>) are from the NET Bible&reg; copyright &copy;1996, 2019 by Biblical Studies Press, L.L.C. (<a href="https://netbible.com/copyright/" target="_blank" rel="noopener noreferrer" class="underline text-amber-700 dark:text-amber-400">netbible.com</a>). Scripture quotations marked (<a href="https://www.lexhamenglishbible.com" target="_blank" rel="noopener noreferrer" class="underline text-amber-700 dark:text-amber-400 font-bold">LEB</a>) are from the <a href="https://www.lexhamenglishbible.com" target="_blank" rel="noopener noreferrer" class="underline text-amber-700 dark:text-amber-400">Lexham English Bible</a>, copyright &copy; 2012 <a href="https://www.logos.com" target="_blank" rel="noopener noreferrer" class="underline text-amber-700 dark:text-amber-400">Logos Bible Software</a>. Used strictly for free, non-commercial study.
                         </p>
                     </div>
 
-                    <!-- 9. Ancient World Mapping Center (AWMC) Geodata -->
-                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-orange-500">
+                    <!-- 6. WEB, KJV, ASV, YLT & EMTV -->
+                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-cyan-600">
                         <div class="flex items-start justify-between gap-2">
                             <div>
-                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">Ancient World Mapping Center (AWMC) Geodata</h4>
-                                <div class="text-[11px] font-semibold text-orange-700 dark:text-orange-400">UNC Chapel Hill (Ryan Horne &amp; Gabe Moss) &bull; ODbL 1.0</div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">WEB, KJV, ASV, YLT &amp; EMTV English Texts</h4>
+                                <div class="text-[11px] font-semibold text-cyan-700 dark:text-cyan-400">Public Domain &amp; Open Non-Commercial English Translations</div>
                             </div>
-                            <a href="https://github.com/AWMC/geodata" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-orange-100 dark:bg-orange-950 text-orange-800 dark:text-orange-300 font-bold hover:bg-orange-600 hover:text-white transition shrink-0" title="Explore AWMC Geodata">AWMC &nearr;</a>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <a href="https://ebible.org/engwebp/copyright.htm" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-cyan-100 dark:bg-cyan-950 text-cyan-800 dark:text-cyan-300 font-bold hover:bg-cyan-600 hover:text-white transition" title="World English Bible Public Domain Dedication">WEB License &nearr;</a>
+                                <a href="https://ebible.org/legal.php" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-cyan-50 dark:bg-zinc-800 text-cyan-800 dark:text-cyan-300 font-bold hover:bg-cyan-600 hover:text-white transition" title="eBible.org Public Domain Policy">eBible Legal &nearr;</a>
+                            </div>
                         </div>
                         <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
-                            Provides open GeoJSON datasets of ancient coastlines, rivers, aqueducts, and Roman roads derived from the <em>Barrington Atlas of the Greek and Roman World</em> and AWMC modifications to OpenStreetMap.
+                            <strong>World English Bible (WEB)</strong>, <strong>King James Version (KJV 1769)</strong>, <strong>American Standard Version (ASV 1901)</strong>, and <strong>Young&rsquo;s Literal Translation (YLT 1898)</strong> are in the Public Domain; <strong>English Majority Text Version (EMTV)</strong> by Paul Esposito. Served via <a href="https://bible.helloao.org/docs/reference/translations/" target="_blank" rel="noopener noreferrer" class="underline text-cyan-700 dark:text-cyan-400">Free Use Bible API (AO Lab) &nearr;</a> and <a href="https://bolls.life/api/" target="_blank" rel="noopener noreferrer" class="underline text-cyan-700 dark:text-cyan-400">Bolls.life &nearr;</a>.
                         </p>
                     </div>
 
-                    <!-- 10. Wikimedia Commons, Bible Photos & Open Biblical Illustrations -->
+                    <!-- 7. OpenScriptures Hebrew Bible (MorphHB / WLC) & BDB Lexicon -->
+                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-emerald-500">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">OpenScriptures Hebrew Bible (MorphHB / WLC) &amp; BDB XML</h4>
+                                <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">OpenScriptures &amp; Groves Center &bull; CC BY 4.0 / Public Domain</div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <a href="https://github.com/openscriptures/morphhb/blob/master/LICENSE.md" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-bold hover:bg-emerald-600 hover:text-white transition" title="MorphHB Official LICENSE.md">MorphHB License &nearr;</a>
+                                <a href="https://github.com/openscriptures/HebrewLexicon" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-zinc-800 text-emerald-800 dark:text-emerald-300 font-bold hover:bg-emerald-600 hover:text-white transition" title="OpenScriptures HebrewLexicon License">BDB License &nearr;</a>
+                            </div>
+                        </div>
+                        <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                            The Westminster Leningrad Codex (WLC) Hebrew text and Brown-Driver-Briggs (BDB) / Strong&rsquo;s definitions are in the Public Domain; OpenScriptures morphological tagging and XML alignment are licensed under <strong>CC BY 4.0</strong>.
+                        </p>
+                    </div>
+
+                    <!-- 8. MorphGNT & SBLGNT -->
+                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-purple-600">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">MorphGNT &amp; SBL Greek New Testament (SBLGNT)</h4>
+                                <div class="text-[11px] font-semibold text-purple-600 dark:text-purple-400">James Tauber (CC BY-SA) &amp; SBL / Logos (SBLGNT EULA)</div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <a href="https://github.com/morphgnt/sblgnt/blob/master/README.md" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300 font-bold hover:bg-purple-600 hover:text-white transition" title="MorphGNT License Notice">MorphGNT License &nearr;</a>
+                                <a href="https://sblgnt.com/license/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-purple-50 dark:bg-zinc-800 text-purple-800 dark:text-purple-300 font-bold hover:bg-purple-600 hover:text-white transition" title="Official SBLGNT EULA">SBLGNT EULA &nearr;</a>
+                            </div>
+                        </div>
+                        <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                            Provides Greek New Testament morphological parsing and lemmatization (CC BY-SA) paired with the SBLGNT (&copy; 2010 Society of Biblical Literature &amp; Logos Bible Software, freely distributable under the SBLGNT EULA).
+                        </p>
+                    </div>
+
+                    <!-- 9. MACULA Greek Syntax Trees -->
+                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-indigo-500">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">MACULA Greek Linguistic Datasets (NT Syntax Split)</h4>
+                                <div class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">Clear Bible, Inc. / Biblica, Inc. &bull; CC BY 4.0</div>
+                            </div>
+                            <a href="https://github.com/Clear-Bible/macula-greek/blob/main/LICENSE.md" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300 font-bold hover:bg-indigo-600 hover:text-white transition shrink-0" title="Official MACULA Greek LICENSE.md">LICENSE.md &nearr;</a>
+                        </div>
+                        <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                            MACULA Greek Syntax Trees &amp; Linguistic Datasets (&copy; 2022&ndash;2024 Biblica, Inc.) power LexFlow&rsquo;s NT Syntax Split &amp; Subordination tool under the Creative Commons Attribution 4.0 International License (<strong>CC BY 4.0</strong>).
+                        </p>
+                    </div>
+
+                    <!-- 10. Tagged Septuagint (LXX) & CATSS Parallel MT-LXX -->
                     <div class="glass-subpanel p-4 space-y-2 border-l-4 border-teal-500">
                         <div class="flex items-start justify-between gap-2">
                             <div>
-                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">Site Photography, Biblical Graphics &amp; Map Engine</h4>
-                                <div class="text-[11px] font-semibold text-teal-700 dark:text-teal-400">Wikimedia Commons &bull; Sweet Publishing (CC BY-SA 3.0) &bull; Leaflet / Esri / OSM</div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">Tagged Septuagint (LXX) &amp; CATSS Parallel MT&ndash;LXX</h4>
+                                <div class="text-[11px] font-semibold text-teal-700 dark:text-teal-400">Eliran Wong (LXX-Rahlfs-1935) &amp; UPenn CCAT &bull; CC BY-NC 4.0</div>
                             </div>
                             <div class="flex items-center gap-1 shrink-0">
-                                <a href="https://commons.wikimedia.org/wiki/Category:Holy_Land" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 font-bold hover:bg-teal-600 hover:text-white transition" title="Wikimedia Commons Holy Land Photos">Commons &nearr;</a>
-                                <a href="https://unfoldingword.org/obs/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 font-bold hover:bg-teal-600 hover:text-white transition" title="unfoldingWord Open Bible Stories Illustrations">OBS &nearr;</a>
+                                <a href="https://github.com/eliranwong/LXX-Rahlfs-1935" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 font-bold hover:bg-teal-600 hover:text-white transition" title="LXX-Rahlfs-1935 License &amp; Acknowledgements">LXX Repo &nearr;</a>
+                                <a href="http://ccat.sas.upenn.edu/gopher/text/religion/biblical/lxxmorph/0-user-declaration.txt" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-orange-100 dark:bg-orange-950 text-orange-800 dark:text-orange-300 font-bold hover:bg-orange-600 hover:text-white transition" title="Official UPenn CCAT / CATSS User Declaration">CCAT Declaration &nearr;</a>
                             </div>
                         </div>
                         <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
-                            Archaeological and regional photography is served via <strong>Wikimedia Commons</strong> with individual photographer and Creative Commons / Public Domain attributions shown on every photo. Additional open visual scholarship credited to <strong>Sweet Publishing / unfoldingWord Open Bible Stories</strong> (Jim Padgett, CC BY-SA 3.0), <a href="https://www.freebibleimages.org/" target="_blank" rel="noopener noreferrer" class="underline text-teal-600 dark:text-teal-400">FreeBibleimages &nearr;</a>, <a href="https://biblelandimages.com/" target="_blank" rel="noopener noreferrer" class="underline text-teal-600 dark:text-teal-400">BibleLandImages &nearr;</a>, <strong>Leaflet</strong> (BSD-2-Clause), <strong>Esri World Physical / Imagery</strong>, and <strong>OpenStreetMap contributors</strong> (ODbL 1.0).
+                            Accented Rahlfs 1935 Septuagint, glosses, and morphology (Eliran Wong / Marvel.Bible &amp; James Tauber patches) and optional user-imported CATSS Hebrew&ndash;Greek alignments (E. Tov &amp; R. Kraft, UPenn CCAT) for free, non-commercial study.
                         </p>
                     </div>
 
-                    <!-- 11. Treasury of Scripture Knowledge (TSK) & OpenBible.info Cross-References -->
-                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-indigo-500 md:col-span-2">
-                        <div class="flex flex-wrap items-start justify-between gap-2">
+                    <!-- 11. LSJ, Thayer's, Abbott-Smith, Gesenius & Strong's Lexicons -->
+                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-amber-500">
+                        <div class="flex items-start justify-between gap-2">
                             <div>
-                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">Treasury of Scripture Knowledge (TSK) &amp; OpenBible.info Cross-References</h4>
-                                <div class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">OpenBible.info &amp; Scrollmapper &bull; CC BY 4.0 / Public Domain</div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">LSJ (1940), Thayer&rsquo;s, Abbott-Smith, Gesenius &amp; Strong&rsquo;s</h4>
+                                <div class="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Public Domain Classical Lexicons &bull; PerseusDL CC BY-SA 4.0</div>
                             </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <a href="https://www.openbible.info/labs/cross-references/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300 font-bold hover:bg-indigo-600 hover:text-white transition">OpenBible &nearr;</a>
-                                <a href="https://github.com/scrollmapper/bible_databases" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300 font-bold hover:bg-indigo-600 hover:text-white transition">Scrollmapper &nearr;</a>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <a href="https://github.com/PerseusDL/lexica/blob/master/license.md" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 font-bold hover:bg-amber-600 hover:text-white transition" title="PerseusDL LSJ License">Perseus License &nearr;</a>
+                                <a href="https://github.com/openscriptures/strongs" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-amber-50 dark:bg-zinc-800 text-amber-800 dark:text-amber-300 font-bold hover:bg-amber-600 hover:text-white transition" title="OpenScriptures Strong's Dictionaries">Strong&rsquo;s &nearr;</a>
                             </div>
                         </div>
                         <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
-                            Provides over 340,000 ranked cross-references across the Old and New Testaments (derived from the classic public-domain <em>Treasury of Scripture Knowledge</em> and community-voted relevance rankings by OpenBible.info, hosted via Scrollmapper&rsquo;s open Bible databases).
+                            Public-domain lexicon texts: Thayer&rsquo;s (1889), Abbott-Smith (1922), Brown-Driver-Briggs (1906), Gesenius (1857), Strong&rsquo;s (1890), and Liddell&ndash;Scott&ndash;Jones (1940), digitized by Perseus Digital Library (CC BY-SA 4.0) and G. Celano (<a href="https://github.com/gcelano/LSJ_GreekUnicode" target="_blank" rel="noopener noreferrer" class="underline text-amber-700 dark:text-amber-400">LSJ Unicode &nearr;</a>).
                         </p>
                     </div>
 
-                    <!-- 12. WELS Christian Worship & Wartburg Project Daily Lectionary -->
+                    <!-- 12. OpenBible.info Geocoding & TSK Cross-References + Scrollmapper -->
+                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-sky-500">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">OpenBible.info Geocoding &amp; TSK Cross-References</h4>
+                                <div class="text-[11px] font-semibold text-sky-600 dark:text-sky-400">Stephen Smith / OpenBible.info (CC BY 4.0) &bull; Scrollmapper (MIT)</div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <a href="https://github.com/openbibleinfo/Bible-Geocoding-Data#license" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 font-bold hover:bg-sky-600 hover:text-white transition" title="OpenBible.info Geocoding License">Geo License &nearr;</a>
+                                <a href="https://www.openbible.info/labs/cross-references/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-sky-50 dark:bg-zinc-800 text-sky-800 dark:text-sky-300 font-bold hover:bg-sky-600 hover:text-white transition" title="OpenBible.info Cross-References CC BY 4.0">TSK Info &nearr;</a>
+                                <a href="https://github.com/scrollmapper/bible_databases/blob/master/LICENSE" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-sky-50 dark:bg-zinc-800 text-sky-800 dark:text-sky-300 font-bold hover:bg-sky-600 hover:text-white transition" title="Scrollmapper MIT License">MIT &nearr;</a>
+                            </div>
+                        </div>
+                        <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                            Verse-indexed biblical place coordinates and 340,000+ ranked TSK cross-references licensed under <strong>CC BY 4.0</strong> (with Scrollmapper packaging under MIT License).
+                        </p>
+                    </div>
+
+                    <!-- 13. UBS Project MARBLE & AWMC Geodata -->
+                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-orange-500">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">UBS Project MARBLE &amp; AWMC Ancient Geodata</h4>
+                                <div class="text-[11px] font-semibold text-orange-700 dark:text-orange-400">United Bible Societies (CC BY-SA 4.0) &bull; UNC AWMC (ODbL 1.0)</div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <a href="https://github.com/ubsicap/ubs-open-license" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-orange-100 dark:bg-orange-950 text-orange-800 dark:text-orange-300 font-bold hover:bg-orange-600 hover:text-white transition" title="UBS Open License (CC BY-SA 4.0)">UBS License &nearr;</a>
+                                <a href="https://github.com/AWMC/geodata/blob/master/LICENSE.txt" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-orange-50 dark:bg-zinc-800 text-orange-800 dark:text-orange-300 font-bold hover:bg-orange-600 hover:text-white transition" title="AWMC ODbL 1.0 LICENSE.txt">AWMC ODbL &nearr;</a>
+                            </div>
+                        </div>
+                        <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                            Biblical journey routes (Dr. Leen Ritmeyer / &copy; United Bible Societies, CC BY-SA 4.0) and ancient coastlines, rivers &amp; Roman roads from UNC&rsquo;s Ancient World Mapping Center (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer" class="underline text-orange-700 dark:text-orange-400">ODbL 1.0 &nearr;</a>).
+                        </p>
+                    </div>
+
+                    <!-- 14. Wikimedia Commons, Map Engine & Martin Luther Public Domain Works -->
+                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-rose-500">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">Site Photos, OpenStreetMap &amp; Luther Public-Domain Works</h4>
+                                <div class="text-[11px] font-semibold text-rose-600 dark:text-rose-400">Wikimedia Commons &bull; OSM (ODbL 1.0) &bull; Internet Archive (Pre-1929 PD)</div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <a href="https://commons.wikimedia.org/wiki/Commons:Licensing" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 font-bold hover:bg-rose-600 hover:text-white transition" title="Wikimedia Commons Licensing Policy">Commons &nearr;</a>
+                                <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-zinc-800 text-rose-800 dark:text-rose-300 font-bold hover:bg-rose-600 hover:text-white transition" title="OpenStreetMap Copyright &amp; License">OSM &nearr;</a>
+                                <a href="https://archive.org/about/terms.php" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-zinc-800 text-rose-800 dark:text-rose-300 font-bold hover:bg-rose-600 hover:text-white transition" title="Internet Archive Terms of Use">Archive.org &nearr;</a>
+                            </div>
+                        </div>
+                        <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                            Holy Land site photography carries per-image photographer &amp; CC/PD credits from Wikimedia Commons. Map rendering uses Leaflet (BSD-2-Clause) &amp; OpenStreetMap (ODbL 1.0). Full Martin Luther commentaries (Lenker / Graebner editions, pre-1929) are in the U.S. Public Domain via Internet Archive.
+                        </p>
+                    </div>
+
+                    <!-- 15. WELS Daily Feeds & Wartburg Project -->
                     <div class="glass-subpanel p-4 space-y-2 border-l-4 border-blue-600 md:col-span-2">
                         <div class="flex flex-wrap items-start justify-between gap-2">
                             <div>
-                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">WELS Christian Worship, Daily Devotions &amp; The Wartburg Project</h4>
-                                <div class="text-[11px] font-semibold text-blue-700 dark:text-blue-400">Wisconsin Evangelical Lutheran Synod (WELS) &bull; Northwestern Publishing House &bull; Wartburg Project</div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">WELS Christian Worship Devotional Feeds &amp; The Wartburg Project</h4>
+                                <div class="text-[11px] font-semibold text-blue-700 dark:text-blue-400">Public RSS Syndication Feeds &amp; Direct External Reference Links</div>
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
-                                <a href="https://wels.net/serving-you/bible/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 font-bold hover:bg-blue-600 hover:text-white transition">WELS &nearr;</a>
-                                <a href="https://wartburgproject.org/daily" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 font-bold hover:bg-blue-600 hover:text-white transition">Wartburg &nearr;</a>
+                                <a href="https://wels.net/serving-you/devotions/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 font-bold hover:bg-blue-600 hover:text-white transition">WELS Devotions &nearr;</a>
+                                <a href="https://wartburgproject.org/daily/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 font-bold hover:bg-blue-600 hover:text-white transition">Wartburg Daily &nearr;</a>
                             </div>
                         </div>
                         <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
-                            Liturgical church year seasons, colors, and three-year lectionary structure follow WELS <em>Christian Worship</em>, paired with live RSS feeds from WELS <em>Through My Bible in Three Years</em> and <em>WELS Daily Devotions</em> plus direct reference to the Wartburg Project Daily Lectionary.
-                        </p>
-                    </div>
-
-                    <!-- 13. Online Grammar & Layperson Pedagogy Trailblazers -->
-                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-rose-500 md:col-span-2">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">Online Biblical Grammar &amp; Layperson Pedagogy Resources</h4>
-                                <div class="text-[11px] font-semibold text-rose-600 dark:text-rose-400">Accessible Greek &amp; Hebrew Teaching for Laypeople, Students &amp; Pastors</div>
-                            </div>
-                            <div class="flex items-center flex-wrap gap-1.5">
-                                <a href="https://www.billmounce.com/biblestudygreek/class" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-indigo-600 hover:text-white text-gray-700 dark:text-gray-200 font-bold transition">Bill Mounce &nearr;</a>
-                                <a href="https://www.ntgreek.org/learn_nt_greek/grkindex.htm" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-indigo-600 hover:text-white text-gray-700 dark:text-gray-200 font-bold transition">NTGreek.org &nearr;</a>
-                                <a href="https://freehebrew.online/resources/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-teal-600 hover:text-white text-gray-700 dark:text-gray-200 font-bold transition">Aleph with Beth &nearr;</a>
-                                <a href="https://freegreek.online/resources/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-indigo-600 hover:text-white text-gray-700 dark:text-gray-200 font-bold transition">Alpha with Angela &nearr;</a>
-                                <a href="https://dailydoseofgreek.com/frequently-asked-questions/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-indigo-600 hover:text-white text-gray-700 dark:text-gray-200 font-bold transition">Daily Dose Greek &nearr;</a>
-                                <a href="https://dailydoseofhebrew.com/about/meet-mark/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-teal-600 hover:text-white text-gray-700 dark:text-gray-200 font-bold transition">Daily Dose Hebrew &nearr;</a>
-                            </div>
-                        </div>
-                        <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
-                            Special kudos to <strong>Dr. Bill Mounce</strong> (<em>Greek for the Rest of Us</em> &amp; Phrasing methodology), <strong>Corey Keating</strong> (<em>NTGreek.org</em> syntax flowcharts), <strong>Beth &amp; Andrew Case</strong> (<em>Aleph with Beth</em>) and <strong>Angela</strong> (<em>Alpha with Angela</em>), and <strong>Dr. Rob Plummer &amp; Dr. Mark Futato</strong> (<em>Daily Dose of Greek &amp; Hebrew</em>) for pioneering accessible original-language instruction.
+                            Devotional reading plans follow the historic Church Year and read WELS&rsquo;s official public RSS syndication feeds live without redistributing proprietary texts, linking directly to WELS and The Wartburg Project.
                         </p>
                     </div>
                 </div>
@@ -3608,7 +3668,7 @@
 
             <!-- Footer -->
             <div class="px-6 py-3 bg-gray-50/90 dark:bg-zinc-900/90 border-t border-gray-200/80 dark:border-zinc-800 flex items-center justify-between text-xs shrink-0">
-                <span class="text-gray-500 dark:text-gray-400">Soli Deo Gloria &bull; Built to make the original Hebrew &amp; Greek Scriptures accessible to everyone</span>
+                <span class="text-gray-500 dark:text-gray-400">Soli Deo Gloria &bull; Free, non-commercial study built with full attribution &amp; open-license integrity</span>
                 <button type="button" onclick="closeKudosCreditsModal()" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg transition cursor-pointer">Close</button>
             </div>
         </div>
@@ -4040,7 +4100,36 @@
             };
         }
 
-        const FULL_66_ENGLISH_SLUGS = ['BSB', 'KJV', 'WEB', 'ASV', 'YLT'];
+        const FULL_66_ENGLISH_SLUGS = ['BSB', 'ULT', 'MSB', 'LSV', 'FBV', 'NET', 'LEB', 'KJV', 'WEB', 'ASV', 'YLT'];
+        const HELLOAO_TRANSLATION_IDS = {
+            BSB: 'BSB',
+            ULT: 'eng_ulb',
+            MSB: 'eng_msb',
+            LSV: 'eng_lsv',
+            FBV: 'eng_fbv',
+            NET: 'eng_net',
+            WEB: 'eng_web',
+            KJV: 'eng_kjv',
+            ASV: 'eng_asv'
+        };
+        const USFM_BOOK_CODE_TO_NUM = {
+            GEN:1, EXO:2, LEV:3, NUM:4, DEU:5, JOS:6, JDG:7, RUT:8, '1SA':9, '2SA':10,
+            '1KI':11, '2KI':12, '1CH':13, '2CH':14, EZR:15, NEH:16, EST:17, JOB:18, PSA:19, PRO:20,
+            ECC:21, SNG:22, ISA:23, JER:24, LAM:25, EZK:26, DAN:27, HOS:28, JOL:29, AMO:30,
+            OBA:31, JON:32, MIC:33, NAM:34, HAB:35, ZEP:36, HAG:37, ZEC:38, MAL:39,
+            MAT:40, MRK:41, LUK:42, JHN:43, ACT:44, ROM:45, '1CO':46, '2CO':47, GAL:48, EPH:49,
+            PHP:50, COL:51, '1TH':52, '2TH':53, '1TI':54, '2TI':55, TIT:56, PHM:57, HEB:58, JAS:59,
+            '1PE':60, '2PE':61, '1JN':62, '2JN':63, '3JN':64, JUD:65, REV:66
+        };
+        const DOOR43_ULT_BOOK_FILES = [
+            '', '01-GEN.usfm','02-EXO.usfm','03-LEV.usfm','04-NUM.usfm','05-DEU.usfm','06-JOS.usfm','07-JDG.usfm','08-RUT.usfm','09-1SA.usfm','10-2SA.usfm',
+            '11-1KI.usfm','12-2KI.usfm','13-1CH.usfm','14-2CH.usfm','15-EZR.usfm','16-NEH.usfm','17-EST.usfm','18-JOB.usfm','19-PSA.usfm','20-PRO.usfm',
+            '21-ECC.usfm','22-SNG.usfm','23-ISA.usfm','24-JER.usfm','25-LAM.usfm','26-EZK.usfm','27-DAN.usfm','28-HOS.usfm','29-JOL.usfm','30-AMO.usfm',
+            '31-OBA.usfm','32-JON.usfm','33-MIC.usfm','34-NAM.usfm','35-HAB.usfm','36-ZEP.usfm','37-HAG.usfm','38-ZEC.usfm','39-MAL.usfm',
+            '41-MAT.usfm','42-MRK.usfm','43-LUK.usfm','44-JHN.usfm','45-ACT.usfm','46-ROM.usfm','47-1CO.usfm','48-2CO.usfm','49-GAL.usfm','50-EPH.usfm',
+            '51-PHP.usfm','52-COL.usfm','53-1TH.usfm','54-2TH.usfm','55-1TI.usfm','56-2TI.usfm','57-TIT.usfm','58-PHM.usfm','59-HEB.usfm','60-JAS.usfm',
+            '61-1PE.usfm','62-2PE.usfm','63-1JN.usfm','64-2JN.usfm','65-3JN.usfm','66-JUD.usfm','67-REV.usfm'
+        ];
         let currentOtVersionSlug = (localStorage.getItem('lexflow_ot_version') || 'BSB').toUpperCase();
         if (currentOtVersionSlug === 'NKJV' || (!FULL_66_ENGLISH_SLUGS.includes(currentOtVersionSlug) && currentOtVersionSlug !== 'EMTV' && currentOtVersionSlug !== 'SRGNT')) {
             currentOtVersionSlug = 'BSB';
@@ -4069,7 +4158,29 @@
             if (badge) {
                 const engLabel = (currentOtVersionSlug === 'EMTV')
                     ? 'Full BSB OT + EMTV NT (66 Books)'
-                    : `Full ${currentOtVersionSlug} (66 Books)`;
+                    : (currentOtVersionSlug === 'ULT'
+                        ? 'Full ULT (SRGNT/UHB Aligned)'
+                        : `Full ${currentOtVersionSlug} (66 Books)`);
+                const footerLicEl = document.getElementById('lfActiveTranslationLicenseNotice');
+                if (footerLicEl) {
+                    if (effectiveCorpus === 'srgnt') {
+                        footerLicEl.innerHTML = 'SRGNT (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-500">CC BY 4.0</a>) &amp; WLC (Public Domain)';
+                    } else if (currentOtVersionSlug === 'ULT') {
+                        footerLicEl.innerHTML = 'unfoldingWord&reg; Literal Text (<a href="https://www.unfoldingword.org/license" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-500">CC BY-SA 4.0</a>)';
+                    } else if (currentOtVersionSlug === 'NET') {
+                        footerLicEl.innerHTML = 'NET Bible&reg; &copy;1996, 2019 Biblical Studies Press (<a href="https://netbible.org" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-500">NET</a> &bull; <a href="https://netbible.com/copyright/" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-500">Non-Commercial License</a>)';
+                    } else if (currentOtVersionSlug === 'LEB') {
+                        footerLicEl.innerHTML = '<a href="https://www.lexhamenglishbible.com" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-500">Lexham English Bible (LEB)</a> &copy;2012 <a href="https://www.logos.com" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-500">Logos Bible Software</a> (Non-Commercial)';
+                    } else if (currentOtVersionSlug === 'LSV') {
+                        footerLicEl.innerHTML = 'Literal Standard Version &copy;2020 Covenant Press (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-500">CC BY-SA 4.0</a>)';
+                    } else if (currentOtVersionSlug === 'FBV') {
+                        footerLicEl.innerHTML = 'Free Bible Version (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-500">CC BY-SA 4.0</a>)';
+                    } else if (currentOtVersionSlug === 'BSB' || currentOtVersionSlug === 'MSB') {
+                        footerLicEl.innerHTML = `${currentOtVersionSlug} (<a href="https://berean.bible/terms.htm" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-500">Public Domain</a>)`;
+                    } else {
+                        footerLicEl.innerHTML = `${currentOtVersionSlug} (Public Domain)`;
+                    }
+                }
                 badge.textContent = effectiveCorpus === 'srgnt'
                     ? 'Full WLC (Hebrew OT) + SRGNT (Greek NT)'
                     : engLabel;
@@ -4803,29 +4914,276 @@ async function loadSelectedTextFromMenu() {
             return [];
         }
 
-        async function getEnglishFull66BibleVerses(slug) {
-            const cleanSlug = String(slug || 'BSB').trim().toUpperCase();
-            if (!FULL_66_ENGLISH_SLUGS.includes(cleanSlug)) return null;
-
-            if (!scriptureDataCache.engFull66BySlug) scriptureDataCache.engFull66BySlug = {};
-            if (scriptureDataCache.engFull66BySlug[cleanSlug] && scriptureDataCache.engFull66BySlug[cleanSlug].length > 20000) {
-                return scriptureDataCache.engFull66BySlug[cleanSlug];
+        function normalizeDoor43StrongCode(rawStrong) {
+            const raw = String(rawStrong || '').trim();
+            if (!raw) return '';
+            const parts = raw.split(/[:/\s,]+/).filter(Boolean);
+            for (let i = parts.length - 1; i >= 0; i--) {
+                const p = parts[i].toUpperCase();
+                const m = p.match(/^([GH])0*(\d+)/);
+                if (m) {
+                    const prefix = m[1];
+                    let digits = m[2];
+                    // unfoldingWord UGNT/UHB uses 5-digit Strong's codes ending in a sub-sense digit (e.g. G35880 -> G3588, G06520 -> G652, H04300 -> H430)
+                    if (/^[GH]\d{5}/.test(p) && digits.length >= 2) {
+                        const trimmed = digits.slice(0, -1).replace(/^0+/, '');
+                        if (trimmed) digits = trimmed;
+                    } else {
+                        digits = digits.replace(/^0+/, '');
+                    }
+                    if (digits) return prefix + digits;
+                }
             }
+            return '';
+        }
 
-            const cacheKey = `eng_full_66_${cleanSlug}_v2`;
-            const cached = await getCachedFileData(cacheKey);
-            if (Array.isArray(cached) && cached.length > 20000) {
-                scriptureDataCache.engFull66BySlug[cleanSlug] = cached;
-                scriptureDataCache.engOtVerses = cached.filter(v => v.bookNum >= 1 && v.bookNum <= 39);
-                return cached;
+        function normOrigForUltAlign(str) {
+            return String(str || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f\u0591-\u05C7]/g, '')
+                .toLowerCase()
+                .replace(/ς/g, 'σ')
+                .replace(/[^\u0370-\u03ff\u05d0-\u05ea]/g, '');
+        }
+
+        function parseDoor43UltBookUsfm(usfmText, bookNum) {
+            const bookObj = bibleBooksList[bookNum - 1];
+            if (!bookObj || !usfmText) return { verses: [], alignments: {} };
+
+            const verses = [];
+            const alignments = {}; // "book_chap_verse" -> [ { s, l, c, ew: [cleanEngWord, ...] } ]
+            let curChap = 0;
+            let curVerse = 0;
+            let curBuf = '';
+
+            const flushVerse = () => {
+                if (!curChap || !curVerse || !curBuf) return;
+                // Remove footnotes \f ... \f* and cross-references \x ... \x*
+                let raw = curBuf
+                    .replace(/\\f\b[\s\S]*?\\f\*/g, ' ')
+                    .replace(/\\x\b[\s\S]*?\\x\*/g, ' ');
+
+                // Extract exact \zaln-s ... \zaln-e\* alignment spans (supports nested \zaln-s for multi-word Greek/Hebrew phrases)
+                const vAligns = [];
+                const activeStack = [];
+                const tokenRe = /\\zaln-s\s*\|([^\\*]*)\\\*|\\zaln-e\\\*|\\w\s+([^|\\]+?)(?:\|[^\\*]*)?\\w\*/g;
+                let tm;
+                while ((tm = tokenRe.exec(raw)) !== null) {
+                    if (tm[1] !== undefined) {
+                        const attrs = tm[1];
+                        const stRaw = (attrs.match(/x-strong="([^"]+)"/) || [])[1] || '';
+                        const lemRaw = (attrs.match(/x-lemma="([^"]+)"/) || [])[1] || '';
+                        const cntRaw = (attrs.match(/x-content="([^"]+)"/) || [])[1] || '';
+                        const entry = {
+                            s: normalizeDoor43StrongCode(stRaw),
+                            l: normOrigForUltAlign(lemRaw),
+                            c: normOrigForUltAlign(cntRaw),
+                            ew: []
+                        };
+                        activeStack.push(entry);
+                        vAligns.push(entry);
+                    } else if (tm[0].startsWith('\\zaln-e')) {
+                        if (activeStack.length > 0) activeStack.pop();
+                    } else if (tm[2] !== undefined) {
+                        const engClean = tm[2].toLowerCase().replace(/[^a-z0-9']/g, '');
+                        if (engClean && activeStack.length > 0) {
+                            for (let k = 0; k < activeStack.length; k++) {
+                                activeStack[k].ew.push(engClean);
+                            }
+                        }
+                    }
+                }
+
+                // Extract crisp clean reading text
+                const cleanText = raw
+                    .replace(/\\zaln-s\s*\|[^\\*]*\\\*/g, '')
+                    .replace(/\\zaln-e\\\*/g, '')
+                    .replace(/\\w\s+([^|\\]+?)(?:\|[^\\*]*)?\\w\*/g, '$1')
+                    .replace(/\\[a-z0-9]+\*?/gi, ' ')
+                    .replace(/\s+/g, ' ')
+                    .replace(/\s+([,.;:?!’”'\)])/g, '$1')
+                    .replace(/([“‘\(])\s+/g, '$1')
+                    .trim();
+
+                if (cleanText) {
+                    verses.push({
+                        bookNum,
+                        bookName: bookObj.name,
+                        chapter: curChap,
+                        verse: curVerse,
+                        text: cleanText
+                    });
+                    const usefulAligns = vAligns.filter(a => a.ew.length > 0 && (a.s || a.l || a.c));
+                    if (usefulAligns.length > 0) {
+                        alignments[`${bookNum}_${curChap}_${curVerse}`] = usefulAligns;
+                    }
+                }
+                curBuf = '';
+            };
+
+            const lines = usfmText.split(/\r?\n/);
+            for (let i = 0; i < lines.length; i++) {
+                const ln = lines[i].trim();
+                if (!ln) continue;
+                const cMatch = ln.match(/^\\c\s+(\d+)/);
+                if (cMatch) {
+                    flushVerse();
+                    curChap = parseInt(cMatch[1], 10) || 0;
+                    curVerse = 0;
+                    continue;
+                }
+                if (/^\\(?:id|usfm|ide|h|toc\d*|mt\d*|s\d*|ms\d*|mr|r|d|cl|rem|ts)\b/i.test(ln)) {
+                    if (/^\\(?:s\d*|ms\d*|mr|r)\b/i.test(ln)) flushVerse();
+                    continue;
+                }
+                const vMatch = ln.match(/^\\v\s+(\d+)(?:-\d+)?\s*(.*)$/);
+                if (vMatch) {
+                    flushVerse();
+                    curVerse = parseInt(vMatch[1], 10) || 0;
+                    curBuf = vMatch[2] || '';
+                } else if (curChap && curVerse) {
+                    if (/^\\(?:p|q\d*|m|pi\d*|li\d*|b|nb|pc|pm\w*)\b/i.test(ln)) {
+                        const stripped = ln.replace(/^\\[a-z0-9]+\s*/i, '');
+                        if (stripped) curBuf += ' ' + stripped;
+                    } else {
+                        curBuf += ' ' + ln;
+                    }
+                }
             }
+            flushVerse();
+            return { verses, alignments };
+        }
 
+        const ultAlignBookPending = new Map();
+        async function ensureUltBookAlignmentLoaded(bookNum) {
+            const bNum = parseInt(bookNum, 10);
+            if (!bNum || bNum < 1 || bNum > 66) return false;
+            if (!scriptureDataCache.ultAlignMap) scriptureDataCache.ultAlignMap = new Map();
+            if (!scriptureDataCache.ultAlignLoadedBooks) scriptureDataCache.ultAlignLoadedBooks = new Set();
+            if (scriptureDataCache.ultAlignLoadedBooks.has(bNum)) return true;
+            if (ultAlignBookPending.has(bNum)) return ultAlignBookPending.get(bNum);
+
+            const prom = (async () => {
+                const cacheKey = `ult_book_align_v1_${bNum}`;
+                const cached = await getCachedFileData(cacheKey);
+                if (cached && cached.alignments && Object.keys(cached.alignments).length > 0) {
+                    Object.keys(cached.alignments).forEach(vk => scriptureDataCache.ultAlignMap.set(vk, cached.alignments[vk]));
+                    scriptureDataCache.ultAlignLoadedBooks.add(bNum);
+                    return true;
+                }
+
+                const usfmFile = DOOR43_ULT_BOOK_FILES[bNum];
+                if (!usfmFile) return false;
+                const urls = [
+                    `https://git.door43.org/unfoldingWord/en_ult/raw/branch/master/${usfmFile}`,
+                    `https://cdn.door43.org/u/unfoldingWord/en_ult/master/${usfmFile}`
+                ];
+                for (let i = 0; i < urls.length; i++) {
+                    try {
+                        const res = await fetch(urls[i]);
+                        if (!res.ok) continue;
+                        const txt = await res.text();
+                        if (!txt || !txt.includes('\\v ')) continue;
+                        const parsed = parseDoor43UltBookUsfm(txt, bNum);
+                        if (Object.keys(parsed.alignments).length > 0) {
+                            Object.keys(parsed.alignments).forEach(vk => scriptureDataCache.ultAlignMap.set(vk, parsed.alignments[vk]));
+                            scriptureDataCache.ultAlignLoadedBooks.add(bNum);
+                            await setCachedFileData(cacheKey, { alignments: parsed.alignments, savedAt: Date.now() });
+                            return true;
+                        }
+                    } catch (e) {}
+                }
+                return false;
+            })();
+
+            ultAlignBookPending.set(bNum, prom);
+            const ok = await prom;
+            ultAlignBookPending.delete(bNum);
+            return ok;
+        }
+        window.ensureUltBookAlignmentLoaded = ensureUltBookAlignmentLoaded;
+
+        function extractHelloAoVerseText(contentItem) {
+            if (!contentItem) return '';
+            if (typeof contentItem.text === 'string' && contentItem.text.trim()) {
+                return contentItem.text.replace(/\s+/g, ' ').trim();
+            }
+            if (Array.isArray(contentItem.content)) {
+                const pieces = [];
+                contentItem.content.forEach(part => {
+                    if (typeof part === 'string') {
+                        pieces.push(part);
+                    } else if (part && typeof part === 'object') {
+                        if (typeof part.text === 'string') pieces.push(part.text);
+                        else if (part.lineBreak) pieces.push(' ');
+                    }
+                });
+                return pieces.join(' ').replace(/\s+/g, ' ').replace(/\s+([,.;:?!’”'\)])/g, '$1').trim();
+            }
+            return '';
+        }
+
+        function parseHelloAoCompleteJson(data) {
+            if (!data || !Array.isArray(data.books)) return [];
+            const all66 = [];
+            data.books.forEach(bEntry => {
+                const bMeta = bEntry.book || bEntry;
+                const rawId = String(bMeta.id || bEntry.id || '').toUpperCase();
+                const bNum = USFM_BOOK_CODE_TO_NUM[rawId] || parseInt(bMeta.order || bEntry.order || '0', 10);
+                if (!bNum || bNum < 1 || bNum > 66) return;
+                const bookObj = bibleBooksList[bNum - 1];
+                if (!bookObj) return;
+                const chaps = Array.isArray(bEntry.chapters) ? bEntry.chapters : [];
+                chaps.forEach(cEntry => {
+                    const cObj = cEntry.chapter || cEntry;
+                    const cNum = parseInt(cObj.number || cEntry.number || '0', 10);
+                    if (!cNum) return;
+                    const items = Array.isArray(cObj.content) ? cObj.content : [];
+                    items.forEach(item => {
+                        if (!item || item.type !== 'verse') return;
+                        const vNum = parseInt(item.number, 10);
+                        const txt = extractHelloAoVerseText(item);
+                        if (vNum && txt) {
+                            all66.push({
+                                bookNum: bNum,
+                                bookName: bookObj.name,
+                                chapter: cNum,
+                                verse: vNum,
+                                text: txt
+                            });
+                        }
+                    });
+                });
+            });
+            all66.sort((a, b) => (a.bookNum - b.bookNum) || (a.chapter - b.chapter) || (a.verse - b.verse));
+            return all66;
+        }
+
+        async function fetchHelloAoFull66Bible(cleanSlug) {
+            const helloId = HELLOAO_TRANSLATION_IDS[cleanSlug];
+            if (!helloId) return null;
+            const urls = [
+                `https://bible.helloao.org/api/${helloId}/complete.simple.json`,
+                `https://bible.helloao.org/api/${helloId}/complete.json`
+            ];
+            for (let i = 0; i < urls.length; i++) {
+                try {
+                    const res = await fetch(urls[i]);
+                    if (!res.ok) continue;
+                    const data = await res.json();
+                    const parsed = parseHelloAoCompleteJson(data);
+                    if (parsed.length > 20000) return parsed;
+                } catch (e) {}
+            }
+            return null;
+        }
+
+        async function fetchBollsFull66Bible(cleanSlug) {
             try {
                 const res = await fetch(`https://bolls.life/static/translations/${cleanSlug}.json`);
                 if (!res.ok) return null;
                 const data = await res.json();
                 if (!Array.isArray(data) || data.length === 0) return null;
-
                 const all66 = [];
                 for (let i = 0; i < data.length; i++) {
                     const row = data[i];
@@ -4843,14 +5201,50 @@ async function loadSelectedTextFromMenu() {
                         text: cleanText
                     });
                 }
+                return all66.length > 20000 ? all66 : null;
+            } catch (e) {
+                return null;
+            }
+        }
 
-                if (all66.length > 20000) {
-                    scriptureDataCache.engFull66BySlug[cleanSlug] = all66;
-                    scriptureDataCache.engOtVerses = all66.filter(v => v.bookNum >= 1 && v.bookNum <= 39);
-                    await setCachedFileData(cacheKey, all66);
-                    return all66;
-                }
-            } catch (e) {}
+        async function getEnglishFull66BibleVerses(slug) {
+            const cleanSlug = String(slug || 'BSB').trim().toUpperCase();
+            if (!FULL_66_ENGLISH_SLUGS.includes(cleanSlug)) return null;
+
+            if (!scriptureDataCache.engFull66BySlug) scriptureDataCache.engFull66BySlug = {};
+            if (scriptureDataCache.engFull66BySlug[cleanSlug] && scriptureDataCache.engFull66BySlug[cleanSlug].length > 20000) {
+                if (cleanSlug === 'ULT') ensureUltBookAlignmentLoaded(currentRenderedBookNum || 1);
+                return scriptureDataCache.engFull66BySlug[cleanSlug];
+            }
+
+            const cacheKey = `eng_full_66_${cleanSlug}_v3`;
+            const cached = await getCachedFileData(cacheKey);
+            if (Array.isArray(cached) && cached.length > 20000) {
+                scriptureDataCache.engFull66BySlug[cleanSlug] = cached;
+                scriptureDataCache.engOtVerses = cached.filter(v => v.bookNum >= 1 && v.bookNum <= 39);
+                if (cleanSlug === 'ULT') ensureUltBookAlignmentLoaded(currentRenderedBookNum || 1);
+                return cached;
+            }
+
+            // Prefer HelloAO for open CC/PD modern editions (ULT, MSB, LSV, FBV) & Bolls for BSB/NET/LEB/KJV/WEB/ASV/YLT, with full cross-fallback!
+            const preferHelloAo = ['ULT', 'MSB', 'LSV', 'FBV'].includes(cleanSlug);
+            let all66 = preferHelloAo
+                ? await fetchHelloAoFull66Bible(cleanSlug)
+                : await fetchBollsFull66Bible(cleanSlug);
+
+            if (!all66) {
+                all66 = preferHelloAo
+                    ? await fetchBollsFull66Bible(cleanSlug)
+                    : await fetchHelloAoFull66Bible(cleanSlug);
+            }
+
+            if (all66 && all66.length > 20000) {
+                scriptureDataCache.engFull66BySlug[cleanSlug] = all66;
+                scriptureDataCache.engOtVerses = all66.filter(v => v.bookNum >= 1 && v.bookNum <= 39);
+                await setCachedFileData(cacheKey, all66);
+                if (cleanSlug === 'ULT') ensureUltBookAlignmentLoaded(currentRenderedBookNum || 1);
+                return all66;
+            }
             return null;
         }
 
@@ -8573,6 +8967,9 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             }
 
             currentParallelChapKey = chapKey;
+            if (currentOtVersionSlug === 'ULT' && typeof ensureUltBookAlignmentLoaded === 'function') {
+                ensureUltBookAlignmentLoaded(bookNum);
+            }
             ensureLexiconLookupMaps();
             const shortBook = bookShortAbbrevMap[bookNum] || bookObj.name;
 
@@ -9829,6 +10226,24 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                 regex: new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i')
             }));
 
+            // 0. Exact unfoldingWord ULT <-> SRGNT/UGNT & UHB word alignment lookup (from Door43 \zaln-s tags!)
+            const ultAlignedStrongs = new Set();
+            const ultAlignedLemmas = new Set();
+            const ultAlignedContents = new Set();
+            if (currentOtVersionSlug === 'ULT' && scriptureDataCache.ultAlignMap) {
+                const vAligns = scriptureDataCache.ultAlignMap.get(`${bookNum}_${chapterNum}_${verseNum}`);
+                if (Array.isArray(vAligns) && vAligns.length > 0) {
+                    const cleanExact = String(engWord || '').toLowerCase().replace(/[^a-z0-9']/g, '');
+                    vAligns.forEach(al => {
+                        if (al.ew && (al.ew.includes(cleanExact) || al.ew.includes(cleanEng))) {
+                            if (al.s) ultAlignedStrongs.add(al.s.toUpperCase());
+                            if (al.l) ultAlignedLemmas.add(al.l);
+                            if (al.c) ultAlignedContents.add(al.c);
+                        }
+                    });
+                }
+            }
+
             // Check direct Strong's boost (e.g. "apostle" -> G652, "servant" -> G1401)
             const boostedStrongs = new Set();
             searchTerms.forEach(t => {
@@ -9848,6 +10263,16 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                 const tokRelPos = tokens.length > 1 ? (idx / (tokens.length - 1)) : 0.5;
                 const posProximity = 1 - Math.abs(tokRelPos - relPos);
                 let score = 0;
+
+                if (ultAlignedStrongs.size > 0 || ultAlignedLemmas.size > 0 || ultAlignedContents.size > 0) {
+                    const normTokLem = normOrigForUltAlign(tokEl.dataset.lemma || '');
+                    const normTokSurf = normOrigForUltAlign(tokEl.dataset.surface || tokEl.textContent || '');
+                    if ((tokStrong && ultAlignedStrongs.has(tokStrong)) ||
+                        (normTokLem && ultAlignedLemmas.has(normTokLem)) ||
+                        (normTokSurf && ultAlignedContents.has(normTokSurf))) {
+                        score += 1400 + (posProximity * 60);
+                    }
+                }
 
                 if (tokStrong && boostedStrongs.has(tokStrong)) {
                     score += 550 + (posProximity * 35);
@@ -9961,15 +10386,38 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                 return;
             }
 
+            // Exact unfoldingWord ULT alignment lookup for Original -> English hover
+            const ultTargetEngWords = new Set();
+            if (currentOtVersionSlug === 'ULT' && scriptureDataCache.ultAlignMap) {
+                const vAligns = scriptureDataCache.ultAlignMap.get(`${bookNum}_${chapterNum}_${verseNum}`);
+                if (Array.isArray(vAligns) && vAligns.length > 0) {
+                    const tokStrong = (tokEl.dataset.strongs || '').toUpperCase();
+                    const tokLem = normOrigForUltAlign(tokEl.dataset.lemma || '');
+                    const tokSurf = normOrigForUltAlign(tokEl.dataset.surface || tokEl.textContent || '');
+                    vAligns.forEach(al => {
+                        const hit = (tokStrong && al.s && al.s.toUpperCase() === tokStrong)
+                            || (tokLem && al.l && al.l === tokLem)
+                            || (tokSurf && al.c && al.c === tokSurf);
+                        if (hit && Array.isArray(al.ew)) {
+                            al.ew.forEach(w => ultTargetEngWords.add(w));
+                        }
+                    });
+                }
+            }
+
             let bestCand = null;
             let bestScore = -1;
             wordCandidates.forEach((cand, idx) => {
                 const cleanW = cand.word.toLowerCase().replace(/[^a-z]/g, '');
+                const cleanWAp = cand.word.toLowerCase().replace(/[^a-z0-9']/g, '');
                 if (cleanW.length < 2) return;
                 const candRelPos = wordCandidates.length > 1 ? (idx / (wordCandidates.length - 1)) : 0.5;
                 const posProx = 1 - Math.abs(candRelPos - relPos);
                 const terms = getEnglishSearchTerms(cleanW);
                 let score = 0;
+                if (ultTargetEngWords.size > 0 && (ultTargetEngWords.has(cleanWAp) || ultTargetEngWords.has(cleanW))) {
+                    score = 1200 + posProx * 50;
+                }
                 for (const t of terms) {
                     if (t.length >= 2 && new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(glossStr)) {
                         score = Math.max(score, 100 + posProx * 20);
@@ -11815,7 +12263,10 @@ function showContextMenu(x, y) {
                 }, 40);
             }, true);
 
-            window.addEventListener('lexflow:bookRendered', () => {
+            window.addEventListener('lexflow:bookRendered', (ev) => {
+                if (currentOtVersionSlug === 'ULT' && ev && ev.detail && ev.detail.bookNum && typeof ensureUltBookAlignmentLoaded === 'function') {
+                    ensureUltBookAlignmentLoaded(ev.detail.bookNum);
+                }
                 setTimeout(refreshReadModeNoteIndicators, 80);
             });
             setTimeout(refreshReadModeNoteIndicators, 600);
@@ -34361,8 +34812,8 @@ function showContextMenu(x, y) {
     }
 
     function injectLxxKudosCredit() {
-        ensureLxxStyles();
-        if (document.getElementById('lfLxxKudosCard')) return;
+        // Already included natively in #kudosCreditsModal with direct official license links
+        return;
 
         const headings = document.querySelectorAll('h1, h2, h3, h4, strong, div');
         let kudosContainer = null;
@@ -35843,7 +36294,8 @@ function showContextMenu(x, y) {
     }
 
     function injectNativeKudosCards() {
-        if (document.getElementById('lfKudosLxxCardNative')) return;
+        // Already included natively in #kudosCreditsModal with direct official license links
+        return;
 
         const grammarCard = findGrammarCard();
         if (!grammarCard || !grammarCard.parentElement) return;
@@ -38530,7 +38982,8 @@ function showContextMenu(x, y) {
     }
 
     function injectLsjKudosCard() {
-        const catssCard = document.getElementById('lfKudosCatssCardNative');
+        // Already included natively in #kudosCreditsModal with direct official license links
+        return;
         if (!catssCard || document.getElementById('lfKudosLsjCardNative')) return;
 
         const card = document.createElement('div');
@@ -39859,7 +40312,7 @@ function showContextMenu(x, y) {
 	<script src="./js/lexflow-fix.js"></script>
 	<script src="./js/lexflow-church-fathers.js?v=3"></script>
 	<script src="./js/lexflow-bible-maps.js?v=3"></script>
-	<script src="./js/lexflow-power-suite.js?v=10"></script>
+	<script src="./js/lexflow-power-suite.js?v=11"></script>
 	<script src="./js/lexflow-liturgical-plan.js?v=3"></script>
 	<script src="./js/lexflow-luther-insights.js?v=4"></script>
 

@@ -5,7 +5,7 @@
  * Google Fonts) so LexFlow launches and runs 100% offline.
  * ============================================================================ */
 
-const SHELL_CACHE = 'lexflow-shell-v2';
+const SHELL_CACHE = 'lexflow-shell-v3';
 const RUNTIME_CACHE = 'lexflow-runtime-v1';
 
 const APP_SHELL_URLS = [
@@ -23,7 +23,7 @@ const APP_SHELL_URLS = [
     './js/lexflow-fix.js',
     './js/lexflow-church-fathers.js?v=3',
     './js/lexflow-bible-maps.js?v=3',
-    './js/lexflow-power-suite.js?v=10',
+    './js/lexflow-power-suite.js?v=11',
     './js/lexflow-liturgical-plan.js?v=3',
     './js/lexflow-luther-insights.js?v=4'
 ];
@@ -107,6 +107,9 @@ function isCacheableExternalAsset(urlObj) {
         host === 'fonts.gstatic.com' ||
         host === 'raw.githubusercontent.com' ||
         host === 'bolls.life' ||
+        host === 'bible.helloao.org' ||
+        host === 'git.door43.org' ||
+        host === 'cdn.door43.org' ||
         host === 'archive.org' ||
         host.endsWith('.archive.org')
     );
