@@ -324,7 +324,8 @@
             { value: 'ASV',   label: 'ASV — American Standard Version (Public Domain)' },
             { value: 'YLT',   label: "YLT — Young's Literal Translation (Public Domain)" },
             { value: 'EMTV',  label: 'EMTV — English Majority Text NT (+ BSB OT)' },
-            { value: 'SRGNT', label: 'SRGNT / WLC — Original Greek NT & Hebrew OT' }
+            { value: 'SBLGNT',label: 'SBLGNT / WLC — SBL Greek NT (CC BY 4.0) & Hebrew OT' },
+            { value: 'SRGNT', label: 'SRGNT / WLC — Statistical Restoration Greek NT (CC BY 4.0) & Hebrew OT' }
         ];
         const BIBLE_VERSION_MAP = {};
         BIBLE_VERSION_CATALOG.forEach(item => { BIBLE_VERSION_MAP[item.value] = item; });
@@ -402,16 +403,27 @@
             if (prevVal && BIBLE_VERSION_MAP[prevVal]) otSel.value = prevVal;
         }
 
+        const ORIGINAL_GREEK_SLUGS = ['SBLGNT', 'SRGNT'];
         const initialPreferred = getPreferredBibleVersion();
+        const storedGreekRaw = (localStorage.getItem('lexflow_greek_edition') || '').toUpperCase();
+        let currentOriginalGreekSlug = ORIGINAL_GREEK_SLUGS.includes(storedGreekRaw)
+            ? storedGreekRaw
+            : (ORIGINAL_GREEK_SLUGS.includes(initialPreferred) ? initialPreferred : 'SRGNT');
         const storedOtRaw = (localStorage.getItem('lexflow_ot_version') || '').toUpperCase();
-        let currentOtVersionSlug = storedOtRaw || (initialPreferred !== 'SRGNT' ? initialPreferred : 'BSB');
-        if (currentOtVersionSlug === 'NKJV' || (!FULL_66_ENGLISH_SLUGS.includes(currentOtVersionSlug) && currentOtVersionSlug !== 'EMTV' && currentOtVersionSlug !== 'SRGNT')) {
-            currentOtVersionSlug = (initialPreferred !== 'SRGNT' ? initialPreferred : 'BSB');
+        let currentOtVersionSlug = storedOtRaw || (!ORIGINAL_GREEK_SLUGS.includes(initialPreferred) ? initialPreferred : 'BSB');
+        if (currentOtVersionSlug === 'NKJV' || (!FULL_66_ENGLISH_SLUGS.includes(currentOtVersionSlug) && currentOtVersionSlug !== 'EMTV' && !ORIGINAL_GREEK_SLUGS.includes(currentOtVersionSlug))) {
+            currentOtVersionSlug = (!ORIGINAL_GREEK_SLUGS.includes(initialPreferred) ? initialPreferred : 'BSB');
             localStorage.setItem('lexflow_ot_version', currentOtVersionSlug);
         }
-        // If the user's #1 Preferred Bible is SRGNT and they didn't explicitly have another active corpus saved, honor it on boot!
-        if (!localStorage.getItem('lexflow_activeCorpus') && initialPreferred === 'SRGNT') {
+        // If the user's #1 Preferred Bible is SBLGNT or SRGNT and they didn't explicitly have another active corpus saved, honor it on boot!
+        if (!localStorage.getItem('lexflow_activeCorpus') && ORIGINAL_GREEK_SLUGS.includes(initialPreferred)) {
             currentCorpusType = 'srgnt';
+            currentOriginalGreekSlug = initialPreferred;
+        }
+        function getActiveBiblePickerCode() {
+            return (wasOriginalLoadedBeforeParallel || currentCorpusType === 'srgnt')
+                ? (currentOriginalGreekSlug === 'SBLGNT' ? 'SBLGNT' : 'SRGNT')
+                : currentOtVersionSlug;
         }
 
         // Custom Drag-and-Drop Bible Picker Popover Engine
@@ -490,7 +502,7 @@
             const newTop = bibleVersionOrder[0];
 
             renderPreferredBiblePickerList();
-            const activeCode = (wasOriginalLoadedBeforeParallel || currentCorpusType === 'srgnt') ? 'SRGNT' : currentOtVersionSlug;
+            const activeCode = getActiveBiblePickerCode();
             updatePreferredBiblePickerButtonUI(activeCode);
 
             // If a new Bible was dragged/starred into the #1 Preferred slot, load it immediately & sync to cloud!
@@ -594,7 +606,7 @@
                 syncBadge.style.color = signedIn ? '#059669' : '#64748b';
             }
 
-            const activeCode = (wasOriginalLoadedBeforeParallel || currentCorpusType === 'srgnt') ? 'SRGNT' : currentOtVersionSlug;
+            const activeCode = getActiveBiblePickerCode();
             listEl.innerHTML = '';
 
             bibleVersionOrder.forEach((code, idx) => {
@@ -716,7 +728,9 @@
             const btnEmtv = document.getElementById('btnLoadEmtv');
             const badge = document.getElementById('activeCorpusBadge');
             const otSel = document.getElementById('otVersionSelect');
-            const desiredSelectVal = (effectiveCorpus === 'srgnt') ? 'SRGNT' : currentOtVersionSlug;
+            const desiredSelectVal = (effectiveCorpus === 'srgnt')
+                ? (currentOriginalGreekSlug === 'SBLGNT' ? 'SBLGNT' : 'SRGNT')
+                : currentOtVersionSlug;
             syncNativeSelectOptionOrder();
             if (otSel && otSel.value !== desiredSelectVal) {
                 otSel.value = desiredSelectVal;
@@ -740,7 +754,9 @@
                 const footerLicEl = document.getElementById('lfActiveTranslationLicenseNotice');
                 if (footerLicEl) {
                     if (effectiveCorpus === 'srgnt') {
-                        footerLicEl.innerHTML = 'SRGNT (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-500">CC BY 4.0</a>) &amp; WLC (Public Domain)';
+                        footerLicEl.innerHTML = currentOriginalGreekSlug === 'SBLGNT'
+                            ? '<a href="https://sblgnt.com/" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-500">SBLGNT</a> &copy; 2010 SBL &amp; Logos (<a href="https://github.com/Faithlife/SBLGNT/blob/master/LICENSE" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-500">CC BY 4.0</a>) &amp; WLC (Public Domain)'
+                            : '<a href="https://greekcntr.org/" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-500">SRGNT</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-500">CC BY 4.0</a>) &amp; WLC (Public Domain)';
                     } else if (currentOtVersionSlug === 'ULT') {
                         footerLicEl.innerHTML = 'unfoldingWord&reg; Literal Text (<a href="https://www.unfoldingword.org/license" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-500">CC BY-SA 4.0</a>)';
                     } else if (currentOtVersionSlug === 'NET') {
@@ -758,7 +774,9 @@
                     }
                 }
                 badge.textContent = effectiveCorpus === 'srgnt'
-                    ? 'Full WLC (Hebrew OT) + SRGNT (Greek NT)'
+                    ? (currentOriginalGreekSlug === 'SBLGNT'
+                        ? 'Full WLC (Hebrew OT) + SBLGNT (Greek NT · CC BY 4.0)'
+                        : 'Full WLC (Hebrew OT) + SRGNT (Greek NT)')
                     : engLabel;
                 badge.className = effectiveCorpus === 'srgnt'
                     ? 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800'
@@ -791,10 +809,17 @@ async function loadSelectedTextFromMenu() {
                 try { markExplicitUserModification(); } catch (e) {}
             }
 
-            if (cleanSlug === 'SRGNT' || cleanSlug.startsWith('SRGNT')) {
+            if (cleanSlug === 'SRGNT' || cleanSlug.startsWith('SRGNT') || cleanSlug === 'SBLGNT' || cleanSlug.startsWith('SBLGNT')) {
+                const targetGreek = cleanSlug.startsWith('SBLGNT') ? 'SBLGNT' : 'SRGNT';
+                const switchingGreekEdition = (targetGreek !== currentOriginalGreekSlug);
+                currentOriginalGreekSlug = targetGreek;
+                try { localStorage.setItem('lexflow_greek_edition', currentOriginalGreekSlug); } catch (e) {}
+                if (switchingGreekEdition) {
+                    scriptureDataCache.versesByBook.srgnt = null;
+                }
                 wasOriginalLoadedBeforeParallel = true;
                 updateCorpusUIButtons('srgnt');
-                await loadScriptureIntoWorkspace('srgnt', { silent: false });
+                await loadScriptureIntoWorkspace('srgnt', { silent: false, forceGreekEdition: currentOriginalGreekSlug });
                 if (anchorRef) {
                     scrollToPassageInDocument(anchorRef, false);
                 }
@@ -1037,7 +1062,9 @@ async function loadSelectedTextFromMenu() {
                     await syncParallelOriginalPane(true, savedBookNum, savedChapNum, savedVerseNum);
                 }
                 if (srgntStatus) {
-                    const loadedLabel = currentCorpusType === 'srgnt' ? 'WLC + SRGNT' : currentOtVersionSlug;
+                    const loadedLabel = currentCorpusType === 'srgnt'
+                        ? (currentOriginalGreekSlug === 'SBLGNT' ? 'WLC + SBLGNT (CC BY 4.0)' : 'WLC + SRGNT')
+                        : currentOtVersionSlug;
                     srgntStatus.innerHTML = `<i class="fa-solid fa-check-circle mr-1"></i> Full ${loadedLabel} Loaded (${allVerses.length.toLocaleString()} verses)`;
                 }
                 return true;
@@ -2084,8 +2111,9 @@ async function loadSelectedTextFromMenu() {
         window.getEnglishFull66BibleVerses = getEnglishFull66BibleVerses;
 
         async function getFullCorpusVerses(sourceType, silent = false, strictTranslation = false) {
-            if (scriptureDataCache.fullVerses[sourceType] && scriptureDataCache.fullVerses[sourceType].length > 0) {
-                return scriptureDataCache.fullVerses[sourceType];
+            const cacheSlot = (sourceType === 'srgnt' && currentOriginalGreekSlug === 'SBLGNT') ? 'sblgnt' : sourceType;
+            if (scriptureDataCache.fullVerses[cacheSlot] && scriptureDataCache.fullVerses[cacheSlot].length > 0) {
+                return scriptureDataCache.fullVerses[cacheSlot];
             }
 
             if (sourceType === 'emtv') {
@@ -2153,27 +2181,50 @@ async function loadSelectedTextFromMenu() {
                 const otHebrewPromise = getHebrewOldTestamentVerses();
                 let ntGreekVerses = [];
 
-                const tsvText = await getSrgntTsvText(true);
-                if (tsvText) {
-                    ntGreekVerses = extractAllVersesFromSrgntTsv(tsvText);
-                }
+                if (currentOriginalGreekSlug === 'SBLGNT') {
+                    // Load all 27 NT books of The Greek New Testament: SBL Edition (SBLGNT · CC BY 4.0) via MorphGNT/SBLGNT
+                    const cachedSblAll = await getCachedFileData('sblgnt_nt_full_v1');
+                    if (Array.isArray(cachedSblAll) && cachedSblAll.length > 7000) {
+                        ntGreekVerses = cachedSblAll;
+                    } else {
+                        const batchSize = 9;
+                        for (let startB = 40; startB <= 66; startB += batchSize) {
+                            const proms = [];
+                            for (let b = startB; b < Math.min(67, startB + batchSize); b++) {
+                                proms.push(fetchGreekNtBookVerses(b));
+                            }
+                            const batchRes = await Promise.all(proms);
+                            batchRes.forEach(bv => {
+                                if (Array.isArray(bv)) ntGreekVerses.push(...bv);
+                            });
+                        }
+                        if (ntGreekVerses.length > 7000) {
+                            await setCachedFileData('sblgnt_nt_full_v1', ntGreekVerses);
+                        }
+                    }
+                } else {
+                    const tsvText = await getSrgntTsvText(true);
+                    if (tsvText) {
+                        ntGreekVerses = extractAllVersesFromSrgntTsv(tsvText);
+                    }
 
-                if (ntGreekVerses.length === 0) {
-                    const remoteNt = await fetchRemoteBibleFallback('srgnt');
-                    if (remoteNt && remoteNt.length > 0) ntGreekVerses = remoteNt;
-                }
+                    if (ntGreekVerses.length === 0) {
+                        const remoteNt = await fetchRemoteBibleFallback('srgnt');
+                        if (remoteNt && remoteNt.length > 0) ntGreekVerses = remoteNt;
+                    }
 
-                if (ntGreekVerses.length === 0 && !silent) {
-                    const pickedTsv = await getSrgntTsvText(false);
-                    if (pickedTsv) {
-                        ntGreekVerses = extractAllVersesFromSrgntTsv(pickedTsv);
+                    if (ntGreekVerses.length === 0 && !silent) {
+                        const pickedTsv = await getSrgntTsvText(false);
+                        if (pickedTsv) {
+                            ntGreekVerses = extractAllVersesFromSrgntTsv(pickedTsv);
+                        }
                     }
                 }
 
                 const otHebrewVerses = await otHebrewPromise;
                 const combined = [...otHebrewVerses, ...ntGreekVerses];
                 if (combined.length > 0) {
-                    scriptureDataCache.fullVerses.srgnt = combined;
+                    scriptureDataCache.fullVerses[cacheSlot] = combined;
                 }
                 return combined;
             }
@@ -2929,7 +2980,8 @@ async function loadSelectedTextFromMenu() {
 
             // Book-level rendering: if target book is not currently in #flowEditor, save outgoing edits & swap to target book!
             if (bookNum && (currentRenderedBookNum !== bookNum || !editor.querySelector(`div[data-book-num="${bookNum}"]`))) {
-                const cachedCorpus = scriptureDataCache.fullVerses && scriptureDataCache.fullVerses[currentCorpusType];
+                const activeSlot = (currentCorpusType === 'srgnt' && currentOriginalGreekSlug === 'SBLGNT') ? 'sblgnt' : currentCorpusType;
+                const cachedCorpus = scriptureDataCache.fullVerses && (scriptureDataCache.fullVerses[activeSlot] || scriptureDataCache.fullVerses[currentCorpusType]);
                 if (Array.isArray(cachedCorpus) && cachedCorpus.length > 0) {
                     if (isEditorPopulatedWithScripture()) {
                         captureModifiedChaptersFromDOM(currentCorpusType);
@@ -5782,7 +5834,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             } else {
                 // LEFT is English (EMTV / BSB), so RIGHT pane displays ORIGINAL LANGUAGE!
                 if (badgeEl) {
-                    badgeEl.textContent = isOt ? 'WLC Hebrew OT' : 'SRGNT Greek NT';
+                    badgeEl.textContent = isOt ? 'WLC Hebrew OT' : (currentOriginalGreekSlug === 'SBLGNT' ? 'SBLGNT Greek NT (CC BY 4.0)' : 'SRGNT Greek NT');
                     badgeEl.className = isOt
                         ? 'px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-teal-100 dark:bg-teal-950/80 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800'
                         : 'px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800';
@@ -8906,7 +8958,8 @@ function showContextMenu(x, y) {
             if (rangeObj) {
                 // Ensure target book is rendered in #flowEditor if a different book is currently loaded
                 if (currentRenderedBookNum !== rangeObj.bookNum || !editor.querySelector(`div[data-book-num="${rangeObj.bookNum}"]`)) {
-                    const cachedCorpus = scriptureDataCache.fullVerses && scriptureDataCache.fullVerses[currentCorpusType];
+                    const activeSlot = (currentCorpusType === 'srgnt' && currentOriginalGreekSlug === 'SBLGNT') ? 'sblgnt' : currentCorpusType;
+                const cachedCorpus = scriptureDataCache.fullVerses && (scriptureDataCache.fullVerses[activeSlot] || scriptureDataCache.fullVerses[currentCorpusType]);
                     if (Array.isArray(cachedCorpus) && cachedCorpus.length > 0) {
                         if (isEditorPopulatedWithScripture()) {
                             captureModifiedChaptersFromDOM(currentCorpusType);
@@ -11281,6 +11334,7 @@ function showContextMenu(x, y) {
                     borderColor: currentAppBorderColor || '#3b82f6',
                     theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
                     otVersion: currentOtVersionSlug || 'BSB',
+                    greekEdition: currentOriginalGreekSlug || 'SRGNT',
                     bibleVersionOrder: normalizeBibleVersionOrder(bibleVersionOrder),
                     bibleOrderUpdatedAt: bibleOrderUpdatedAt || 0,
                     preferredBible: getPreferredBibleVersion(),
@@ -11367,8 +11421,12 @@ function showContextMenu(x, y) {
                 if (FULL_66_ENGLISH_SLUGS.includes(normVer) || normVer === 'EMTV') {
                     currentOtVersionSlug = normVer;
                 }
-            } else if (preferredAfterSync && preferredAfterSync !== 'SRGNT') {
+            } else if (preferredAfterSync && !ORIGINAL_GREEK_SLUGS.includes(preferredAfterSync)) {
                 currentOtVersionSlug = preferredAfterSync;
+            }
+            if (s.greekEdition && ORIGINAL_GREEK_SLUGS.includes(String(s.greekEdition).toUpperCase())) {
+                currentOriginalGreekSlug = String(s.greekEdition).toUpperCase();
+                try { localStorage.setItem('lexflow_greek_edition', currentOriginalGreekSlug); } catch (e) {}
             }
             updateCorpusUIButtons();
             const openPicker = document.getElementById('lfBiblePickerMenu');
@@ -11377,10 +11435,13 @@ function showContextMenu(x, y) {
             }
             // When a signed-in user syncs a Preferred Bible from another browser/device, apply it seamlessly!
             if (syncedPreferredChanged && !hasExplicitSessionBibleSwitch && isEditorPopulatedWithScripture()) {
-                const curActiveCode = (wasOriginalLoadedBeforeParallel || currentCorpusType === 'srgnt') ? 'SRGNT' : currentOtVersionSlug;
+                const curActiveCode = getActiveBiblePickerCode();
                 if (preferredAfterSync && preferredAfterSync !== curActiveCode) {
-                    const targetIsSrgnt = (preferredAfterSync === 'SRGNT');
-                    if (targetIsSrgnt) {
+                    const targetIsOrigGreek = ORIGINAL_GREEK_SLUGS.includes(preferredAfterSync);
+                    if (targetIsOrigGreek) {
+                        currentOriginalGreekSlug = preferredAfterSync;
+                        try { localStorage.setItem('lexflow_greek_edition', currentOriginalGreekSlug); } catch (e) {}
+                        scriptureDataCache.versesByBook.srgnt = null;
                         wasOriginalLoadedBeforeParallel = true;
                         updateCorpusUIButtons('srgnt');
                         loadScriptureIntoWorkspace('srgnt', { silent: true }).catch(() => {});
