@@ -4382,15 +4382,24 @@
 
         const FULL_66_ENGLISH_SLUGS = ['BSB', 'ULT', 'MSB', 'LSV', 'FBV', 'NET', 'LEB', 'KJV', 'WEB', 'ASV', 'YLT'];
         const HELLOAO_TRANSLATION_IDS = {
-            BSB: 'BSB',
-            ULT: 'eng_ulb',
-            MSB: 'eng_msb',
-            LSV: 'eng_lsv',
-            FBV: 'eng_fbv',
-            NET: 'eng_net',
-            WEB: 'eng_web',
-            KJV: 'eng_kjv',
-            ASV: 'eng_asv'
+            BSB: ['BSB'],
+            ULT: ['eng_ult', 'eng_ulb'],
+            MSB: ['eng_msb'],
+            LSV: ['eng_lsv'],
+            FBV: ['eng_fbv'],
+            NET: ['eng_net'],
+            WEB: ['eng_webp', 'eng_web'],
+            KJV: ['eng_kjv'],
+            ASV: ['eng_asv']
+        };
+        const THIAGOBODRUK_JSON_IDS = {
+            LEB: 'en_leb',
+            MSB: 'en_mbsb',
+            LSV: 'en_lsv',
+            WEB: 'en_web',
+            KJV: 'en_kjv',
+            ASV: 'en_asv',
+            YLT: 'en_ylt'
         };
         const USFM_BOOK_CODE_TO_NUM = {
             GEN:1, EXO:2, LEV:3, NUM:4, DEU:5, JOS:6, JDG:7, RUT:8, '1SA':9, '2SA':10,
@@ -4897,15 +4906,37 @@ async function loadSelectedTextFromMenu() {
                 return;
             }
 
+            const prevSlug = currentOtVersionSlug;
+            const prevWasOriginal = wasOriginalLoadedBeforeParallel;
+            const prevCachedFull = scriptureDataCache.fullVerses.emtv;
+            const prevCachedOt = scriptureDataCache.engOtVerses;
+
             wasOriginalLoadedBeforeParallel = false;
             currentOtVersionSlug = cleanSlug;
-            localStorage.setItem('lexflow_ot_version', cleanSlug);
             scriptureDataCache.engOtVerses = null;
             scriptureDataCache.fullVerses.emtv = null;
             scriptureDataCache.versesByBook.emtv = null;
             updateCorpusUIButtons('emtv');
 
-            await loadScriptureIntoWorkspace('emtv', { silent: true });
+            const loadedOk = await loadScriptureIntoWorkspace('emtv', { silent: true, strictTranslation: true });
+            if (!loadedOk) {
+                // Revert cleanly — NEVER show another Bible's text under a mismatched badge!
+                wasOriginalLoadedBeforeParallel = prevWasOriginal;
+                currentOtVersionSlug = prevSlug;
+                scriptureDataCache.fullVerses.emtv = prevCachedFull;
+                scriptureDataCache.engOtVerses = prevCachedOt;
+                updateCorpusUIButtons(prevWasOriginal ? 'srgnt' : 'emtv');
+                if (srgntStatus) {
+                    srgntStatus.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-500 mr-1"></i> Could not load ${cleanSlug} (check internet). Kept ${prevSlug}.`;
+                }
+                if (globalSaveStatus) {
+                    globalSaveStatus.textContent = `${cleanSlug} failed to load`;
+                    setTimeout(() => { globalSaveStatus.textContent = 'Auto-saved'; }, 3200);
+                }
+                return;
+            }
+
+            localStorage.setItem('lexflow_ot_version', currentOtVersionSlug);
             updateCorpusUIButtons('emtv');
             if (anchorRef) {
                 scrollToPassageInDocument(anchorRef, false);
@@ -5063,12 +5094,12 @@ async function loadSelectedTextFromMenu() {
             }
 
             try {
-                const allVerses = await getFullCorpusVerses(currentCorpusType, options.silent === true);
+                const allVerses = await getFullCorpusVerses(currentCorpusType, options.silent === true, options.strictTranslation === true);
                 if (!allVerses || allVerses.length === 0) {
                     if (srgntStatus) {
-                        srgntStatus.innerHTML = `<i class="fa-solid fa-cloud-arrow-down mr-1"></i> Click Load EMTV or Load SRGNT`;
+                        srgntStatus.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-500 mr-1"></i> Could not load ${currentCorpusType === 'srgnt' ? 'SRGNT/WLC' : currentOtVersionSlug}`;
                     }
-                    return;
+                    return false;
                 }
 
                 const passageInputPre = document.getElementById('passageRefInput');
@@ -5105,13 +5136,16 @@ async function loadSelectedTextFromMenu() {
                     await syncParallelOriginalPane(true, savedBookNum, savedChapNum, savedVerseNum);
                 }
                 if (srgntStatus) {
-                    srgntStatus.innerHTML = `<i class="fa-solid fa-check-circle mr-1"></i> Full ${currentCorpusType.toUpperCase()} Loaded (${allVerses.length.toLocaleString()} verses)`;
+                    const loadedLabel = currentCorpusType === 'srgnt' ? 'WLC + SRGNT' : currentOtVersionSlug;
+                    srgntStatus.innerHTML = `<i class="fa-solid fa-check-circle mr-1"></i> Full ${loadedLabel} Loaded (${allVerses.length.toLocaleString()} verses)`;
                 }
+                return true;
             } catch (err) {
                 console.error(err);
                 if (srgntStatus) {
                     srgntStatus.innerHTML = `<i class="fa-solid fa-cloud-arrow-down mr-1"></i> SRGNT, EMTV & Thayer's Ready`;
                 }
+                return false;
             }
         }
 
@@ -5832,18 +5866,241 @@ async function loadSelectedTextFromMenu() {
         }
 
         async function fetchHelloAoFull66Bible(cleanSlug) {
-            const helloId = HELLOAO_TRANSLATION_IDS[cleanSlug];
-            if (!helloId) return null;
+            const rawIds = HELLOAO_TRANSLATION_IDS[cleanSlug];
+            if (!rawIds) return null;
+            const idList = Array.isArray(rawIds) ? rawIds : [rawIds];
+            for (let k = 0; k < idList.length; k++) {
+                const helloId = idList[k];
+                const urls = [
+                    `https://bible.helloao.org/api/${helloId}/complete.simple.json`,
+                    `https://bible.helloao.org/api/${helloId}/complete.json`
+                ];
+                for (let i = 0; i < urls.length; i++) {
+                    try {
+                        const res = await fetch(urls[i]);
+                        if (!res.ok) continue;
+                        const data = await res.json();
+                        const parsed = parseHelloAoCompleteJson(data);
+                        if (parsed.length > 20000) return parsed;
+                    } catch (e) {}
+                }
+            }
+            return null;
+        }
+
+        function parseThiagobodrukBibleJson(booksData) {
+            if (!Array.isArray(booksData) || booksData.length < 66) return [];
+            const all66 = [];
+            for (let bIdx = 0; bIdx < 66; bIdx++) {
+                const bObj = bibleBooksList[bIdx];
+                const bData = booksData[bIdx];
+                if (!bObj || !bData || !Array.isArray(bData.chapters)) continue;
+                for (let cIdx = 0; cIdx < bData.chapters.length; cIdx++) {
+                    const chapArr = bData.chapters[cIdx];
+                    if (!Array.isArray(chapArr)) continue;
+                    for (let vIdx = 0; vIdx < chapArr.length; vIdx++) {
+                        const rawV = chapArr[vIdx];
+                        if (typeof rawV !== 'string') continue;
+                        const cleanText = rawV
+                            .replace(/<[^>]+>/g, ' ')
+                            .replace(/\{([^}]*)\}/g, '$1')
+                            .replace(/\s+/g, ' ')
+                            .replace(/\s+([,.;:?!’”'\)])/g, '$1')
+                            .trim();
+                        if (cleanText) {
+                            all66.push({
+                                bookNum: bObj.num,
+                                bookName: bObj.name,
+                                chapter: cIdx + 1,
+                                verse: vIdx + 1,
+                                text: cleanText
+                            });
+                        }
+                    }
+                }
+            }
+            return all66;
+        }
+
+        async function fetchThiagobodrukFull66Bible(cleanSlug) {
+            const tbId = THIAGOBODRUK_JSON_IDS[cleanSlug];
+            if (!tbId) return null;
             const urls = [
-                `https://bible.helloao.org/api/${helloId}/complete.simple.json`,
-                `https://bible.helloao.org/api/${helloId}/complete.json`
+                `https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/${tbId}.json`,
+                `https://raw.githubusercontent.com/thiagobodruk/bible/master/json/${tbId}.json`
             ];
             for (let i = 0; i < urls.length; i++) {
                 try {
                     const res = await fetch(urls[i]);
                     if (!res.ok) continue;
-                    const data = await res.json();
-                    const parsed = parseHelloAoCompleteJson(data);
+                    const txt = (await res.text()).replace(/^\uFEFF/, '');
+                    const data = JSON.parse(txt);
+                    const parsed = parseThiagobodrukBibleJson(data);
+                    if (parsed.length > 20000) return parsed;
+                } catch (e) {}
+            }
+            return null;
+        }
+
+        function resolveLebBookNum(rawBookCode) {
+            const clean = String(rawBookCode || '').trim().toLowerCase().replace(/[\s\.]+/g, '');
+            if (!clean) return 0;
+            if (bookNumberMap[clean]) return bookNumberMap[clean];
+            const extra = {
+                ge: 1, ex: 2, le: 3, nu: 4, dt: 5, jos: 6, jdg: 7, ru: 8,
+                '1sa': 9, '2sa': 10, '1ki': 11, '2ki': 12, '1ch': 13, '2ch': 14,
+                ezr: 15, ne: 16, es: 17, job: 18, ps: 19, pr: 20, ec: 21, so: 22,
+                is: 23, je: 24, la: 25, eze: 26, da: 27, ho: 28, joe: 29, am: 30,
+                ob: 31, jon: 32, mic: 33, na: 34, hab: 35, zep: 36, hag: 37, zec: 38, mal: 39,
+                mt: 40, mk: 41, lk: 42, jn: 43, ac: 44, ro: 45, '1co': 46, '2co': 47,
+                ga: 48, eph: 49, php: 50, col: 51, '1th': 52, '2th': 53, '1ti': 54, '2ti': 55,
+                tit: 56, phm: 57, heb: 58, jas: 59, '1pe': 60, '2pe': 61, '1jn': 62, '2jn': 63, '3jn': 64,
+                jude: 65, jud: 65, re: 66, rev: 66
+            };
+            if (extra[clean]) return extra[clean];
+            const found = bibleBooksList.find(b =>
+                b.aliases.includes(clean) ||
+                b.name.toLowerCase().replace(/\s+/g, '').startsWith(clean)
+            );
+            return found ? found.num : 0;
+        }
+
+        function parseLebTabsText(tabsText) {
+            if (!tabsText) return [];
+            const lines = tabsText.split(/\r?\n/);
+            const all66 = [];
+            for (let i = 0; i < lines.length; i++) {
+                const ln = lines[i].trim();
+                if (!ln) continue;
+                const cols = ln.split('\t');
+                if (cols.length < 2) continue;
+                let bNum = 0, chap = 0, verse = 0, txt = '';
+                if (cols.length >= 4 && /^\d+$/.test(cols[1].trim()) && /^\d+$/.test(cols[2].trim())) {
+                    bNum = resolveLebBookNum(cols[0]);
+                    chap = parseInt(cols[1], 10);
+                    verse = parseInt(cols[2], 10);
+                    txt = cols.slice(3).join(' ');
+                } else {
+                    const m = cols[0].trim().match(/^([1-3]?\s*[A-Za-z]+)[\s\.]*(\d+)[:\.](\d+)$/);
+                    if (m) {
+                        bNum = resolveLebBookNum(m[1]);
+                        chap = parseInt(m[2], 10);
+                        verse = parseInt(m[3], 10);
+                        txt = cols.slice(1).join(' ');
+                    }
+                }
+                const bookObj = bNum ? bibleBooksList[bNum - 1] : null;
+                const cleanText = String(txt || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                if (bookObj && chap > 0 && verse > 0 && cleanText) {
+                    all66.push({ bookNum: bNum, bookName: bookObj.name, chapter: chap, verse, text: cleanText });
+                }
+            }
+            all66.sort((a, b) => (a.bookNum - b.bookNum) || (a.chapter - b.chapter) || (a.verse - b.verse));
+            return all66;
+        }
+
+        function parseLebLogosXml(xmlText) {
+            if (!xmlText || !xmlText.includes('<')) return [];
+            const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+            if (!doc || doc.querySelector('parsererror')) return [];
+            // Strip Logos footnotes & headings before reading verse text
+            doc.querySelectorAll('note, periscope, pericope, title, heading, head, ul').forEach(el => el.remove());
+
+            // Format A: <verse> or <v> elements with id/osisID/n attributes
+            const vNodes = doc.querySelectorAll('verse, v');
+            if (vNodes.length > 20000) {
+                const all66 = [];
+                vNodes.forEach(vn => {
+                    const refAttr = vn.getAttribute('id') || vn.getAttribute('osisID') || vn.getAttribute('ref') || '';
+                    const m = refAttr.match(/^([1-3]?\s*[A-Za-z]+)[\s\.]+(\d+)[:\.](\d+)/);
+                    if (!m) return;
+                    const bNum = resolveLebBookNum(m[1]);
+                    const bookObj = bNum ? bibleBooksList[bNum - 1] : null;
+                    const chap = parseInt(m[2], 10);
+                    const verse = parseInt(m[3], 10);
+                    const txt = (vn.textContent || '').replace(/\s+/g, ' ').trim();
+                    if (bookObj && chap && verse && txt) {
+                        all66.push({ bookNum: bNum, bookName: bookObj.name, chapter: chap, verse, text: txt });
+                    }
+                });
+                if (all66.length > 20000) return all66;
+            }
+
+            // Format B: Logos LEB milestone <verse-number id="Heb 1:1"> inside <book>/<chapter>
+            const milestones = doc.querySelectorAll('verse-number');
+            if (milestones.length > 20000) {
+                const all66 = [];
+                const walker = doc.createTreeWalker(doc.documentElement, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, null, false);
+                let curB = 0, curC = 0, curV = 0, buf = [];
+                const flush = () => {
+                    if (!curB || !curC || !curV) return;
+                    const bookObj = bibleBooksList[curB - 1];
+                    const cleanText = buf.join(' ').replace(/\s+/g, ' ').replace(/\s+([,.;:?!’”'\)])/g, '$1').trim();
+                    if (bookObj && cleanText) {
+                        all66.push({ bookNum: curB, bookName: bookObj.name, chapter: curC, verse: curV, text: cleanText });
+                    }
+                    buf = [];
+                };
+                let node;
+                while ((node = walker.nextNode())) {
+                    if (node.nodeType === 1) {
+                        const tag = (node.localName || node.nodeName || '').toLowerCase();
+                        if (tag === 'verse-number') {
+                            flush();
+                            const idAttr = node.getAttribute('id') || '';
+                            const m = idAttr.match(/^([1-3]?\s*[A-Za-z]+)\s+(\d+):(\d+)/);
+                            if (m) {
+                                curB = resolveLebBookNum(m[1]);
+                                curC = parseInt(m[2], 10) || 0;
+                                curV = parseInt(m[3], 10) || 0;
+                            }
+                        }
+                    } else if (node.nodeType === 3 && curB && curC && curV) {
+                        const pTag = node.parentElement ? (node.parentElement.localName || node.parentElement.nodeName || '').toLowerCase() : '';
+                        if (pTag !== 'verse-number' && pTag !== 'chapter-number') {
+                            const t = (node.nodeValue || '').trim();
+                            if (t) buf.push(t);
+                        }
+                    }
+                }
+                flush();
+                if (all66.length > 20000) return all66;
+            }
+            return [];
+        }
+
+        async function fetchLebXmlOrTabsFull66Bible() {
+            // 1. Optional local ./LEB.xml in the repo folder
+            for (const localPath of ['./LEB.xml', './leb.xml']) {
+                try {
+                    const res = await fetch(localPath);
+                    if (!res.ok) continue;
+                    const parsed = parseLebLogosXml(await res.text());
+                    if (parsed.length > 20000) return parsed;
+                } catch (e) {}
+            }
+            // 2. Open GitHub mirror of Logos's official LEB.xml / LEB.tabs.txt (non-commercial)
+            const tabUrls = [
+                'https://cdn.jsdelivr.net/gh/adamb924/lexham-to-sqlite@master/LEB.tabs.txt',
+                'https://raw.githubusercontent.com/adamb924/lexham-to-sqlite/master/LEB.tabs.txt'
+            ];
+            for (let i = 0; i < tabUrls.length; i++) {
+                try {
+                    const res = await fetch(tabUrls[i]);
+                    if (!res.ok) continue;
+                    const parsed = parseLebTabsText(await res.text());
+                    if (parsed.length > 20000) return parsed;
+                } catch (e) {}
+            }
+            const xmlUrls = [
+                'https://cdn.jsdelivr.net/gh/adamb924/lexham-to-sqlite@master/LEB.stripped.xml',
+                'https://raw.githubusercontent.com/adamb924/lexham-to-sqlite/master/LEB.stripped.xml'
+            ];
+            for (let i = 0; i < xmlUrls.length; i++) {
+                try {
+                    const res = await fetch(xmlUrls[i]);
+                    if (!res.ok) continue;
+                    const parsed = parseLebLogosXml(await res.text());
                     if (parsed.length > 20000) return parsed;
                 } catch (e) {}
             }
@@ -5889,7 +6146,7 @@ async function loadSelectedTextFromMenu() {
                 return scriptureDataCache.engFull66BySlug[cleanSlug];
             }
 
-            const cacheKey = `eng_full_66_${cleanSlug}_v3`;
+            const cacheKey = `eng_full_66_${cleanSlug}_v4`;
             const cached = await getCachedFileData(cacheKey);
             if (Array.isArray(cached) && cached.length > 20000) {
                 scriptureDataCache.engFull66BySlug[cleanSlug] = cached;
@@ -5898,16 +6155,20 @@ async function loadSelectedTextFromMenu() {
                 return cached;
             }
 
-            // Prefer HelloAO for open CC/PD modern editions (ULT, MSB, LSV, FBV) & Bolls for BSB/NET/LEB/KJV/WEB/ASV/YLT, with full cross-fallback!
-            const preferHelloAo = ['ULT', 'MSB', 'LSV', 'FBV'].includes(cleanSlug);
-            let all66 = preferHelloAo
-                ? await fetchHelloAoFull66Bible(cleanSlug)
-                : await fetchBollsFull66Bible(cleanSlug);
-
-            if (!all66) {
-                all66 = preferHelloAo
-                    ? await fetchBollsFull66Bible(cleanSlug)
-                    : await fetchHelloAoFull66Bible(cleanSlug);
+            let all66 = null;
+            if (cleanSlug === 'LEB') {
+                // LEB: Verified en_leb.json (thiagobodruk/bible) -> Official LEB.xml / LEB.tabs.txt -> Bolls fallback
+                all66 = await fetchThiagobodrukFull66Bible('LEB');
+                if (!all66) all66 = await fetchLebXmlOrTabsFull66Bible();
+                if (!all66) all66 = await fetchBollsFull66Bible('LEB');
+            } else if (['ULT', 'MSB', 'LSV', 'FBV'].includes(cleanSlug)) {
+                all66 = await fetchHelloAoFull66Bible(cleanSlug);
+                if (!all66) all66 = await fetchThiagobodrukFull66Bible(cleanSlug);
+                if (!all66) all66 = await fetchBollsFull66Bible(cleanSlug);
+            } else {
+                all66 = await fetchBollsFull66Bible(cleanSlug);
+                if (!all66) all66 = await fetchHelloAoFull66Bible(cleanSlug);
+                if (!all66) all66 = await fetchThiagobodrukFull66Bible(cleanSlug);
             }
 
             if (all66 && all66.length > 20000) {
@@ -5919,20 +6180,36 @@ async function loadSelectedTextFromMenu() {
             }
             return null;
         }
+        window.getEnglishFull66BibleVerses = getEnglishFull66BibleVerses;
 
-        async function getFullCorpusVerses(sourceType, silent = false) {
+        async function getFullCorpusVerses(sourceType, silent = false, strictTranslation = false) {
             if (scriptureDataCache.fullVerses[sourceType] && scriptureDataCache.fullVerses[sourceType].length > 0) {
                 return scriptureDataCache.fullVerses[sourceType];
             }
 
             if (sourceType === 'emtv') {
-                // If user selected a full 66-book public-domain Bible (BSB, KJV, WEB, ASV, YLT), load BOTH OT & NT in that version!
                 const selectedSlug = String(currentOtVersionSlug || 'BSB').trim().toUpperCase();
                 if (FULL_66_ENGLISH_SLUGS.includes(selectedSlug)) {
                     const full66 = await getEnglishFull66BibleVerses(selectedSlug);
                     if (full66 && full66.length > 20000) {
                         scriptureDataCache.fullVerses.emtv = full66;
                         return full66;
+                    }
+                    // NEVER silently substitute BSB under another translation's badge!
+                    if (strictTranslation) {
+                        return null;
+                    }
+                    if (selectedSlug !== 'BSB') {
+                        const fallbackBsb = await getEnglishFull66BibleVerses('BSB');
+                        if (fallbackBsb && fallbackBsb.length > 20000) {
+                            currentOtVersionSlug = 'BSB';
+                            updateCorpusUIButtons('emtv');
+                            if (srgntStatus) {
+                                srgntStatus.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-500 mr-1"></i> ${selectedSlug} unavailable — showing BSB`;
+                            }
+                            scriptureDataCache.fullVerses.emtv = fallbackBsb;
+                            return fallbackBsb;
+                        }
                     }
                 }
 
@@ -42505,7 +42782,7 @@ function showContextMenu(x, y) {
 	<script src="./js/lexflow-fix.js"></script>
 	<script src="./js/lexflow-church-fathers.js?v=3"></script>
 	<script src="./js/lexflow-bible-maps.js?v=3"></script>
-	<script src="./js/lexflow-power-suite.js?v=11"></script>
+	<script src="./js/lexflow-power-suite.js?v=12"></script>
 	<script src="./js/lexflow-liturgical-plan.js?v=3"></script>
 	<script src="./js/lexflow-luther-insights.js?v=4"></script>
 
