@@ -1,4 +1,4 @@
-/* === LEXFLOW PHASE 2 MODULE (v5): STUDY DOCK + LAYERED SUPPORTING MODALS ABOVE LEXICONS === */
+/* === LEXFLOW PHASE 2 MODULE (v6): STUDY DOCK + LAYERED SUPPORTING MODALS ABOVE LEXICONS === */
 (function () {
     if (window.__lfPhase2DockLoaded) return;
     window.__lfPhase2DockLoaded = true;
@@ -31,10 +31,42 @@
         '1PE','2PE','1JN','2JN','3JN','JUD','REV'
     ];
 
+    function getOrderedDockTranslations(isOt) {
+        let orderArr = null;
+        if (typeof window.getBibleVersionOrder === 'function') {
+            orderArr = window.getBibleVersionOrder();
+        } else {
+            try {
+                const raw = localStorage.getItem('lexflow_bible_version_order_v1');
+                if (raw) orderArr = JSON.parse(raw);
+            } catch (e) {}
+        }
+        const rankMap = new Map();
+        if (Array.isArray(orderArr)) {
+            orderArr.forEach((slug, i) => rankMap.set(String(slug || '').toUpperCase(), i));
+        }
+        return TRANSLATIONS
+            .filter((t) => (isOt ? t.ot : t.nt))
+            .slice()
+            .sort((a, b) => {
+                const ra = rankMap.has(a.slug) ? rankMap.get(a.slug) : 999;
+                const rb = rankMap.has(b.slug) ? rankMap.get(b.slug) : 999;
+                return ra - rb;
+            });
+    }
+
+    function getTopNPreferredDockSet(n = 5, isOt = false) {
+        return new Set(getOrderedDockTranslations(isOt).slice(0, n).map((t) => t.slug));
+    }
+
     function loadSavedDockCompareSlugs() {
+        const mode = localStorage.getItem('lexflow_dock_compare_mode_v3') || 'top5';
+        if (mode === 'top5') {
+            return getTopNPreferredDockSet(5, false);
+        }
         const valid = new Set(TRANSLATIONS.map((t) => t.slug));
         try {
-            const raw = localStorage.getItem('lexflow_dock_compare_slugs_v2');
+            const raw = localStorage.getItem('lexflow_dock_compare_slugs_v3');
             if (raw) {
                 const parsed = JSON.parse(raw);
                 if (Array.isArray(parsed) && parsed.length > 0) {
@@ -43,12 +75,13 @@
                 }
             }
         } catch (e) {}
-        return new Set(TRANSLATIONS.filter((t) => t.defaultOn).map((t) => t.slug));
+        return getTopNPreferredDockSet(5, false);
     }
 
-    function saveDockCompareSlugs() {
+    function saveDockCompareSlugs(mode = 'custom') {
         try {
-            localStorage.setItem('lexflow_dock_compare_slugs_v2', JSON.stringify(Array.from(state.enabledTranslations)));
+            localStorage.setItem('lexflow_dock_compare_mode_v3', mode);
+            localStorage.setItem('lexflow_dock_compare_slugs_v3', JSON.stringify(Array.from(state.enabledTranslations)));
         } catch (e) {}
     }
 
@@ -1358,13 +1391,37 @@
         const wrap = document.getElementById('lfCompareTransPills');
         if (!wrap) return;
         const isOt = state.compareRef.bookNum <= 39;
+        const ordered = getOrderedDockTranslations(isOt);
+        const prefSlug = typeof window.getPreferredBibleVersion === 'function' ? window.getPreferredBibleVersion() : (ordered[0] ? ordered[0].slug : '');
+        const mode = localStorage.getItem('lexflow_dock_compare_mode_v3') || 'top5';
 
-        wrap.innerHTML = TRANSLATIONS.filter((t) => (isOt ? t.ot : t.nt)).map((t) => {
+        const modePills = `
+            <button type="button" class="lf-compare-pill ${mode === 'top5' ? 'on' : ''}" data-preset="top5" style="${mode === 'top5' ? 'background:#4f46e5;border-color:#4f46e5;' : ''}" title="Show your Top 5 Bibles in your Preferred dropdown order">★ Top 5</button>
+            <button type="button" class="lf-compare-pill ${mode === 'all' ? 'on' : ''}" data-preset="all" style="${mode === 'all' ? 'background:#0f766e;border-color:#0f766e;' : ''}" title="Show all translations in your Preferred dropdown order">All</button>
+        `;
+
+        wrap.innerHTML = modePills + ordered.map((t) => {
             const on = state.enabledTranslations.has(t.slug);
-            return `<button type="button" class="lf-compare-pill ${on ? 'on' : ''}" data-slug="${t.slug}" title="${escapeHtml(t.full)}">${t.name}</button>`;
+            const star = (t.slug === prefSlug) ? '★ ' : '';
+            return `<button type="button" class="lf-compare-pill ${on ? 'on' : ''}" data-slug="${t.slug}" title="${escapeHtml(t.full)}">${star}${t.name}</button>`;
         }).join('');
 
-        wrap.querySelectorAll('.lf-compare-pill').forEach((btn) => {
+        wrap.querySelectorAll('[data-preset]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const preset = btn.dataset.preset;
+                if (preset === 'top5') {
+                    state.enabledTranslations = getTopNPreferredDockSet(5, isOt);
+                    saveDockCompareSlugs('top5');
+                } else {
+                    state.enabledTranslations = new Set(ordered.map((t) => t.slug));
+                    saveDockCompareSlugs('all');
+                }
+                renderCompareTranslationPills();
+                renderCompareTab();
+            });
+        });
+
+        wrap.querySelectorAll('.lf-compare-pill[data-slug]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const slug = btn.dataset.slug;
                 if (state.enabledTranslations.has(slug)) {
@@ -1372,7 +1429,7 @@
                 } else {
                     state.enabledTranslations.add(slug);
                 }
-                saveDockCompareSlugs();
+                saveDockCompareSlugs('custom');
                 renderCompareTranslationPills();
                 renderCompareTab();
             });
@@ -1589,7 +1646,12 @@
         content.innerHTML = `<div class="p-6 text-center text-xs text-gray-500 dark:text-gray-400"><i class="fa-solid fa-spinner fa-spin mr-1.5 text-sky-500"></i>Loading translations for <strong>${escapeHtml(bookName)} ${chapter}:${verse}</strong>…</div>`;
 
         const isOt = bookNum <= 39;
-        const activeMeta = TRANSLATIONS.filter((t) => (isOt ? t.ot : t.nt) && state.enabledTranslations.has(t.slug));
+        const orderedForTestament = getOrderedDockTranslations(isOt);
+        const modeNow = localStorage.getItem('lexflow_dock_compare_mode_v3') || 'top5';
+        if (modeNow === 'top5') {
+            state.enabledTranslations = new Set(orderedForTestament.slice(0, 5).map((t) => t.slug));
+        }
+        const activeMeta = orderedForTestament.filter((t) => state.enabledTranslations.has(t.slug));
 
         const [origData, ...chapMaps] = await Promise.all([
             getOriginalTokensForCompare(bookNum, chapter, verse),
@@ -1830,6 +1892,17 @@
         watchNativePanelsForAutoDock();
         injectStudyDockTriggers();
         wireEditorClickToCompareSync();
+        window.addEventListener('lexflow:bibleOrderChanged', () => {
+            const isOt = state.compareRef.bookNum <= 39;
+            const mode = localStorage.getItem('lexflow_dock_compare_mode_v3') || 'top5';
+            if (mode === 'top5') {
+                state.enabledTranslations = getTopNPreferredDockSet(5, isOt);
+            }
+            renderCompareTranslationPills();
+            if (state.isOpen && state.activeTab === 'compare') {
+                renderCompareTab();
+            }
+        });
     }
 
     if (document.readyState === 'loading') {

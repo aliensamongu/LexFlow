@@ -714,8 +714,25 @@
         chapter: 1,
         verse: 1,
         sourceBlock: null,
-        highlightDiff: true
+        highlightDiff: true,
+        showAllVersions: localStorage.getItem('lexflow_wb_show_all_v1') === 'true'
     };
+
+    function getOrderedCompareVersions(isOt) {
+        const orderArr = (typeof window.getBibleVersionOrder === 'function')
+            ? window.getBibleVersionOrder()
+            : COMPARE_VERSIONS.map((v) => v.slug);
+        const rankMap = new Map();
+        orderArr.forEach((slug, i) => rankMap.set(slug, i));
+        return COMPARE_VERSIONS
+            .filter((v) => !(v.slug === 'EMTV' && isOt))
+            .slice()
+            .sort((a, b) => {
+                const ra = rankMap.has(a.slug) ? rankMap.get(a.slug) : 999;
+                const rb = rankMap.has(b.slug) ? rankMap.get(b.slug) : 999;
+                return ra - rb;
+            });
+    }
 
     function cleanRemoteCompareText(rawText, slug) {
         if (typeof window.cleanBollsVerseText === 'function') {
@@ -930,7 +947,10 @@
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                         <button type="button" id="lfWbPrevBtn" class="lf-ps-pill" title="Previous Verse">&larr; Prev</button>
                         <button type="button" id="lfWbNextBtn" class="lf-ps-pill" title="Next Verse">Next &rarr;</button>
+                        <button type="button" id="lfWbCountToggle" class="lf-ps-pill" title="Toggle between your Top 5 Preferred Bibles or All 12 translations">Top 5 Preferred</button>
                         <button type="button" id="lfWbDiffToggle" class="lf-ps-pill active" title="Highlight words that differ across translations">Diff Highlight: On</button>
+                        <button type="button" id="lfWbVariantsBtn" class="lf-ps-pill" style="color:#6d28d9;border-color:rgba(109,40,217,0.35);" title="Open Open-Licensed Textual Variants for this verse"><i class="fa-solid fa-code-branch"></i>Variants</button>
+                        <button type="button" id="lfWbCommBtn" class="lf-ps-pill" style="color:#0f766e;border-color:rgba(15,118,110,0.35);" title="Open Classic Public-Domain Textual Commentaries for this verse"><i class="fa-solid fa-book-open"></i>Comm.</button>
                         <button type="button" id="lfWbRenumberBtn" class="lf-ps-pill" style="display:none;" title="Manually change this clause's verse badge number">Renumber v#</button>
                         <button type="button" id="lfWbCloseBtn" style="border:none;background:transparent;font-size:19px;font-weight:800;cursor:pointer;color:inherit;padding:2px 8px;" title="Close (Esc)">✕</button>
                     </div>
@@ -987,6 +1007,32 @@
         });
         ov.querySelector('#lfWbNextBtn').addEventListener('click', () => {
             openVerseWorkbenchModal(wbState.bookNum, wbState.chapter, wbState.verse + 1, null);
+        });
+        const syncWbCountBtn = () => {
+            const btn = ov.querySelector('#lfWbCountToggle');
+            if (!btn) return;
+            btn.classList.toggle('active', wbState.showAllVersions);
+            btn.textContent = wbState.showAllVersions ? 'Showing: All (Preferred Order)' : 'Showing: Top 5 Preferred';
+        };
+        syncWbCountBtn();
+        ov.querySelector('#lfWbCountToggle').addEventListener('click', () => {
+            wbState.showAllVersions = !wbState.showAllVersions;
+            try { localStorage.setItem('lexflow_wb_show_all_v1', String(wbState.showAllVersions)); } catch (e) {}
+            syncWbCountBtn();
+            renderWorkbenchContent();
+        });
+        ov.querySelector('#lfWbVariantsBtn').addEventListener('click', () => {
+            if (typeof window.openTextualCriticismModal === 'function') {
+                window.openTextualCriticismModal(wbState.bookNum, wbState.chapter, wbState.verse, 'variants');
+            }
+        });
+        ov.querySelector('#lfWbCommBtn').addEventListener('click', () => {
+            if (typeof window.openTextualCriticismModal === 'function') {
+                window.openTextualCriticismModal(wbState.bookNum, wbState.chapter, wbState.verse, 'commentaries');
+            }
+        });
+        window.addEventListener('lexflow:bibleOrderChanged', () => {
+            if (ov.classList.contains('open')) renderWorkbenchContent();
         });
         ov.querySelector('#lfWbDiffToggle').addEventListener('click', () => {
             wbState.highlightDiff = !wbState.highlightDiff;
@@ -1111,7 +1157,8 @@
 
         // 2. 6-Version Parallel Diff (Async)
         (async () => {
-            const activeList = COMPARE_VERSIONS.filter((v) => !(v.slug === 'EMTV' && isOt));
+            const orderedAll = getOrderedCompareVersions(isOt);
+            const activeList = wbState.showAllVersions ? orderedAll : orderedAll.slice(0, 5);
             const maps = await Promise.all(activeList.map((v) => fetchSingleChapterForSlug(v.slug, bookNum, chapter)));
             if (wbState._activeReq !== reqToken || !verSlot) return;
 
@@ -1140,17 +1187,33 @@
             const consensus = new Set();
             wordDocFreq.forEach((cnt, w) => { if (cnt >= threshold) consensus.add(w); });
 
+            const prefSlug = typeof window.getPreferredBibleVersion === 'function' ? window.getPreferredBibleVersion() : '';
+            const extraCount = orderedAll.length - activeList.length;
             verSlot.innerHTML = rows.map((r) => `
-                <div style="padding:9px 11px;border-radius:11px;background:rgba(255,255,255,0.75);border:1px solid rgba(148,163,184,0.28);" class="dark:!bg-zinc-900/80">
+                <div style="padding:9px 11px;border-radius:11px;background:rgba(255,255,255,0.75);border:1px solid ${r.meta.slug === prefSlug ? 'rgba(245,158,11,0.65)' : 'rgba(148,163,184,0.28)'};" class="dark:!bg-zinc-900/80">
                     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-                        <span style="padding:1px 7px;border-radius:6px;font-size:10px;font-weight:800;color:#fff;background:${r.meta.badge};">${r.meta.slug}</span>
+                        <span style="display:inline-flex;align-items:center;gap:4px;">
+                            <span style="padding:1px 7px;border-radius:6px;font-size:10px;font-weight:800;color:#fff;background:${r.meta.badge};">${r.meta.slug}</span>
+                            ${r.meta.slug === prefSlug ? '<span style="font-size:10px;font-weight:800;color:#d97706;">★ Preferred</span>' : ''}
+                        </span>
                         <span style="font-size:10.5px;opacity:0.68;">${escapeHtml(r.meta.name)}</span>
                     </div>
                     <div style="font-family:Georgia,serif;font-size:15px;line-height:1.65;">
                         ${highlightTranslationDivergence(r.text, consensus)}
                     </div>
                 </div>
-            `).join('');
+            `).join('') + (extraCount > 0 ? `
+                <button type="button" id="lfWbExpandAllInlineBtn" class="lf-ps-pill" style="align-self:center;margin-top:4px;font-size:11px;">
+                    Show ${extraCount} More Translations (in your Preferred Order) &darr;
+                </button>
+            ` : '');
+            verSlot.querySelector('#lfWbExpandAllInlineBtn')?.addEventListener('click', () => {
+                wbState.showAllVersions = true;
+                try { localStorage.setItem('lexflow_wb_show_all_v1', 'true'); } catch (e) {}
+                const tBtn = document.getElementById('lfWbCountToggle');
+                if (tBtn) { tBtn.classList.add('active'); tBtn.textContent = 'Showing: All (Preferred Order)'; }
+                renderWorkbenchContent();
+            });
         })();
 
         // 3. Treasury of Scripture Knowledge Cross-References (Async)
