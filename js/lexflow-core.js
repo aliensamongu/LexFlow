@@ -9733,8 +9733,22 @@ function showContextMenu(x, y) {
                 const hasLine = level > 0 && !isEllipsis && (!block.classList.contains('parallel-indent') || block.classList.contains('parallel-align-custom'));
                 const rect = block.getBoundingClientRect();
                 const visualLeft = getLineVisualLeft(block, hasLine);
-                return { block, rawText, text, level, isEllipsis, hasLine, rect, visualLeft };
+                const isParallelOnly = level === 0 && (
+                    block.classList.contains('parallel-indent') ||
+                    block.classList.contains('parallel-align-custom') ||
+                    block.dataset.parallelAlign === 'true' ||
+                    (visualLeft > rect.left + 8)
+                );
+                const effectiveLeft = isParallelOnly ? visualLeft : rect.left;
+                return { block, rawText, text, level, isEllipsis, hasLine, rect, visualLeft, isParallelOnly, effectiveLeft };
             });
+
+            const isSameChapter = (aBlk, bBlk) => {
+                if (!aBlk || !bBlk) return true;
+                if (aBlk.dataset.bookNum && bBlk.dataset.bookNum && aBlk.dataset.bookNum !== bBlk.dataset.bookNum) return false;
+                if (aBlk.dataset.chapterNum && bBlk.dataset.chapterNum && aBlk.dataset.chapterNum !== bBlk.dataset.chapterNum) return false;
+                return true;
+            };
 
             blockMeta.forEach((meta, index) => {
                 const { block, text, isEllipsis, rect } = meta;
@@ -9757,13 +9771,14 @@ function showContextMenu(x, y) {
                         let prevSibIdx = -1;
                         for (let p = index - 1; p >= 0; p--) {
                             const pm = blockMeta[p];
-                            if (pm.rect.left < lineX - 6) {
+                            if (!isSameChapter(pm.block, block)) break;
+                            if (pm.effectiveLeft < lineX - 6) {
                                 headIdx = p;
                                 break;
                             }
                             if (
                                 prevSibIdx === -1 &&
-                                Math.abs(pm.rect.left - lineX) <= 6 &&
+                                Math.abs(pm.effectiveLeft - lineX) <= 6 &&
                                 pm.level > 0 &&
                                 !pm.isEllipsis &&
                                 !pm.block.classList.contains('attach-down')
@@ -9775,9 +9790,10 @@ function showContextMenu(x, y) {
                         let hasNextSib = false;
                         for (let q = index + 1; q < blockMeta.length; q++) {
                             const qm = blockMeta[q];
-                            if (qm.rect.left < lineX - 6) break;
+                            if (!isSameChapter(qm.block, block)) break;
+                            if (qm.effectiveLeft < lineX - 6) break;
                             if (
-                                Math.abs(qm.rect.left - lineX) <= 6 &&
+                                Math.abs(qm.effectiveLeft - lineX) <= 6 &&
                                 qm.level > 0 &&
                                 !qm.isEllipsis &&
                                 !qm.block.classList.contains('attach-down')
@@ -9816,13 +9832,14 @@ function showContextMenu(x, y) {
                         let nextAttachSibIdx = -1;
                         for (let p = index + 1; p < blockMeta.length; p++) {
                             const pm = blockMeta[p];
-                            if (pm.rect.left < lineX - 6) {
+                            if (!isSameChapter(pm.block, block)) break;
+                            if (pm.effectiveLeft < lineX - 6) {
                                 targetBelowIdx = p;
                                 break;
                             }
                             if (
                                 nextAttachSibIdx === -1 &&
-                                Math.abs(pm.rect.left - lineX) <= 6 &&
+                                Math.abs(pm.effectiveLeft - lineX) <= 6 &&
                                 pm.block.classList.contains('attach-down')
                             ) {
                                 nextAttachSibIdx = p;
@@ -9832,8 +9849,9 @@ function showContextMenu(x, y) {
                         let hasPrevAttachSib = false;
                         for (let q = index - 1; q >= 0; q--) {
                             const qm = blockMeta[q];
-                            if (qm.rect.left < lineX - 6) break;
-                            if (Math.abs(qm.rect.left - lineX) <= 6 && qm.block.classList.contains('attach-down')) {
+                            if (!isSameChapter(qm.block, block)) break;
+                            if (qm.effectiveLeft < lineX - 6) break;
+                            if (Math.abs(qm.effectiveLeft - lineX) <= 6 && qm.block.classList.contains('attach-down')) {
                                 hasPrevAttachSib = true;
                                 break;
                             }
@@ -10568,7 +10586,11 @@ function showContextMenu(x, y) {
             const ml = block.style ? block.style.marginLeft : '';
             if (ml) {
                 const val = parseFloat(ml);
-                return val >= 0.5 ? Math.max(1, Math.round(val / 1.5)) : 0;
+                if (val >= 0.5) return Math.max(1, Math.round(val / 1.5));
+            }
+            if (block.classList.contains('parallel-indent') || block.classList.contains('parallel-align-custom') || block.dataset.parallelAlign === 'true') {
+                const padPx = parseFloat(block.style.getPropertyValue('--parallel-align-px') || '0') || 80;
+                return Math.max(1, Math.round(padPx / 24));
             }
             return 0;
         }
