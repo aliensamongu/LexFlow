@@ -661,6 +661,65 @@
                 color: #94a3b8;
                 border-top-color: #27272a;
             }
+            #lfCntrPopoutOverlay {
+                position: fixed;
+                inset: 0;
+                z-index: 2147483590;
+                background: rgba(15, 23, 42, 0.68);
+                backdrop-filter: blur(4px);
+                display: none;
+                align-items: center;
+                justify-content: center;
+                padding: 12px;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            }
+            #lfCntrPopoutOverlay.open { display: flex; }
+            .lf-cntr-dialog {
+                width: min(1180px, 96vw);
+                height: 90dvh;
+                border-radius: 20px;
+                background: #ffffff;
+                color: #0f172a;
+                border: 2px solid rgba(79, 70, 229, 0.55);
+                box-shadow: 0 28px 72px rgba(15, 23, 42, 0.45);
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+            }
+            html.dark .lf-cntr-dialog {
+                background: #111827;
+                color: #f3f4f6;
+                border-color: rgba(129, 140, 248, 0.55);
+            }
+            .lf-cntr-head {
+                padding: 11px 16px;
+                background: linear-gradient(135deg, rgba(238, 242, 255, 0.98), rgba(224, 231, 255, 0.94));
+                border-bottom: 1px solid rgba(148, 163, 184, 0.30);
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                flex-shrink: 0;
+            }
+            html.dark .lf-cntr-head {
+                background: linear-gradient(135deg, #1e1b4b, #0f172a);
+                border-bottom-color: #334155;
+            }
+            .lf-cntr-frame-wrap {
+                flex: 1 1 0%;
+                min-height: 0;
+                background: #ffffff;
+                position: relative;
+                display: flex;
+                flex-direction: column;
+            }
+            #lfCntrPopoutIframe {
+                width: 100%;
+                flex: 1 1 0%;
+                border: none;
+                background: #ffffff;
+            }
         `;
         document.head.appendChild(st);
     }
@@ -769,7 +828,15 @@
         });
 
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && ov.classList.contains('open')) {
+            if (e.key !== 'Escape') return;
+            const cntrOv = document.getElementById('lfCntrPopoutOverlay');
+            if (cntrOv && cntrOv.classList.contains('open')) {
+                e.preventDefault();
+                e.stopPropagation();
+                closeCntrCollationPopout();
+                return;
+            }
+            if (ov.classList.contains('open')) {
                 e.preventDefault();
                 e.stopPropagation();
                 closeTextualCriticismModal();
@@ -846,9 +913,9 @@
                                 <strong style="font-size:13.5px;color:#5b21b6;" class="dark:!text-violet-300"><i class="fa-solid fa-code-branch" style="margin-right:6px;"></i>SBLGNT Critical Apparatus (CC BY 4.0)</strong>
                                 <div style="font-size:11px;opacity:0.72;">Compares SBLGNT against Westcott-Hort (WH), Tregelles (Treg), NIV Greek, and Robinson-Pierpont Byzantine (RP)</div>
                             </div>
-                            <a href="${cntrUrl}" target="_blank" rel="noopener noreferrer" class="lf-tc-comm-pill" style="background:#4f46e5;color:#fff;border-color:#4f46e5;text-decoration:none;">
-                                <i class="fa-solid fa-microscope" style="margin-right:5px;"></i>CNTR Pre-AD 400 Collation &nearr;
-                            </a>
+                            <button type="button" id="lfTcOpenCntrPopoutBtn" class="lf-tc-comm-pill" style="background:#4f46e5;color:#fff;border-color:#4f46e5;" title="Open CNTR Pre-AD 400 Manuscript Collation right inside LexFlow">
+                                <i class="fa-solid fa-microscope" style="margin-right:5px;"></i>CNTR Pre-AD 400 Collation
+                            </button>
                         </div>
                         ${vRec && vRec.text ? `
                             <div style="padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.85);border:1px solid rgba(148,163,184,0.28);font-family:'SBL Greek',Georgia,serif;font-size:17.5px;line-height:1.7;" class="dark:!bg-zinc-900/90">
@@ -951,6 +1018,9 @@
                     tcState.verse = parseInt(btn.getAttribute('data-tc-jump-v'), 10) || 1;
                     renderTcModal();
                 });
+            });
+            body.querySelector('#lfTcOpenCntrPopoutBtn')?.addEventListener('click', () => {
+                openCntrCollationPopout(bookNum, chapter, verse);
             });
             body.querySelector('#lfTcOpenLxxBtn')?.addEventListener('click', () => {
                 closeTextualCriticismModal();
@@ -1066,6 +1136,119 @@
             });
         });
     }
+
+    /* =========================================================================
+       IN-APP CNTR PRE-AD 400 MANUSCRIPT COLLATION POP-OUT
+       ========================================================================= */
+    const cntrState = { bookNum: 58, chapter: 1, verse: 1 };
+
+    function buildCntrCollationUrl(bookNum, chapter, verse) {
+        const cntrId = `${String(bookNum).padStart(2, '0')}${String(chapter).padStart(3, '0')}${String(verse).padStart(3, '0')}`;
+        return `https://greekcntr.org/collation/index.html?v=${cntrId}`;
+    }
+
+    function ensureCntrPopoutDom() {
+        let ov = document.getElementById('lfCntrPopoutOverlay');
+        if (ov) return ov;
+        ensureTcStyles();
+
+        ov = document.createElement('div');
+        ov.id = 'lfCntrPopoutOverlay';
+        ov.innerHTML = `
+            <div class="lf-cntr-dialog" role="dialog" aria-modal="true" aria-label="CNTR Pre-AD 400 Manuscript Collation">
+                <div class="lf-cntr-head">
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <div style="width:30px;height:30px;border-radius:9px;background:#4f46e5;color:#fff;display:flex;align-items:center;justify-content:center;">
+                            <i class="fa-solid fa-microscope"></i>
+                        </div>
+                        <div>
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <strong style="font-size:14.5px;">CNTR Pre-AD 400 Manuscript Collation</strong>
+                                <span id="lfCntrRefBadge" style="padding:2px 9px;border-radius:999px;font-size:11px;font-weight:800;background:#e0e7ff;color:#3730a3;">Hebrews 1:1</span>
+                            </div>
+                            <div style="font-size:11px;opacity:0.74;">Center for New Testament Restoration (CC BY 4.0) &bull; Papyrus &amp; Majuscule Collation Viewer</div>
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <button type="button" id="lfCntrPrevV" class="lf-tc-comm-pill" title="Previous Verse">&larr; Prev</button>
+                        <button type="button" id="lfCntrNextV" class="lf-tc-comm-pill" title="Next Verse">Next &rarr;</button>
+                        <a id="lfCntrExternalLink" href="https://greekcntr.org/collation/index.html" target="_blank" rel="noopener noreferrer" class="lf-tc-comm-pill" style="background:#4f46e5;color:#fff;border-color:#4f46e5;text-decoration:none;" title="Open this verse directly on greekcntr.org in a new browser tab">
+                            <span>Open Site</span> <span style="margin-left:3px;">&nearr;</span>
+                        </a>
+                        <button type="button" id="lfCntrCloseBtn" style="border:none;background:transparent;font-size:19px;font-weight:800;cursor:pointer;color:inherit;padding:2px 8px;" title="Close Pop-Out (Esc)">✕</button>
+                    </div>
+                </div>
+                <div class="lf-cntr-frame-wrap">
+                    <div id="lfCntrOfflineNotice" style="display:none;padding:36px 20px;text-align:center;font-size:13px;color:#475569;">
+                        <i class="fa-solid fa-plane" style="font-size:22px;color:#d97706;margin-bottom:8px;display:block;"></i>
+                        <strong>You are currently offline.</strong><br>
+                        The live CNTR Pre-AD 400 Collation viewer requires an internet connection. Your cached SBLGNT apparatus &amp; unfoldingWord notes remain available offline!
+                    </div>
+                    <iframe id="lfCntrPopoutIframe" src="about:blank" title="CNTR Pre-AD 400 Manuscript Collation" loading="lazy"></iframe>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(ov);
+
+        ov.addEventListener('click', (e) => { if (e.target === ov) closeCntrCollationPopout(); });
+        ov.querySelector('#lfCntrCloseBtn').addEventListener('click', closeCntrCollationPopout);
+        ov.querySelector('#lfCntrPrevV').addEventListener('click', () => {
+            if (cntrState.verse > 1) {
+                cntrState.verse -= 1;
+                loadCntrPopoutVerse();
+            }
+        });
+        ov.querySelector('#lfCntrNextV').addEventListener('click', () => {
+            cntrState.verse += 1;
+            loadCntrPopoutVerse();
+        });
+
+        return ov;
+    }
+
+    function loadCntrPopoutVerse() {
+        const { bookNum, chapter, verse } = cntrState;
+        const bName = BOOK_NAMES[bookNum] || 'NT';
+        const url = buildCntrCollationUrl(bookNum, chapter, verse);
+
+        const badge = document.getElementById('lfCntrRefBadge');
+        if (badge) badge.textContent = `${bName} ${chapter}:${verse}`;
+
+        const extLink = document.getElementById('lfCntrExternalLink');
+        if (extLink) extLink.href = url;
+
+        const iframe = document.getElementById('lfCntrPopoutIframe');
+        const offlineBox = document.getElementById('lfCntrOfflineNotice');
+        const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+
+        if (isOffline) {
+            if (offlineBox) offlineBox.style.display = 'block';
+            if (iframe) iframe.style.display = 'none';
+        } else {
+            if (offlineBox) offlineBox.style.display = 'none';
+            if (iframe) {
+                iframe.style.display = 'block';
+                iframe.src = url;
+            }
+        }
+    }
+
+    function openCntrCollationPopout(bookNum, chapter, verse) {
+        cntrState.bookNum = parseInt(bookNum, 10) || tcState.bookNum || 40;
+        cntrState.chapter = parseInt(chapter, 10) || tcState.chapter || 1;
+        cntrState.verse = parseInt(verse, 10) || tcState.verse || 1;
+        const ov = ensureCntrPopoutDom();
+        ov.classList.add('open');
+        loadCntrPopoutVerse();
+    }
+
+    function closeCntrCollationPopout() {
+        const ov = document.getElementById('lfCntrPopoutOverlay');
+        if (ov) ov.classList.remove('open');
+    }
+
+    window.openCntrCollationPopout = openCntrCollationPopout;
+    window.closeCntrCollationPopout = closeCntrCollationPopout;
 
     function openTextualCriticismModal(bookNum = null, chapter = null, verse = null, initialTab = null) {
         const ref = (bookNum && chapter)
