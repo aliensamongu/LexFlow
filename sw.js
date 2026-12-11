@@ -5,7 +5,7 @@
  * Google Fonts) so LexFlow launches and runs 100% offline.
  * ============================================================================ */
 
-const SHELL_CACHE = 'lexflow-shell-v5';
+const SHELL_CACHE = 'lexflow-shell-v6';
 const RUNTIME_CACHE = 'lexflow-runtime-v1';
 
 const APP_SHELL_URLS = [
@@ -14,18 +14,24 @@ const APP_SHELL_URLS = [
     './beta.html',
     './manifest.json',
     './lexflow-icon.png',
+    './css/lexflow-main.css?v=1',
+    './js/lexflow-core.js?v=1',
+    './js/lexflow-search-analytics.js?v=1',
+    './js/lexflow-flowchart-studio.js?v=1',
+    './js/lexflow-lxx-lsj.js?v=1',
     './js/lexicon-scripture-search.js',
     './js/lexflow-phase1.js',
-    './js/lexflow-phase2-dock.js?v=5',
+    './js/lexflow-phase2-dock.js?v=6',
     './js/lexflow-phase3-exegesis.js',
     './js/lexflow-phase4-export.js?v=2',
     './js/lexflow-tablet-mode.js?v=13',
     './js/lexflow-fix.js',
     './js/lexflow-church-fathers.js?v=3',
     './js/lexflow-bible-maps.js?v=3',
-    './js/lexflow-power-suite.js?v=12',
+    './js/lexflow-power-suite.js?v=13',
     './js/lexflow-liturgical-plan.js?v=3',
-    './js/lexflow-luther-insights.js?v=4'
+    './js/lexflow-luther-insights.js?v=4',
+    './js/lexflow-textual-criticism.js?v=1'
 ];
 
 const CDN_PRECACHE_URLS = [
