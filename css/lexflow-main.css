@@ -1,0 +1,1819 @@
+/* LexFlow Main Stylesheet (extracted from index.html -> css/lexflow-main.css) */
+        @import url('https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+Hebrew:wght@400;600;700&display=swap');
+        
+        body { 
+            font-family: 'Inter', sans-serif; 
+            overflow: hidden; 
+            transition: background-color 0.2s ease, color 0.2s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        input, textarea, select, [contenteditable] {
+            -webkit-user-select: text !important;
+            user-select: text !important;
+        }
+
+        html.dark body {
+            background-color: #0b0f19;
+            color: #f3f4f6;
+        }
+
+        html:not(.dark) body {
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        html.dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #374151; border-radius: 4px; }
+        html:not(.dark) .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        
+        [contenteditable]:focus { outline: none; }
+
+        #editorWrapper {
+            position: relative;
+            width: 100%;
+        }
+
+        /* Continuous Solid Subordination Lines */
+        #flowEditor > p, #flowEditor > div, #flowEditor > blockquote {
+            position: relative;
+            margin-top: 0 !important;
+            margin-bottom: 0 !important;
+            padding-top: 0.35rem;
+            padding-bottom: 0.35rem;
+            padding-right: 220px;
+            word-break: break-word;
+            line-height: 1.8;
+            font-size: 1.15rem;
+            transition: margin-left 0.15s ease;
+        }
+        /* Larger, crisp Biblical Hebrew typography in Original Language (WLC) mode without changing Greek/English */
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="1"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="2"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="3"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="4"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="5"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="6"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="7"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="8"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="9"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="10"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="11"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="12"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="13"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="14"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="15"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="16"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="17"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="18"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="19"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="20"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="21"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="22"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="23"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="24"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="25"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="26"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="27"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="28"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="29"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="30"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="31"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="32"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="33"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="34"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="35"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="36"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="37"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="38"]:not(.lex-chapter-banner),
+        #flowEditor[data-corpus="srgnt"] > div[data-book-num="39"]:not(.lex-chapter-banner) {
+            font-family: 'SBL Hebrew', 'Ezra SIL', 'Frank Ruhl Libre', 'Noto Serif Hebrew', 'Times New Roman', serif;
+            font-size: 1.65rem;
+            line-height: 2.05;
+        }
+        #parallelOriginalContent[dir="rtl"] {
+            font-family: 'SBL Hebrew', 'Ezra SIL', 'Frank Ruhl Libre', 'Noto Serif Hebrew', 'Times New Roman', serif;
+            font-size: 1.7rem !important;
+            line-height: 2.15 !important;
+        }
+
+
+        #flowEditor .has-indent {
+            position: relative;
+            padding-left: 1.2rem !important;
+            --sub-tick-y: calc(0.35rem + 0.9em);
+        }
+
+        /* Upward subordination arrow (▲) pointing to head clause + vertical stem (Flow Mode only) */
+        body:not(.hide-text-flow) #flowEditor .has-indent:not(.attach-down)::before {
+            content: '';
+            position: absolute;
+            left: -3.75px;
+            top: var(--sub-top, -4px);
+            bottom: calc(100% - var(--sub-tick-y, calc(0.35rem + 0.9em)) - 1px);
+            width: 10px;
+            background-color: transparent;
+            background-image:
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='8' viewBox='0 0 10 8'%3E%3Cpolygon points='5,0 9.5,7.5 0.5,7.5' fill='%239ca3af'/%3E%3C/svg%3E"),
+                linear-gradient(#9ca3af, #9ca3af);
+            background-repeat: no-repeat, no-repeat;
+            background-position: center top, center 5px;
+            background-size: 10px 7.5px, 2.5px calc(100% - 5px);
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        /* Sibling continuation sharing the parent arrow above: omit duplicate arrowhead */
+        body:not(.hide-text-flow) #flowEditor .has-indent.sub-cont:not(.attach-down)::before {
+            background-image: linear-gradient(#9ca3af, #9ca3af);
+            background-position: center top;
+            background-size: 2.5px 100%;
+        }
+
+        /* Intermediate sibling: continue stem cleanly down to meet the next sibling */
+        body:not(.hide-text-flow) #flowEditor .has-indent.sub-has-next:not(.attach-down)::before {
+            bottom: -1px;
+        }
+
+        /* Small horizontal tick connecting each subordinated clause to its arrow (only visible when subordinated) */
+        body:not(.hide-text-flow) #flowEditor .has-indent:not(.attach-down)::after {
+            content: '';
+            position: absolute;
+            left: 1.5px;
+            top: calc(var(--sub-tick-y, calc(0.35rem + 0.9em)) - 1px);
+            width: 8.5px;
+            height: 2px;
+            background-color: #9ca3af;
+            border-radius: 0 1px 1px 0;
+            z-index: 3;
+            pointer-events: none;
+        }
+
+        /* Responsive Breakpoint for Tablets/Mobile */
+        @media (max-width: 1024px) {
+            #flowEditor > p, #flowEditor > div, #flowEditor > blockquote {
+                padding-right: 15px !important;
+                padding-bottom: 2.35rem !important;
+            }
+            .flow-meta-group {
+                position: absolute !important;
+                left: 34px !important;
+                right: auto !important;
+                bottom: 2px !important;
+                top: auto !important;
+            }
+        }
+
+        /* Inline mid-clause horizontal spacer for parallel word lists (hidden cleanly in Read mode) */
+        .lf-inline-list-spacer {
+            display: inline-block;
+            vertical-align: baseline;
+            height: 2px;
+            user-select: none;
+            pointer-events: none;
+            border-bottom: 1.5px dotted rgba(16, 185, 129, 0.42);
+        }
+        body.hide-text-flow .lf-inline-list-spacer {
+            display: none !important;
+            width: 0 !important;
+        }
+
+        /* Tablet & Phone: Accessible Green Parallel-List Dot positioned BELOW the clause */
+        html.lf-touch-device .clause-parallel-handle,
+        body.lf-touch-device .clause-parallel-handle {
+            width: 24px !important;
+            height: 24px !important;
+            border-radius: 9999px !important;
+            opacity: 0.92 !important;
+            font-size: 12px !important;
+            color: #ffffff !important;
+            background: #10b981 !important;
+            border: 2px solid #ffffff !important;
+            box-shadow: 0 2px 7px rgba(5, 150, 105, 0.42) !important;
+            touch-action: none !important;
+            margin-left: 0 !important;
+            z-index: 22 !important;
+        }
+        html.lf-touch-device .clause-parallel-handle.is-active-parallel,
+        body.lf-touch-device .clause-parallel-handle.is-active-parallel,
+        html.lf-touch-device .clause-parallel-handle.dragging,
+        html.lf-touch-device .clause-parallel-handle.is-held {
+            opacity: 1 !important;
+            background: #059669 !important;
+            transform: scale(1.1);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.32), 0 3px 10px rgba(5, 150, 105, 0.5) !important;
+        }
+        html.dark.lf-touch-device .clause-parallel-handle {
+            border-color: #18181b !important;
+        }
+        @media (max-width: 1024px), (pointer: coarse) {
+            .clause-parallel-handle {
+                width: 24px !important;
+                height: 24px !important;
+                border-radius: 9999px !important;
+                opacity: 0.92 !important;
+                font-size: 12px !important;
+                color: #ffffff !important;
+                background: #10b981 !important;
+                border: 2px solid #ffffff !important;
+                box-shadow: 0 2px 7px rgba(5, 150, 105, 0.42) !important;
+                touch-action: none !important;
+                margin-left: 0 !important;
+                z-index: 22 !important;
+            }
+            html.dark .clause-parallel-handle {
+                border-color: #18181b !important;
+            }
+            .clause-drag-handle {
+                touch-action: none !important;
+            }
+        }
+
+        /* PARALLEL LIST / HANGING INDENT ALIGNMENT */
+        #flowEditor .parallel-indent {
+            padding-left: 5rem !important;
+        }
+        #flowEditor .parallel-indent.parallel-align-custom {
+            padding-left: var(--parallel-align-px, 5rem) !important;
+        }
+        /* Keep subordinate line intact when a clause is BOTH indented (.has-indent) AND parallel-aligned! */
+        #flowEditor .parallel-indent:not(.has-indent)::before {
+            content: '';
+            display: none;
+        }
+
+        /* Left-Edge Clause Indent / Parallel-Align Drag Handle */
+        .clause-drag-handle {
+            position: absolute;
+            width: 18px;
+            height: 24px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            color: #94a3b8;
+            background: rgba(241, 245, 249, 0.72);
+            border: 1px solid rgba(203, 213, 225, 0.75);
+            cursor: ew-resize;
+            pointer-events: auto;
+            user-select: none;
+            z-index: 16;
+            opacity: 0.42;
+            transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease, transform 0.12s ease;
+        }
+        .clause-drag-handle:hover,
+        .clause-drag-handle.dragging,
+        .clause-drag-handle.is-held {
+            opacity: 1;
+            color: #ffffff;
+            background: #4f46e5;
+            border-color: #4338ca;
+            transform: scale(1.06);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.28), 0 3px 10px rgba(79, 70, 229, 0.32);
+        }
+        .clause-drag-handle.is-parallel-aligned:not(.is-held):not(.dragging):not(:hover) {
+            color: #94a3b8;
+        }
+        html.dark .clause-drag-handle {
+            color: #94a3b8;
+            background: rgba(39, 39, 42, 0.78);
+            border-color: rgba(82, 82, 91, 0.75);
+        }
+        html.dark .clause-drag-handle:hover,
+        html.dark .clause-drag-handle.dragging,
+        html.dark .clause-drag-handle.is-held {
+            color: #ffffff;
+            background: #6366f1;
+            border-color: #818cf8;
+            box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.32), 0 3px 10px rgba(99, 102, 241, 0.4);
+        }
+        #lfDragIndentHud {
+            position: fixed;
+            z-index: 99995;
+            pointer-events: none;
+            display: none;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-family: 'Inter', sans-serif;
+            font-size: 11px;
+            font-weight: 800;
+            color: #ffffff;
+            background: #4f46e5;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.28);
+            white-space: nowrap;
+        }
+        #lfDragIndentHud.parallel-mode {
+            background: #059669;
+        }
+        /* Whisper-quiet unobtrusive Parallel List Snap Notch */
+        .clause-parallel-handle {
+            position: absolute;
+            width: 9px;
+            height: 20px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0;
+            font-weight: 800;
+            color: transparent;
+            background: rgba(16, 185, 129, 0.55);
+            border: 1px solid rgba(5, 150, 105, 0.45);
+            cursor: col-resize;
+            pointer-events: auto;
+            user-select: none;
+            z-index: 17;
+            opacity: 0.14;
+            overflow: hidden;
+            transition: opacity 0.14s ease, width 0.14s ease, margin-left 0.14s ease, background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+        }
+        .clause-parallel-handle.is-active-parallel {
+            opacity: 0.48;
+            background: rgba(16, 185, 129, 0.78);
+            border-color: #059669;
+        }
+        .clause-parallel-handle:hover,
+        .clause-parallel-handle.dragging,
+        .clause-parallel-handle.is-held {
+            width: 18px;
+            margin-left: -4px;
+            height: 22px;
+            border-radius: 6px;
+            opacity: 1;
+            font-size: 11px;
+            color: #ffffff;
+            background: #059669;
+            border-color: #047857;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.30), 0 3px 10px rgba(5, 150, 105, 0.35);
+        }
+        html.dark .clause-parallel-handle {
+            background: rgba(52, 211, 153, 0.50);
+            border-color: rgba(16, 185, 129, 0.48);
+        }
+        html.dark .clause-parallel-handle.is-active-parallel {
+            opacity: 0.52;
+            background: rgba(16, 185, 129, 0.80);
+        }
+        html.dark .clause-parallel-handle:hover,
+        html.dark .clause-parallel-handle.dragging,
+        html.dark .clause-parallel-handle.is-held {
+            color: #ffffff;
+            background: #10b981;
+            border-color: #34d399;
+            box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.32), 0 3px 10px rgba(16, 185, 129, 0.42);
+        }
+        #lfParallelAlignGuideLine {
+            position: fixed;
+            z-index: 99990;
+            pointer-events: none;
+            display: none;
+            width: 0;
+            border-left: 2px dashed #10b981;
+            box-shadow: 0 0 8px rgba(16, 185, 129, 0.45);
+        }
+        #lfParallelAlignGuideLine.snapped {
+            border-left: 2.5px solid #10b981;
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.72);
+        }
+
+        #flowEditor .attach-down {
+            position: relative;
+            padding-left: 1.2rem !important;
+            --sub-tick-y: calc(0.35rem + 0.9em);
+        }
+
+        /* Downward subordination arrow (▼) pointing to head clause below + dashed stem (Flow Mode only) */
+        body:not(.hide-text-flow) #flowEditor .attach-down::before {
+            content: '';
+            position: absolute;
+            left: -3.75px;
+            top: calc(var(--sub-tick-y, calc(0.35rem + 0.9em)) - 1px);
+            bottom: var(--attach-bottom, -4px);
+            width: 10px;
+            background-color: transparent !important;
+            border: none !important;
+            background-image:
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='8' viewBox='0 0 10 8'%3E%3Cpolygon points='5,8 9.5,0.5 0.5,0.5' fill='%239ca3af'/%3E%3C/svg%3E"),
+                repeating-linear-gradient(to bottom, #9ca3af 0 5px, transparent 5px 8px);
+            background-repeat: no-repeat, no-repeat;
+            background-position: center bottom, center top;
+            background-size: 10px 7.5px, 2px calc(100% - 5px);
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        /* Sibling continuation on downward arrow: extend dashed stem cleanly from top edge */
+        body:not(.hide-text-flow) #flowEditor .attach-down.attach-cont::before {
+            top: -1px;
+        }
+
+        /* Upper sibling sharing a downward arrow with sibling below: omit duplicate ▼ */
+        body:not(.hide-text-flow) #flowEditor .attach-down.attach-has-next::before {
+            bottom: -1px;
+            background-image: repeating-linear-gradient(to bottom, #9ca3af 0 5px, transparent 5px 8px);
+            background-position: center top;
+            background-size: 2px 100%;
+        }
+
+        /* Small horizontal tick connecting each downward-subordinated clause to its arrow */
+        body:not(.hide-text-flow) #flowEditor .attach-down::after {
+            content: '';
+            position: absolute;
+            left: 1.5px;
+            top: calc(var(--sub-tick-y, calc(0.35rem + 0.9em)) - 1px);
+            width: 8.5px;
+            height: 2px;
+            background-color: #9ca3af;
+            border-radius: 0 1px 1px 0;
+            z-index: 6;
+            pointer-events: none;
+        }
+
+        #controlsOverlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+        }
+
+        .flow-meta-group {
+            position: absolute;
+            right: 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            pointer-events: auto;
+            user-select: none;
+            z-index: 10;
+        }
+
+        /* Clickable Semantic Dot & Tag Beside Each Clause */
+        .clause-semantic-anchor {
+            position: absolute;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            pointer-events: auto;
+            user-select: none;
+            z-index: 15;
+            transform: translateY(-50%);
+        }
+
+        .semantic-dot-btn {
+            width: 11px;
+            height: 11px;
+            border-radius: 9999px;
+            background-color: rgba(156, 163, 175, 0.45);
+            border: 1.5px solid rgba(156, 163, 175, 0.75);
+            cursor: pointer;
+            transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+            flex-shrink: 0;
+        }
+        .semantic-dot-btn:hover {
+            transform: scale(1.35);
+            background-color: #9ca3af;
+            box-shadow: 0 0 0 3px rgba(156, 163, 175, 0.2);
+        }
+
+        .semantic-rel-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-family: 'Inter', sans-serif;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            cursor: pointer;
+            line-height: 1.3;
+            white-space: nowrap;
+            transition: transform 0.12s ease, opacity 0.12s ease;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+        }
+        .semantic-rel-pill:hover {
+            transform: scale(1.04);
+        }
+        .semantic-rel-pill-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 9999px;
+            flex-shrink: 0;
+        }
+
+        /* Semantic Relationship Popover Menu */
+        #semanticMenu {
+            position: fixed;
+            display: none;
+            z-index: 350;
+            width: 280px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.18);
+            border-radius: 12px;
+            padding: 10px;
+            user-select: none;
+        }
+        html.dark #semanticMenu {
+            background: #1f2937;
+            border-color: #374151;
+            box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.5);
+        }
+        .sem-cat-row {
+            margin-bottom: 8px;
+        }
+        .sem-cat-title {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #6b7280;
+            margin-bottom: 4px;
+        }
+        html.dark .sem-cat-title {
+            color: #9ca3af;
+        }
+        .sem-chip-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+        .sem-chip {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 9999px;
+            cursor: pointer;
+            transition: transform 0.1s ease, filter 0.1s ease;
+        }
+        .sem-chip:hover {
+            transform: scale(1.04);
+            filter: brightness(1.06);
+        }
+
+        .verse-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 6px;
+            border-radius: 6px;
+            color: #d97706;
+            background: rgba(254, 243, 199, 0.8);
+            border: 1px solid rgba(252, 211, 77, 1);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .verse-badge:hover {
+            background: #fde68a;
+            color: #b45309;
+        }
+        html.dark .verse-badge {
+            color: #fbbf24;
+            background: rgba(120, 53, 15, 0.4);
+            border-color: rgba(180, 83, 9, 0.6);
+        }
+        html.dark .verse-badge:hover {
+            background: rgba(146, 64, 14, 0.7);
+            color: #fcd34d;
+        }
+
+        .note-drawer-btn, .lex-verse-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 26px;
+            height: 26px;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #6b7280;
+            background: rgba(229, 231, 235, 0.6);
+            border: 1px solid rgba(209, 213, 219, 0.8);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .note-drawer-btn:hover, .lex-verse-btn:hover { color: #4f46e5; background: rgba(224, 231, 255, 0.8); border-color: rgba(199, 210, 254, 1); }
+        .note-drawer-btn.has-notes { color: #059669; background: rgba(209, 250, 229, 0.7); border-color: rgba(167, 243, 208, 1); font-weight: bold; }
+        html.dark .note-drawer-btn, html.dark .lex-verse-btn { color: #9ca3af; background: rgba(55, 65, 81, 0.6); border-color: rgba(75, 85, 99, 0.8); }
+        html.dark .note-drawer-btn:hover, html.dark .lex-verse-btn:hover { color: #818cf8; background: rgba(67, 56, 202, 0.3); border-color: rgba(99, 102, 241, 0.5); }
+        html.dark .note-drawer-btn.has-notes { color: #34d399; background: rgba(6, 78, 59, 0.5); border-color: rgba(16, 185, 129, 0.4); }
+
+        .collapsed-active { opacity: 0.4; max-height: 1.8em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+        /* Ultra-Fast Subordinate Clause & Siblings Hover/Lock Focus Mode (Zero Global 32k-Node Reflow or Blur!) */
+        #flowEditor > div.sub-local-dimmed {
+            opacity: 0.16 !important;
+            transition: opacity 0.07s ease-out;
+        }
+        #flowEditor > div.sub-parent-context {
+            opacity: 0.62 !important;
+            transition: opacity 0.07s ease-out;
+        }
+        #flowEditor > div.sub-sibling-focused {
+            opacity: 1 !important;
+            background: rgba(99, 102, 241, 0.09);
+            border-radius: 6px;
+            box-shadow: -3px 0 0 0 var(--app-border-solid, #6366f1);
+            transition: opacity 0.07s ease-out, background-color 0.07s ease-out;
+        }
+        html.dark #flowEditor > div.sub-sibling-focused {
+            background: rgba(129, 140, 248, 0.14);
+        }
+
+        #highlightToolbar {
+            position: absolute; display: none; z-index: 100; background: #ffffff;
+            border: 1px solid #e2e8f0; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            border-radius: 9999px; padding: 4px 10px; align-items: center; gap: 6px;
+            user-select: none;
+        }
+        html.dark #highlightToolbar { background: #1f2937; border-color: #374151; }
+        .hl-btn { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; transition: transform 0.1s ease; border: 1.5px solid transparent; }
+        .hl-btn:hover { transform: scale(1.15); }
+
+        #contextMenu {
+            position: fixed; display: none; z-index: 200; background: #ffffff;
+            border: 1px solid #e2e8f0; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.12);
+            border-radius: 12px; padding: 6px; min-width: 225px; user-select: none;
+        }
+        html.dark #contextMenu { background: #1f2937; border-color: #374151; }
+        .ctx-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; font-size: 13px; font-weight: 500; color: #374151; border-radius: 8px; cursor: pointer; transition: background 0.12s ease; }
+        html.dark .ctx-item { color: #e5e7eb; }
+        .ctx-item:hover { background: #f3f4f6; }
+        html.dark .ctx-item:hover { background: #374151; }
+
+        #exegeticalNoteDrawer, #masterNoteDrawer {
+            position: fixed; top: 0; right: 0; width: 100%; max-width: 460px; height: 100vh;
+            background: #ffffff; box-shadow: -10px 0 25px rgba(0, 0, 0, 0.15); z-index: 300;
+            transform: translateX(100%); transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex; flex-direction: column;
+        }
+        html.dark #exegeticalNoteDrawer, html.dark #masterNoteDrawer { background: #111827; box-shadow: -10px 0 25px rgba(0, 0, 0, 0.4); border-left: 1px solid #1f2937; }
+        #exegeticalNoteDrawer.open, #masterNoteDrawer.open { transform: translateX(0); }
+        .note-editor-area img { max-width: 100%; border-radius: 8px; margin: 8px 0; border: 1px solid rgba(156, 163, 175, 0.3); }
+
+        u.sg-ul-single { text-decoration: underline !important; text-decoration-style: solid !important; text-underline-offset: 3px !important; }
+        u.sg-ul-double { text-decoration: underline !important; text-decoration-style: double !important; text-underline-offset: 3px !important; }
+        s.sg-strike { text-decoration: line-through !important; color: #9ca3af; }
+        
+        span.sg-ellipsis-wrap {
+            background: rgba(99, 102, 241, 0.08);
+            border: 1px dashed rgba(99, 102, 241, 0.4);
+            padding: 2px 5px;
+            border-radius: 4px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.95em;
+            color: #4f46e5;
+        }
+        html.dark span.sg-ellipsis-wrap {
+            background: rgba(129, 140, 248, 0.12);
+            border-color: rgba(129, 140, 248, 0.4);
+            color: #818cf8;
+        }
+
+        mark.hl-yellow { background-color: #fef08a !important; color: inherit; padding: 1px 3px; border-radius: 3px; }
+        mark.hl-green  { background-color: #bbf7d0 !important; color: inherit; padding: 1px 3px; border-radius: 3px; }
+        mark.hl-blue   { background-color: #bae6fd !important; color: inherit; padding: 1px 3px; border-radius: 3px; }
+        mark.hl-pink   { background-color: #fbcfe8 !important; color: inherit; padding: 1px 3px; border-radius: 3px; }
+        mark.hl-purple { background-color: #e9d5ff !important; color: inherit; padding: 1px 3px; border-radius: 3px; }
+        html.dark mark.hl-yellow { background-color: #854d0e !important; color: #fef08a; }
+        html.dark mark.hl-green  { background-color: #14532d !important; color: #bbf7d0; }
+        html.dark mark.hl-blue   { background-color: #075985 !important; color: #bae6fd; }
+        html.dark mark.hl-pink   { background-color: #831843 !important; color: #fbcfe8; }
+        html.dark mark.hl-purple { background-color: #581c87 !important; color: #e9d5ff; }
+
+        /* Full-Document Chapter Banner & Navigation Highlight */
+        #flowEditor > .lex-chapter-banner {
+            font-family: 'Inter', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #4f46e5;
+            padding: 1rem 0 0.3rem 0 !important;
+            margin-top: 1.1rem !important;
+            margin-bottom: 0.4rem !important;
+            border-bottom: 1.5px solid rgba(99, 102, 241, 0.22);
+            user-select: none;
+            letter-spacing: -0.01em;
+        }
+        #flowEditor > .lex-chapter-banner:first-child {
+            margin-top: 0 !important;
+            padding-top: 0.2rem !important;
+        }
+        html.dark #flowEditor > .lex-chapter-banner {
+            color: #818cf8;
+            border-bottom-color: rgba(129, 140, 248, 0.25);
+        }
+
+        .passage-nav-pulse {
+            background-color: rgba(99, 102, 241, 0.14) !important;
+            border-radius: 6px;
+            transition: background-color 0.6s ease;
+        }
+        html.dark .passage-nav-pulse {
+            background-color: rgba(129, 140, 248, 0.2) !important;
+        }
+
+        /* Side-by-Side Parallel View & Bidirectional Word Hover Highlighting */
+        #englishHoverHighlightBox {
+            position: absolute;
+            pointer-events: none;
+            z-index: 25;
+            background-color: rgba(59, 130, 246, 0.28);
+            border: 1.5px solid rgba(59, 130, 246, 0.85);
+            border-radius: 4px;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.25);
+            transition: top 0.05s ease, left 0.05s ease, width 0.05s ease, height 0.05s ease;
+            display: none;
+        }
+        html.dark #englishHoverHighlightBox {
+            background-color: rgba(96, 165, 250, 0.32);
+            border-color: rgba(96, 165, 250, 0.9);
+            box-shadow: 0 0 12px rgba(59, 130, 246, 0.35);
+        }
+
+        .orig-word-token {
+            display: inline-block;
+            padding: 0 3px;
+            margin: 0 1px;
+            border-radius: 4px;
+            border: 1.5px solid transparent;
+            cursor: pointer;
+            transition: background-color 0.1s ease, border-color 0.1s ease, color 0.1s ease, transform 0.1s ease;
+        }
+        body:not(.parallel-word-locked) .orig-word-token:hover,
+        .orig-word-token.orig-word-active {
+            background-color: rgba(59, 130, 246, 0.28) !important;
+            border-color: rgba(59, 130, 246, 0.88) !important;
+            color: #1d4ed8 !important;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.25);
+        }
+        html.dark body:not(.parallel-word-locked) .orig-word-token:hover,
+        html.dark .orig-word-token.orig-word-active {
+            background-color: rgba(96, 165, 250, 0.32) !important;
+            border-color: rgba(96, 165, 250, 0.92) !important;
+            color: #bfdbfe !important;
+            box-shadow: 0 0 12px rgba(59, 130, 246, 0.4);
+        }
+
+        .parallel-verse-block {
+            display: block;
+            line-height: 2.15;
+            padding: 0.35rem 0.5rem;
+            margin-bottom: 0.25rem;
+            border-radius: 8px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            transition: background-color 0.15s ease;
+        }
+        .parallel-verse-block.parallel-verse-focused {
+            background-color: rgba(59, 130, 246, 0.12);
+            border-radius: 8px;
+        }
+        html.dark .parallel-verse-block.parallel-verse-focused {
+            background-color: rgba(96, 165, 250, 0.14);
+        }
+        .parallel-vnum {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.78rem;
+            font-weight: 800;
+            color: #ef4444;
+            margin: 0 5px;
+            user-select: none;
+        }
+        html.dark .parallel-vnum {
+            color: #f87171;
+        }
+        .orig-word-token.orig-word-theme-match {
+            background-color: rgba(245, 158, 11, 0.28) !important;
+            border-color: rgba(245, 158, 11, 0.90) !important;
+            color: #b45309 !important;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.30);
+        }
+        html.dark .orig-word-token.orig-word-theme-match {
+            background-color: rgba(251, 191, 36, 0.28) !important;
+            border-color: rgba(251, 191, 36, 0.92) !important;
+            color: #fde68a !important;
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.40);
+        }
+        .theme-verse-left-glow {
+            background: linear-gradient(90deg, rgba(245, 158, 11, 0.14), transparent 88%) !important;
+            border-radius: 6px;
+        }
+        span.sg-theme-word-hl {
+            background-color: rgba(251, 191, 36, 0.42) !important;
+            color: #92400e !important;
+            border-radius: 3px;
+            padding: 0 !important;
+            border: none !important;
+            box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.85);
+        }
+        mark.sg-theme-word-modal {
+            background-color: rgba(251, 191, 36, 0.42) !important;
+            border: 1.5px solid rgba(245, 158, 11, 0.95) !important;
+            color: #92400e !important;
+            border-radius: 5px;
+            padding: 0 4px;
+            font-weight: 700;
+            box-shadow: 0 0 8px rgba(245, 158, 11, 0.28);
+        }
+        html.dark span.sg-theme-word-hl {
+            background-color: rgba(245, 158, 11, 0.36) !important;
+            color: #fef3c7 !important;
+            box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.9);
+        }
+        html.dark mark.sg-theme-word-modal {
+            background-color: rgba(245, 158, 11, 0.34) !important;
+            border-color: rgba(251, 191, 36, 0.95) !important;
+            color: #fef3c7 !important;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.38);
+        }
+        .lex-abbr-tip {
+            border-bottom: 1.5px dotted #14b8a6;
+            cursor: help;
+            font-weight: 600;
+        }
+        .hinge-suggest-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 1px 7px;
+            border-radius: 9999px;
+            font-family: 'Inter', sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            cursor: pointer;
+            pointer-events: auto;
+            user-select: none;
+            border: 1px dashed rgba(99, 102, 241, 0.65);
+            background: rgba(99, 102, 241, 0.12);
+            color: #4f46e5;
+            transition: transform 0.12s ease, background-color 0.15s ease;
+            white-space: nowrap;
+        }
+        html.dark .hinge-suggest-pill {
+            background: rgba(99, 102, 241, 0.22);
+            color: #a5b4fc;
+            border-color: rgba(129, 140, 248, 0.65);
+        }
+        .hinge-suggest-pill:hover {
+            transform: scale(1.05);
+            background: rgba(99, 102, 241, 0.25);
+        }
+
+        /* Toggle Switch Mode: Hide Text Flow, Subordination Lines & Semantic Labels */
+        body.hide-text-flow #flowEditor > p,
+        body.hide-text-flow #flowEditor > div:not(.lex-chapter-banner),
+        body.hide-text-flow #flowEditor > blockquote {
+            margin-left: 0 !important;
+            padding-left: 0 !important;
+        }
+        body.hide-text-flow #flowEditor .has-indent::before,
+        body.hide-text-flow #flowEditor .has-indent::after,
+        body.hide-text-flow #flowEditor .attach-down::before,
+        body.hide-text-flow #flowEditor .attach-down::after {
+            content: none !important;
+            display: none !important;
+            background: none !important;
+            border: none !important;
+        }
+        body.hide-text-flow #controlsOverlay,
+        body.hide-text-flow .clause-semantic-anchor,
+        body.hide-text-flow .clause-drag-handle,
+        body.hide-text-flow .clause-parallel-handle,
+        body.hide-text-flow .flow-meta-group {
+            display: none !important;
+        }
+        body:not(.hide-text-flow) .lf-readmode-note-pill {
+            display: none !important;
+        }
+        body.hide-text-flow .lf-readmode-note-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-left: 7px;
+            padding: 1px 8px;
+            border-radius: 9999px;
+            font-family: 'Inter', sans-serif;
+            font-size: 10.5px;
+            font-weight: 700;
+            line-height: 1.4;
+            cursor: pointer;
+            user-select: none;
+            vertical-align: middle;
+            background: rgba(16, 185, 129, 0.14);
+            color: #047857;
+            border: 1px solid rgba(16, 185, 129, 0.55);
+            transition: transform 0.12s ease, background-color 0.15s ease;
+        }
+        html.dark body.hide-text-flow .lf-readmode-note-pill {
+            background: rgba(6, 78, 59, 0.55);
+            color: #6ee7b7;
+            border-color: rgba(52, 211, 153, 0.50);
+        }
+        body.hide-text-flow .lf-readmode-note-pill:hover {
+            transform: translateY(-1px);
+            background: #059669;
+            color: #ffffff;
+        }
+        body.hide-text-flow #flowEditor .parallel-indent.parallel-align-custom {
+            padding-left: 0 !important;
+        }
+        body.hide-text-flow #flowEditor > div[data-split-verse="true"] {
+            display: inline !important;
+            padding-top: 0.2rem !important;
+            padding-bottom: 0.2rem !important;
+            padding-right: 0 !important;
+        }
+        body.hide-text-flow #flowEditor > div[data-verse-head="true"]::before {
+            content: attr(data-verse-num) " " !important;
+            display: inline !important;
+            position: static !important;
+            width: auto !important;
+            height: auto !important;
+            background: none !important;
+            border: none !important;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #d97706;
+            margin-right: 0.25rem;
+        }
+        html.dark body.hide-text-flow #flowEditor > div[data-verse-head="true"]::before {
+            color: #fbbf24;
+        }
+        body.hide-text-flow #flowEditor > div[data-verse-cont="true"]::before {
+            content: " " !important;
+            display: inline !important;
+            position: static !important;
+            width: auto !important;
+            height: auto !important;
+            background: none !important;
+            border: none !important;
+        }
+        body.hide-text-flow #flowEditor > div[data-split-verse-end="true"]::after {
+            content: "" !important;
+            display: block !important;
+            position: static !important;
+            width: 100% !important;
+            height: 0.45rem !important;
+            background: none !important;
+            border: none !important;
+        }
+
+        /* =====================================================================
+           TRANSLUCENT GLASSY AESTHETIC & OUTSET ROUNDED BORDERS (LIGHT & DARK)
+           ===================================================================== */
+        html:not(.dark) body {
+            background-color: #e8eef8;
+            background-image:
+                radial-gradient(at 8% 12%, rgba(99, 102, 241, 0.20) 0px, transparent 48%),
+                radial-gradient(at 92% 14%, rgba(14, 165, 233, 0.22) 0px, transparent 50%),
+                radial-gradient(at 52% 92%, rgba(168, 85, 247, 0.16) 0px, transparent 55%),
+                linear-gradient(135deg, #eef2ff 0%, #e0f2fe 50%, #f3e8ff 100%);
+            background-attachment: fixed;
+            color: #0f172a;
+        }
+
+        html.dark body {
+            background-color: #060913;
+            background-image:
+                radial-gradient(at 10% 15%, rgba(99, 102, 241, 0.25) 0px, transparent 50%),
+                radial-gradient(at 90% 12%, rgba(14, 165, 233, 0.20) 0px, transparent 50%),
+                radial-gradient(at 50% 90%, rgba(139, 92, 246, 0.20) 0px, transparent 55%),
+                linear-gradient(145deg, #050811 0%, #0f172a 52%, #090d1a 100%);
+            background-attachment: fixed;
+            color: #f3f4f6;
+        }
+
+        :root {
+            --app-border-solid: #3b82f6;
+            --app-border-light: rgba(59, 130, 246, 0.78);
+            --app-border-dark: rgba(96, 165, 250, 0.68);
+            --app-border-sub-light: rgba(59, 130, 246, 0.62);
+            --app-border-sub-dark: rgba(96, 165, 250, 0.52);
+            --app-border-glow: rgba(59, 130, 246, 0.20);
+        }
+
+        /* Primary Translucent Glass Panels with Rounded Outset Borders */
+        .glass-panel {
+            border-radius: 1.25rem !important;
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        html:not(.dark) .glass-panel {
+            background: rgba(255, 255, 255, 0.58) !important;
+            border: 2.5px outset var(--app-border-light, rgba(255, 255, 255, 0.92)) !important;
+            box-shadow:
+                0 0 0 1px var(--app-border-glow, transparent),
+                0 12px 32px -6px rgba(15, 23, 42, 0.10),
+                0 4px 10px -2px var(--app-border-glow, rgba(15, 23, 42, 0.05)),
+                inset 1.5px 1.5px 1px rgba(255, 255, 255, 0.95),
+                inset -1.5px -1.5px 2px rgba(148, 163, 184, 0.35) !important;
+        }
+
+        html.dark .glass-panel {
+            background: rgba(17, 24, 39, 0.56) !important;
+            border: 2.5px outset var(--app-border-dark, rgba(148, 163, 184, 0.32)) !important;
+            box-shadow:
+                0 0 0 1px var(--app-border-glow, transparent),
+                0 16px 38px -8px rgba(0, 0, 0, 0.60),
+                0 4px 14px -2px var(--app-border-glow, rgba(0, 0, 0, 0.45)),
+                inset 1.5px 1.5px 1px rgba(255, 255, 255, 0.18),
+                inset -1.5px -1.5px 2px rgba(0, 0, 0, 0.65) !important;
+        }
+
+        /* Glass Sub-Cards & Sticky Bars with Outset Borders */
+        .glass-subpanel {
+            border-radius: 1rem !important;
+            backdrop-filter: blur(16px) saturate(170%);
+            -webkit-backdrop-filter: blur(16px) saturate(170%);
+            transition: border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        html:not(.dark) .glass-subpanel {
+            background: rgba(255, 255, 255, 0.66) !important;
+            border: 2px outset var(--app-border-sub-light, rgba(255, 255, 255, 0.88)) !important;
+            box-shadow:
+                0 4px 14px -2px var(--app-border-glow, rgba(15, 23, 42, 0.07)),
+                inset 1px 1px 1px rgba(255, 255, 255, 0.95),
+                inset -1px -1px 1.5px rgba(148, 163, 184, 0.30) !important;
+        }
+
+        html.dark .glass-subpanel {
+            background: rgba(24, 31, 48, 0.64) !important;
+            border: 2px outset var(--app-border-sub-dark, rgba(148, 163, 184, 0.28)) !important;
+            box-shadow:
+                0 6px 18px -3px var(--app-border-glow, rgba(0, 0, 0, 0.45)),
+                inset 1px 1px 1px rgba(255, 255, 255, 0.14),
+                inset -1px -1px 1.5px rgba(0, 0, 0, 0.55) !important;
+        }
+
+        /* Glass Interactive Buttons & Inputs with Outset Bevel */
+        .glass-control {
+            border-radius: 0.85rem !important;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            transition: all 0.16s ease;
+        }
+
+        html:not(.dark) .glass-control {
+            background: rgba(255, 255, 255, 0.62);
+            border: 1.5px outset rgba(255, 255, 255, 0.9);
+            box-shadow:
+                0 2px 6px rgba(15, 23, 42, 0.06),
+                inset 1px 1px 0.5px rgba(255, 255, 255, 0.95),
+                inset -1px -1px 1px rgba(148, 163, 184, 0.30);
+        }
+
+        html:not(.dark) .glass-control:hover {
+            background: rgba(255, 255, 255, 0.82);
+            transform: translateY(-1px);
+            box-shadow:
+                0 4px 10px rgba(15, 23, 42, 0.10),
+                inset 1px 1px 0.5px rgba(255, 255, 255, 1),
+                inset -1px -1px 1px rgba(148, 163, 184, 0.35);
+        }
+
+        html.dark .glass-control {
+            background: rgba(30, 41, 59, 0.58);
+            border: 1.5px outset rgba(148, 163, 184, 0.28);
+            box-shadow:
+                0 2px 8px rgba(0, 0, 0, 0.35),
+                inset 1px 1px 0.5px rgba(255, 255, 255, 0.15),
+                inset -1px -1px 1px rgba(0, 0, 0, 0.55);
+        }
+
+        html.dark .glass-control:hover {
+            background: rgba(51, 65, 85, 0.72);
+            transform: translateY(-1px);
+            box-shadow:
+                0 4px 12px rgba(0, 0, 0, 0.50),
+                inset 1px 1px 0.5px rgba(255, 255, 255, 0.22),
+                inset -1px -1px 1px rgba(0, 0, 0, 0.65);
+        }
+
+        /* Collapsible Sidebar Transition */
+        #toolsSidebar {
+            width: 18.5rem;
+            transition: width 0.26s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease, padding 0.26s ease, margin 0.26s ease, border-width 0.26s ease;
+        }
+        #toolsSidebar.sidebar-collapsed {
+            width: 0 !important;
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+            margin-right: -0.75rem !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+            border-width: 0 !important;
+            overflow: hidden !important;
+        }
+
+        /* Glassy Drawers, Popovers, Modals & Floating Bars */
+        html:not(.dark) #exegeticalNoteDrawer,
+        html:not(.dark) #masterNoteDrawer,
+        html:not(.dark) #contextMenu,
+        html:not(.dark) #semanticMenu,
+        html:not(.dark) #highlightToolbar,
+        html:not(.dark) #thayersModal > div,
+        html:not(.dark) #bdbModal > div,
+        html:not(.dark) #wordOccurrencesModal > div,
+        html:not(.dark) #grammarSearchModal > div,
+        html:not(.dark) #settingsModal > div {
+            background: rgba(255, 255, 255, 0.82) !important;
+            backdrop-filter: blur(20px) saturate(180%) !important;
+            -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+            border: 2.5px outset var(--app-border-light, rgba(255, 255, 255, 0.92)) !important;
+        }
+
+        html.dark #exegeticalNoteDrawer,
+        html.dark #masterNoteDrawer,
+        html.dark #contextMenu,
+        html.dark #semanticMenu,
+        html.dark #highlightToolbar,
+        html.dark #thayersModal > div,
+        html.dark #bdbModal > div,
+        html.dark #wordOccurrencesModal > div,
+        html.dark #grammarSearchModal > div,
+        html.dark #settingsModal > div {
+            background: rgba(17, 24, 39, 0.84) !important;
+            backdrop-filter: blur(20px) saturate(180%) !important;
+            -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+            border: 2.5px outset var(--app-border-dark, rgba(148, 163, 184, 0.32)) !important;
+        }
+
+        .border-swatch-btn {
+            width: 20px;
+            height: 20px;
+            border-radius: 9999px;
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            border: 2px solid rgba(255, 255, 255, 0.85);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+        }
+        .border-swatch-btn:hover {
+            transform: scale(1.18);
+        }
+        .border-swatch-btn.active-swatch {
+            transform: scale(1.18);
+            box-shadow: 0 0 0 2.5px #1e293b, 0 2px 6px rgba(0,0,0,0.35);
+        }
+        html.dark .border-swatch-btn.active-swatch {
+            box-shadow: 0 0 0 2.5px #f8fafc, 0 2px 6px rgba(0,0,0,0.6);
+        }
+
+        /* Supporting Study Tools ("Featured Players") ALWAYS layer in front of open Lexicon pop-outs so closing them returns straight to the Lexicon */
+        #grammarSearchModal { z-index: 2147483555 !important; }
+        #translationMosaicModal { z-index: 2147483560 !important; }
+        #wordOccurrencesModal { z-index: 2147483565 !important; }
+        #grammarCompanionModal { z-index: 2147483570 !important; }
+        #visualAnalyticsModal { z-index: 2147483575 !important; }
+        #otInNtComparisonModal { z-index: 2147483580 !important; }
+        #grammarResultsPopupModal { z-index: 2147483585 !important; }
+        #origWordParseMenu { z-index: 2147483590 !important; }
+        /* =====================================================================
+           TRUE DARK MODE FOR TAGGED LXX, 3-WAY STUDIO, CATSS, LSJ, FLOWCHART & LEXICONS
+           ===================================================================== */
+        html.dark #lfLxxOpenBtn {
+            background: linear-gradient(135deg, #134e4a 0%, #115e59 100%) !important;
+            color: #99f6e4 !important;
+            border-color: #0d9488 !important;
+        }
+        html.dark #lfLxxOpenBtn:hover {
+            background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%) !important;
+            color: #ffffff !important;
+        }
+        html.dark #lfFlowOpenBtn {
+            background: linear-gradient(135deg, #312e81 0%, #3730a3 100%) !important;
+            color: #e0e7ff !important;
+            border-color: #6366f1 !important;
+        }
+        html.dark #lfFlowOpenBtn:hover {
+            background: linear-gradient(135deg, #4338ca 0%, #4f46e5 100%) !important;
+            color: #ffffff !important;
+        }
+
+        /* 1. Tagged Septuagint (LXX) Drawer */
+        html.dark #lfLxxDrawer {
+            background: #0f172a !important;
+            border-color: #0d9488 !important;
+            color: #e2e8f0 !important;
+            box-shadow: 0 20px 56px rgba(0, 0, 0, 0.75) !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-head {
+            background: linear-gradient(135deg, #111827 0%, #0f172a 100%) !important;
+            border-bottom-color: #1e293b !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-head strong { color: #5eead4 !important; }
+        html.dark #lfLxxDrawer .lf-lxx-head div { color: #94a3b8 !important; }
+        html.dark #lfLxxDrawer .lf-lxx-controls {
+            background: #111827 !important;
+            border-bottom-color: #1e293b !important;
+        }
+        html.dark .lf-lxx-select,
+        html.dark .lf-lxx-btn,
+        html.dark .lf-lxx-font-btn {
+            background: #1e293b !important;
+            color: #e2e8f0 !important;
+            border-color: #334155 !important;
+        }
+        html.dark .lf-lxx-font-group {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+        }
+        html.dark .lf-lxx-font-readout { color: #cbd5e1 !important; }
+        html.dark .lf-lxx-btn:hover,
+        html.dark .lf-lxx-font-btn:hover { background: #334155 !important; }
+        html.dark .lf-lxx-btn.teal {
+            background: #0f766e !important;
+            color: #ffffff !important;
+            border-color: #14b8a6 !important;
+        }
+        html.dark .lf-lxx-btn.teal:hover { background: #115e59 !important; }
+        html.dark .lf-lxx-btn.active {
+            background: rgba(20, 184, 166, 0.22) !important;
+            color: #5eead4 !important;
+            border-color: #0d9488 !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-body { background: #0b1120 !important; color: #e2e8f0 !important; }
+        html.dark #lfLxxDrawerBody strong { color: #f8fafc !important; }
+        html.dark #lfLxxDrawerBody p { color: #cbd5e1 !important; }
+        html.dark #lfLxxDrawerBody code { background: #1e293b !important; color: #5eead4 !important; padding: 1px 5px; border-radius: 4px; }
+        html.dark #lfLxxProgMsg { color: #94a3b8 !important; }
+        html.dark #lfLxxDrawer .lf-lxx-verse-row { border-bottom-color: #1e293b !important; }
+        html.dark #lfLxxDrawer .lf-lxx-vnum {
+            background: rgba(20, 184, 166, 0.16) !important;
+            color: #5eead4 !important;
+            border-color: rgba(45, 212, 191, 0.4) !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-grk { color: #f8fafc !important; }
+        html.dark #lfLxxDrawer .lf-lxx-gloss-inline { color: #94a3b8 !important; }
+        html.dark #lfLxxDrawer .lf-lxx-morph-inline { color: #2dd4bf !important; }
+        html.dark #lfLxxDrawer .lf-lxx-word:hover,
+        html.dark #lfLxxDrawer .lf-lxx-word.xref-hover {
+            background: rgba(245, 158, 11, 0.24) !important;
+            box-shadow: 0 0 0 1.5px #f59e0b !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-word.xref-hover .lf-lxx-gloss-inline { color: #fde68a !important; }
+        html.dark #lfLxxDrawer .lf-lxx-word.selected {
+            background: rgba(20, 184, 166, 0.28) !important;
+            box-shadow: 0 0 0 1.5px #2dd4bf !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-word.selected .lf-lxx-gloss-inline { color: #99f6e4 !important; }
+        html.dark #lfLxxDrawer .lf-lxx-word.lemma-match {
+            background: rgba(56, 189, 248, 0.22) !important;
+            box-shadow: 0 0 0 1px #38bdf8 !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-inspector,
+        html.dark .lf-lxx-inline-box {
+            background: #111827 !important;
+            border-color: #0d9488 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-credit-bar {
+            background: #111827 !important;
+            border-top-color: #1e293b !important;
+            color: #94a3b8 !important;
+        }
+        html.dark #lfLxxDrawer .lf-lxx-credit-bar a { color: #2dd4bf !important; }
+        html.dark .lf-lxx-resize-grip { background: #334155 !important; }
+        html.dark .lf-lxx-progress-track { background: #1e293b !important; }
+        html.dark #lfLxxKudosCard,
+        html.dark #lfCatssKudosCard {
+            background: #111827 !important;
+            border-color: #334155 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfLxxKudosCard a { color: #5eead4 !important; }
+        html.dark #lfCatssKudosCard a { color: #fdba74 !important; }
+
+        /* 2. MT / LXX 3-Way Parallel Studio */
+        html.dark #lfTriStudioOverlay {
+            background: rgba(11, 17, 32, 0.98) !important;
+            border-color: #0d9488 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfTriStudioOverlay .lf-tri-topbar {
+            background: linear-gradient(135deg, #111827 0%, #1e1b4b 100%) !important;
+            border-bottom-color: #1e293b !important;
+        }
+        html.dark #lfTriStudioOverlay .lf-tri-topbar strong { color: #5eead4 !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-colheads {
+            background: #111827 !important;
+            border-bottom-color: #1e293b !important;
+        }
+        html.dark #lfTriStudioOverlay .lf-tri-colheads > div { border-right-color: #1e293b !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-colheads > div:nth-child(1) { color: #cbd5e1 !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-colheads > div:nth-child(2) { color: #fdba74 !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-colheads > div:nth-child(3) { color: #5eead4 !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-body { background: #0b1120 !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-vrow { border-bottom-color: #1e293b !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-vrow:nth-child(even) { background: rgba(30, 41, 59, 0.35) !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-cell { border-right-color: #1e293b !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-vbadge {
+            background: rgba(20, 184, 166, 0.16) !important;
+            color: #5eead4 !important;
+            border-color: rgba(45, 212, 191, 0.4) !important;
+        }
+        html.dark #lfTriStudioOverlay .lf-tri-cell.heb-col .lf-tri-vbadge {
+            background: rgba(249, 115, 22, 0.18) !important;
+            color: #fdba74 !important;
+            border-color: rgba(251, 146, 60, 0.45) !important;
+        }
+        html.dark #lfTriStudioOverlay .lf-tri-tok.en-tok { color: #e2e8f0 !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-tok.heb-tok { color: #fed7aa !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-grk-w { color: #f8fafc !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-grk-g { color: #94a3b8 !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-grk-m { color: #2dd4bf !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-tok.tri-hover { background: rgba(245, 158, 11, 0.28) !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-tok.heb-tok.tri-hover { background: rgba(249, 115, 22, 0.28) !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-tok.tri-pin { background: rgba(20, 184, 166, 0.30) !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-tok.heb-tok.tri-pin { background: rgba(234, 88, 12, 0.32) !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-inspector {
+            background: #111827 !important;
+            border-top-color: #0d9488 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfTriStudioOverlay .lf-tri-insp-box {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfTriStudioOverlay .lf-tri-insp-box * { color: #e2e8f0 !important; }
+        html.dark #lfTriStudioOverlay .lf-tri-insp-box code { color: #5eead4 !important; }
+        html.dark #lfTriStudioOverlay #lfTriInspClose {
+            background: #1e293b !important;
+            color: #e2e8f0 !important;
+            border-color: #475569 !important;
+        }
+
+        /* 3. CATSS MT↔LXX Modal & Table View */
+        html.dark .lf-catss-modal-card {
+            background: #0f172a !important;
+            border-color: #ea580c !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark .lf-catss-modal-card > div:first-child {
+            background: #1e293b !important;
+            border-bottom-color: #334155 !important;
+        }
+        html.dark .lf-catss-modal-card > div:first-child strong { color: #fdba74 !important; }
+        html.dark .lf-catss-modal-card > div:first-child div { color: #cbd5e1 !important; }
+        html.dark .lf-catss-modal-card > div:last-child,
+        html.dark .lf-catss-modal-card > div:last-child > div {
+            background: #111827 !important;
+            border-color: #334155 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark .lf-catss-vblock { border-color: #1e293b !important; }
+        html.dark .lf-catss-vhead {
+            background: #1e293b !important;
+            color: #5eead4 !important;
+            border-bottom-color: #334155 !important;
+        }
+        html.dark .lf-catss-table th {
+            background: #111827 !important;
+            color: #94a3b8 !important;
+            border-bottom-color: #1e293b !important;
+        }
+        html.dark .lf-catss-table td { border-bottom-color: #1e293b !important; }
+        html.dark .lf-catss-table tr:hover td { background: rgba(249, 115, 22, 0.14) !important; }
+        html.dark .lf-catss-col-heb { color: #fed7aa !important; }
+        html.dark .lf-catss-col-grk { color: #f8fafc !important; }
+        html.dark .lf-catss-col-note { color: #94a3b8 !important; }
+
+        /* 4. LSJ, Thayer's, Abbott-Smith, BDB & Gesenius Lexicons + OT-in-NT LXX Card */
+        html.dark .lf-lsj-trigger-btn {
+            background: rgba(99, 102, 241, 0.22) !important;
+            color: #c7d2fe !important;
+            border-color: #6366f1 !important;
+        }
+        html.dark .lf-lsj-card {
+            background: #0f172a !important;
+            border-color: #6366f1 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark .lf-lsj-head {
+            background: linear-gradient(135deg, #1e1b4b 0%, #111827 100%) !important;
+            border-bottom-color: #1e293b !important;
+        }
+        html.dark .lf-lsj-head strong { color: #c7d2fe !important; }
+        html.dark .lf-lsj-head div { color: #94a3b8 !important; }
+        html.dark .lf-lsj-searchbar,
+        html.dark .lf-lsj-foot {
+            background: #111827 !important;
+            border-color: #1e293b !important;
+            color: #94a3b8 !important;
+        }
+        html.dark .lf-lsj-foot a { color: #818cf8 !important; }
+        html.dark .lf-lsj-input {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+            color: #f8fafc !important;
+        }
+        html.dark .lf-lsj-body { background: #0b1120 !important; color: #e2e8f0 !important; }
+        html.dark .lf-lsj-entry {
+            background: #111827 !important;
+            border-color: #1e293b !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark .lf-lsj-entry-head { border-bottom-color: #1e293b !important; }
+        html.dark .lf-lsj-headword,
+        html.dark .lf-lsj-entry orth { color: #a5b4fc !important; }
+        html.dark .lf-lsj-entry foreign,
+        html.dark .lf-lsj-entry quote { color: #f8fafc !important; }
+        html.dark .lf-lsj-entry lsj-tr {
+            color: #5eead4 !important;
+            background: rgba(20, 184, 166, 0.22) !important;
+        }
+        html.dark .lf-lsj-entry sense { border-left-color: #334155 !important; }
+        html.dark .lf-lsj-entry sense[data-lvl="1"] { border-left-color: #6366f1 !important; }
+        html.dark .lf-lsj-snum,
+        html.dark .lf-lsj-snum.major { color: #818cf8 !important; }
+        html.dark .lf-lsj-entry bibl,
+        html.dark .lf-lsj-entry author,
+        html.dark .lf-lsj-entry lsj-title,
+        html.dark .lf-lsj-entry gramgrp,
+        html.dark .lf-lsj-entry gen,
+        html.dark .lf-lsj-entry pos,
+        html.dark .lf-lsj-entry itype { color: #94a3b8 !important; }
+        html.dark .lf-lsj-lxx-pill {
+            background: rgba(20, 184, 166, 0.22) !important;
+            color: #5eead4 !important;
+            border-color: #0d9488 !important;
+        }
+        html.dark .lf-lsj-sugg-chip {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark .lf-lsj-sugg-chip:hover {
+            background: #312e81 !important;
+            border-color: #6366f1 !important;
+        }
+        html.dark #thayersModal #thayersResultsContainer,
+        html.dark #bdbModal #bdbResultsContainer {
+            background: #0b1120 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #thayersModal #thayerExt_selected,
+        html.dark #bdbModal #bdbExt_selected {
+            color: #e2e8f0 !important;
+        }
+        html.dark #thayersModal #thayerExt_selected font,
+        html.dark #bdbModal #bdbExt_selected font,
+        html.dark #thayersModal #thayerExt_selected span[style*="color:#000"],
+        html.dark #bdbModal #bdbExt_selected span[style*="color:#000"],
+        html.dark #thayersModal #thayerExt_selected [style*="background:#fff"],
+        html.dark #bdbModal #bdbExt_selected [style*="background:#fff"] {
+            color: #e2e8f0 !important;
+            background: transparent !important;
+        }
+        html.dark #lfOtNtLxxCardV2 {
+            background: #111827 !important;
+            border-color: #0d9488 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfOtNtLxxCardV2 .lf-otnt-lxx-text { color: #f8fafc !important; }
+        html.dark #lfOtNtLxxCardV2 .lf-otnt-lxx-label,
+        html.dark #lfOtNtLxxCardV2 .lf-otnt-lxx-vnum { color: #5eead4 !important; }
+        html.dark #lfOtNtLxxCardV2 .lf-otnt-lxx-meta { color: #94a3b8 !important; }
+        html.dark #lfOtNtLxxCardV2 .lf-otnt-nudge-btn {
+            background: #1e293b !important;
+            color: #e2e8f0 !important;
+            border-color: #334155 !important;
+        }
+        html.dark #lfOtNtLxxCardV2 .lf-otnt-lxx-w.nt-match {
+            background: rgba(245, 158, 11, 0.25) !important;
+            border-color: #f59e0b !important;
+            color: #fef3c7 !important;
+        }
+        html.dark #lfOtNtLxxCardV2 .lf-otnt-lxx-w.active {
+            background: rgba(20, 184, 166, 0.28) !important;
+            box-shadow: 0 0 0 1.5px #2dd4bf !important;
+        }
+        html.dark #lfOtNtLxxCardV2 .lf-otnt-lxx-insp {
+            background: #1e293b !important;
+            border-color: #0d9488 !important;
+            color: #e2e8f0 !important;
+        }
+
+        /* Custom Drag-and-Drop Preferred Bible Dropdown */
+        #lfBiblePickerBtn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            max-width: 280px;
+            min-width: 175px;
+            padding: 5px 10px;
+            font-size: 11px;
+            font-weight: 700;
+            text-align: left;
+            cursor: pointer;
+            user-select: none;
+        }
+        #lfBiblePickerBtnLabel {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+        #lfBiblePickerMenu {
+            position: fixed;
+            z-index: 2147483594;
+            width: min(430px, 94vw);
+            max-height: min(520px, 76vh);
+            display: none;
+            flex-direction: column;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.97);
+            backdrop-filter: blur(22px) saturate(180%);
+            -webkit-backdrop-filter: blur(22px) saturate(180%);
+            border: 1.5px solid rgba(99, 102, 241, 0.38);
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            user-select: none;
+        }
+        #lfBiblePickerMenu.open { display: flex; }
+        html.dark #lfBiblePickerMenu {
+            background: rgba(15, 23, 42, 0.97);
+            border-color: rgba(129, 140, 248, 0.42);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+            color: #e2e8f0;
+        }
+        .lf-bp-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 12px;
+            background: rgba(238, 242, 255, 0.85);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+            font-size: 11px;
+            color: #475569;
+            flex-shrink: 0;
+        }
+        html.dark .lf-bp-head {
+            background: rgba(30, 41, 59, 0.92);
+            border-bottom-color: #334155;
+            color: #cbd5e1;
+        }
+        .lf-bp-list {
+            flex: 1 1 auto;
+            overflow-y: auto;
+            padding: 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .lf-bp-item {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 9px;
+            border-radius: 9px;
+            border: 1px solid transparent;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            color: #1e293b;
+            background: transparent;
+            transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.12s ease;
+        }
+        html.dark .lf-bp-item { color: #e2e8f0; }
+        .lf-bp-item:hover {
+            background: rgba(99, 102, 241, 0.10);
+            border-color: rgba(99, 102, 241, 0.28);
+        }
+        html.dark .lf-bp-item:hover {
+            background: rgba(99, 102, 241, 0.18);
+            border-color: rgba(129, 140, 248, 0.35);
+        }
+        .lf-bp-item.is-active {
+            background: linear-gradient(135deg, rgba(79, 70, 229, 0.14), rgba(14, 165, 233, 0.12));
+            border-color: rgba(79, 70, 229, 0.45);
+            color: #312e81;
+        }
+        html.dark .lf-bp-item.is-active {
+            background: linear-gradient(135deg, rgba(79, 70, 229, 0.36), rgba(14, 165, 233, 0.22));
+            border-color: #818cf8;
+            color: #ffffff;
+        }
+        .lf-bp-item.is-preferred {
+            border-color: rgba(245, 158, 11, 0.45);
+        }
+        .lf-bp-item.is-dragging {
+            opacity: 0.42;
+            background: rgba(99, 102, 241, 0.16);
+        }
+        .lf-bp-item.drop-above {
+            box-shadow: 0 -2.5px 0 0 #4f46e5;
+        }
+        .lf-bp-item.drop-below {
+            box-shadow: 0 2.5px 0 0 #4f46e5;
+        }
+        html.dark .lf-bp-item.drop-above {
+            box-shadow: 0 -2.5px 0 0 #38bdf8;
+        }
+        html.dark .lf-bp-item.drop-below {
+            box-shadow: 0 2.5px 0 0 #38bdf8;
+        }
+        .lf-bp-handle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            color: #94a3b8;
+            cursor: grab;
+            flex-shrink: 0;
+            font-size: 12px;
+            touch-action: none;
+            transition: background-color 0.12s, color 0.12s;
+        }
+        .lf-bp-handle:hover {
+            background: rgba(99, 102, 241, 0.16);
+            color: #4f46e5;
+        }
+        html.dark .lf-bp-handle:hover {
+            background: rgba(129, 140, 248, 0.24);
+            color: #c7d2fe;
+        }
+        .lf-bp-handle:active { cursor: grabbing; }
+        .lf-bp-check {
+            width: 14px;
+            text-align: center;
+            font-size: 11px;
+            font-weight: 800;
+            color: #4f46e5;
+            flex-shrink: 0;
+        }
+        html.dark .lf-bp-check { color: #38bdf8; }
+        .lf-bp-text {
+            flex: 1 1 auto;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .lf-bp-pref-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            padding: 2px 7px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #fef3c7, #fde68a);
+            color: #92400e;
+            border: 1px solid #f59e0b;
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+        html.dark .lf-bp-pref-badge {
+            background: linear-gradient(135deg, rgba(217, 119, 6, 0.35), rgba(180, 83, 9, 0.45));
+            color: #fde68a;
+            border-color: #f59e0b;
+        }
+        .lf-bp-star-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 22px;
+            border-radius: 6px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 12px;
+            cursor: pointer;
+            flex-shrink: 0;
+            opacity: 0.48;
+            transition: all 0.12s ease;
+        }
+        .lf-bp-item:hover .lf-bp-star-btn { opacity: 1; }
+        .lf-bp-star-btn:hover {
+            background: rgba(245, 158, 11, 0.18);
+            border-color: rgba(245, 158, 11, 0.55);
+            color: #d97706;
+            transform: scale(1.08);
+        }
+        html.dark .lf-bp-star-btn:hover { color: #fbbf24; }
+
+        /* 5. Flowchart & Big Idea Modal Dark Mode */
+        html.dark #lfFlowDialog {
+            background: #0b1120 !important;
+            color: #e2e8f0 !important;
+            border-color: #334155 !important;
+        }
+        html.dark #lfFlowDialog .lf-flow-topbar,
+        html.dark #lfFlowDialog .lf-pane-subbar,
+        html.dark #lfFlowDialog .lf-export-menu {
+            background: #111827 !important;
+            border-color: #1e293b !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfFlowDialog .lf-flow-title { color: #c7d2fe !important; }
+        html.dark #lfFlowDialog .lf-seg-group,
+        html.dark #lfFlowDialog .lf-range-bar {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+            color: #cbd5e1 !important;
+        }
+        html.dark #lfFlowDialog .lf-seg-btn { color: #94a3b8 !important; }
+        html.dark #lfFlowDialog .lf-seg-btn.active {
+            background: #312e81 !important;
+            color: #e0e7ff !important;
+        }
+        html.dark #lfFlowDialog .lf-btn,
+        html.dark #lfFlowDialog .lf-range-bar input[type="number"] {
+            background: #1e293b !important;
+            color: #e2e8f0 !important;
+            border-color: #334155 !important;
+        }
+        html.dark #lfFlowDialog .lf-export-item { color: #e2e8f0 !important; }
+        html.dark #lfFlowDialog .lf-export-item:hover { background: #1e293b !important; color: #a5b4fc !important; }
+        html.dark #lfFlowDialog .lf-canvas-pane {
+            border-right-color: #1e293b !important;
+            background: radial-gradient(circle at 1px 1px, #1e293b 1px, transparent 0) 0 0 / 22px 22px, #0b1120 !important;
+        }
+        html.dark #lfFlowDialog .lf-card {
+            background: #111827 !important;
+            border-color: #334155 !important;
+            color: #e2e8f0 !important;
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35) !important;
+        }
+        html.dark #lfFlowDialog .lf-card:hover {
+            border-color: #6366f1 !important;
+        }
+        html.dark #lfFlowDialog .lf-card.is-anchor {
+            border-color: #818cf8 !important;
+            background: linear-gradient(180deg, rgba(67, 56, 202, 0.28) 0%, #111827 55%) !important;
+        }
+        html.dark #lfFlowDialog .lf-card-text { color: #f1f5f9 !important; }
+        html.dark #lfFlowDialog .lf-card.is-anchor .lf-card-text { color: #e0e7ff !important; }
+        html.dark #lfFlowDialog .lf-vbadge {
+            background: rgba(180, 83, 9, 0.35) !important;
+            color: #fde68a !important;
+            border-color: rgba(245, 158, 11, 0.5) !important;
+        }
+        html.dark #lfFlowDialog .lf-collapse-btn,
+        html.dark #lfFlowDialog .lf-code-badge {
+            background: #1e293b !important;
+            color: #cbd5e1 !important;
+            border-color: #334155 !important;
+        }
+        html.dark #lfFlowDialog .lf-attach-badge {
+            background: rgba(99, 102, 241, 0.2) !important;
+            color: #c7d2fe !important;
+            border-color: #6366f1 !important;
+        }
+        html.dark #lfFlowDialog .lf-parallel-badge {
+            background: rgba(16, 185, 129, 0.2) !important;
+            color: #6ee7b7 !important;
+            border-color: #10b981 !important;
+        }
+        html.dark #lfFlowDialog .lf-builder-pane,
+        html.dark #lfFlowDialog .lf-overview-pane {
+            background: #0f172a !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfFlowDialog #lfBuilderTitle { color: #c7d2fe !important; }
+        html.dark #lfFlowDialog .lf-field-card,
+        html.dark #lfFlowDialog .lf-overview-card {
+            background: #111827 !important;
+            border-color: #273449 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #lfFlowDialog .lf-field-card.lf-hom-highlight {
+            background: linear-gradient(135deg, rgba(49, 46, 129, 0.36) 0%, #111827 100%) !important;
+            border-color: #4f46e5 !important;
+        }
+        html.dark #lfFlowDialog .lf-field-label { color: #a5b4fc !important; }
+        html.dark #lfFlowDialog .lf-field-hint,
+        html.dark #lfFlowDialog .lf-sub-row label { color: #94a3b8 !important; }
+        html.dark #lfFlowDialog .lf-input,
+        html.dark #lfFlowDialog .lf-textarea,
+        html.dark #lfFlowDialog .lf-point-row {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+            color: #f8fafc !important;
+        }
+        html.dark #lfFlowDialog .lf-input::placeholder,
+        html.dark #lfFlowDialog .lf-textarea::placeholder { color: #64748b !important; }
+        html.dark #lfFlowDialog .lf-icon-btn {
+            background: #0f172a !important;
+            border-color: #334155 !important;
+            color: #cbd5e1 !important;
+        }
