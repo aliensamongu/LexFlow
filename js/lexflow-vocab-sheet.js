@@ -86,7 +86,31 @@
     };
 
     const VOCAB_DB_NAME = 'LexFlowVocabSheetV1';
+    const EXCLUDED_STORAGE_KEY = 'lexflow_vocab_excluded_v1';
+    const HIDE_EXCLUDED_STORAGE_KEY = 'lexflow_vocab_hide_excluded_v1';
+    const EXPORT_EXCLUDED_MODE_KEY = 'lexflow_vocab_export_excluded_mode_v1';
     const memStore = new Map();
+
+    function loadSavedExcludedSet() {
+        try {
+            const raw = localStorage.getItem(EXCLUDED_STORAGE_KEY);
+            if (raw) {
+                const arr = JSON.parse(raw);
+                if (Array.isArray(arr)) return new Set(arr.filter(Boolean));
+            }
+        } catch (e) {}
+        return new Set();
+    }
+
+    function saveExcludedSet(setObj) {
+        try {
+            localStorage.setItem(EXCLUDED_STORAGE_KEY, JSON.stringify(Array.from(setObj)));
+        } catch (e) {}
+    }
+
+    function getExclusionKey(isOt, lemmaKey) {
+        return `${isOt ? 'heb' : 'grk'}:${lemmaKey}`;
+    }
 
     const state = {
         bookNum: 65,       // Jude default if nothing active
@@ -100,13 +124,18 @@
         sortBy: 'appearance',   // 'appearance' | 'rare' | 'freq' | 'alpha'
         hideGlosses: false,
         hideParsing: false,
+        excludedSet: loadSavedExcludedSet(),
+        hideExcluded: (function () { try { return localStorage.getItem(HIDE_EXCLUDED_STORAGE_KEY) === 'true'; } catch (e) { return false; } })(),
+        exportExcludedMode: (function () { try { return localStorage.getItem(EXPORT_EXCLUDED_MODE_KEY) || 'hide'; } catch (e) { return 'hide'; } })(), // 'hide' | 'strike' | 'show'
         searchFilter: '',
         ntFreqMap: null,
         otFreqMap: null,
         isIndexingCorpus: false,
         lastTokens: [],
         lastVocabRows: [],
+        lastAllVocabRows: [],
         lastVerseGroups: [],
+        lastAllVerseGroups: [],
         reqToken: ''
     };
 
@@ -820,6 +849,56 @@
                 background: rgba(17, 24, 39, 0.72);
                 border-bottom-color: #374151;
             }
+            .lf-vs-row-excluded td {
+                opacity: 0.52;
+                background: rgba(148, 163, 184, 0.08);
+            }
+            .lf-vs-row-excluded .lf-vs-strike-target {
+                text-decoration: line-through;
+                text-decoration-thickness: 2px;
+                text-decoration-color: #ef4444;
+            }
+            .lf-vs-word-toggle {
+                margin-top: 3px;
+                padding: 1px 7px;
+                border-radius: 999px;
+                font-size: 10px;
+                font-weight: 700;
+                border: 1px solid rgba(148, 163, 184, 0.45);
+                background: transparent;
+                color: #64748b;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                transition: all 0.12s ease;
+            }
+            .lf-vs-word-toggle:hover {
+                border-color: #ef4444;
+                color: #dc2626;
+                background: rgba(239, 68, 68, 0.08);
+            }
+            .lf-vs-word-toggle.is-excluded {
+                border-color: #10b981;
+                color: #059669;
+                background: rgba(16, 185, 129, 0.12);
+                opacity: 1 !important;
+            }
+            html.dark .lf-vs-word-toggle {
+                color: #94a3b8;
+                border-color: #475569;
+            }
+            html.dark .lf-vs-word-toggle.is-excluded {
+                color: #34d399;
+                border-color: #059669;
+                background: rgba(16, 185, 129, 0.18);
+            }
+            .lf-vs-pill.warn-active {
+                background: #dc2626;
+                border-color: #dc2626;
+                color: #ffffff !important;
+                box-shadow: 0 2px 8px rgba(220, 38, 38, 0.25);
+            }
             .lf-vs-foot {
                 padding: 9px 16px;
                 background: #f8fafc;
@@ -871,6 +950,11 @@
                         <button type="button" id="lfVsBuildFreqBtn" class="lf-vs-pill" style="background:#eef2ff;color:#3730a3;border-color:#a5b4fc;" title="Index all 27 SBLGNT books (or 39 WLC books) once &amp; cache offline for 100% exact Testament-wide word counts">
                             <i class="fa-solid fa-database"></i><span id="lfVsBuildFreqLabel">Exact NT Counts</span>
                         </button>
+                        <select id="lfVsExportModeSel" class="lf-vs-select" style="font-size:11px;padding:4px 7px;" title="Choose whether struck-through / excluded words are hidden or shown when exporting to PDF, Anki/CSV, or Clause Notes">
+                            <option value="hide">Export: Hide Struck</option>
+                            <option value="strike">Export: Show Struck</option>
+                            <option value="show">Export: Show All</option>
+                        </select>
                         <button type="button" id="lfVsPrintPdfBtn" class="lf-vs-pill" style="background:#0f766e;color:#fff;border-color:#0f766e;" title="Open clean print-ready PDF study sheet">
                             <i class="fa-solid fa-print"></i><span>Print / PDF</span>
                         </button>
@@ -932,11 +1016,17 @@
                             </select>
                         </div>
                         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;">
-                            <input type="text" id="lfVsSearchInput" class="lf-vs-input" placeholder="Filter lemma/gloss…" style="width:140px;">
+                            <input type="text" id="lfVsSearchInput" class="lf-vs-input" placeholder="Filter lemma/gloss…" style="width:132px;">
+                            <button type="button" id="lfVsHideExcludedBtn" class="lf-vs-pill" title="Toggle between hiding struck-through words completely or showing them struck-through so you can restore them">
+                                <i class="fa-solid fa-strikethrough"></i><span id="lfVsHideExcludedLabel">Hide Struck (0)</span>
+                            </button>
+                            <button type="button" id="lfVsRestoreExcludedBtn" class="lf-vs-pill" style="display:none;color:#059669;border-color:#6ee7b7;" title="Restore struck-through words in this passage">
+                                <i class="fa-solid fa-rotate-left"></i><span id="lfVsRestoreExcludedLabel">Restore</span>
+                            </button>
                             <button type="button" id="lfVsHideGlossBtn" class="lf-vs-pill" title="Self-Test Mode: Blur glosses until you click a word">
                                 <i class="fa-solid fa-eye-slash"></i><span>Quiz: Gloss</span>
                             </button>
-                            <button type="button" id="lfVsHideParseBtn" class="lf-vs-pill" title="Self-Test Mode: Blur parsing tags until you click a word">
+                            <button type="button" id="lfVsHideParseBtn" class="lf-vs-pill" title="Self-Test Mode: Blur parsing tags (auto-switches to Reader's Parsing tab)">
                                 <i class="fa-solid fa-eye-slash"></i><span>Quiz: Parse</span>
                             </button>
                         </div>
@@ -1043,6 +1133,45 @@
 
         ov.querySelector('#lfVsHideParseBtn').addEventListener('click', () => {
             state.hideParsing = !state.hideParsing;
+            if (state.hideParsing && state.activeTab !== 'parsing') {
+                state.activeTab = 'parsing';
+            }
+            renderSheetView();
+        });
+
+        const exportSel = ov.querySelector('#lfVsExportModeSel');
+        if (exportSel) {
+            exportSel.value = state.exportExcludedMode || 'hide';
+            exportSel.addEventListener('change', (e) => {
+                state.exportExcludedMode = e.target.value || 'hide';
+                try { localStorage.setItem(EXPORT_EXCLUDED_MODE_KEY, state.exportExcludedMode); } catch (err) {}
+            });
+        }
+
+        ov.querySelector('#lfVsHideExcludedBtn').addEventListener('click', () => {
+            state.hideExcluded = !state.hideExcluded;
+            try { localStorage.setItem(HIDE_EXCLUDED_STORAGE_KEY, String(state.hideExcluded)); } catch (err) {}
+            renderSheetView();
+        });
+
+        ov.querySelector('#lfVsRestoreExcludedBtn').addEventListener('click', () => {
+            const isOt = state.bookNum <= 39;
+            // First restore any excluded words in the current passage; if none in current passage, restore all saved exclusions for this testament
+            let restoredInPassage = 0;
+            (state.lastAllVocabRows || []).forEach((r) => {
+                const k = getExclusionKey(isOt, r.lemmaKey);
+                if (state.excludedSet.has(k)) {
+                    state.excludedSet.delete(k);
+                    restoredInPassage++;
+                }
+            });
+            if (restoredInPassage === 0) {
+                const prefix = isOt ? 'heb:' : 'grk:';
+                Array.from(state.excludedSet).forEach((k) => {
+                    if (k.startsWith(prefix)) state.excludedSet.delete(k);
+                });
+            }
+            saveExcludedSet(state.excludedSet);
             renderSheetView();
         });
 
@@ -1238,28 +1367,52 @@
             return true;
         };
 
-        let vocabRows = Array.from(lemmaMap.values()).filter(passesFilters);
-
-        if (state.sortBy === 'rare') {
-            vocabRows.sort((a, b) => ((a.corpusCount || 99999) - (b.corpusCount || 99999)) || (a.order - b.order));
-        } else if (state.sortBy === 'freq') {
-            vocabRows.sort((a, b) => (b.inRangeCount - a.inRangeCount) || ((b.corpusCount || 0) - (a.corpusCount || 0)));
-        } else if (state.sortBy === 'alpha') {
-            vocabRows.sort((a, b) => a.lemma.localeCompare(b.lemma));
-        } else {
-            vocabRows.sort((a, b) => a.order - b.order);
-        }
-
-        const filteredVerseGroups = verseGroups.map((vg) => ({
-            verse: vg.verse,
-            text: vg.text,
-            totalInVerse: vg.tokens.length,
-            tokens: vg.tokens.filter(passesFilters)
+        let allVocabRows = Array.from(lemmaMap.values()).filter(passesFilters).map((r) => ({
+            ...r,
+            exKey: getExclusionKey(isOt, r.lemmaKey),
+            isExcluded: state.excludedSet.has(getExclusionKey(isOt, r.lemmaKey))
         }));
 
+        const sortRows = (arr) => {
+            if (state.sortBy === 'rare') {
+                arr.sort((a, b) => ((a.corpusCount || 99999) - (b.corpusCount || 99999)) || (a.order - b.order));
+            } else if (state.sortBy === 'freq') {
+                arr.sort((a, b) => (b.inRangeCount - a.inRangeCount) || ((b.corpusCount || 0) - (a.corpusCount || 0)));
+            } else if (state.sortBy === 'alpha') {
+                arr.sort((a, b) => a.lemma.localeCompare(b.lemma));
+            } else {
+                arr.sort((a, b) => a.order - b.order);
+            }
+            return arr;
+        };
+
+        sortRows(allVocabRows);
+        const excludedInPassageCount = allVocabRows.filter(r => r.isExcluded).length;
+        const vocabRows = state.hideExcluded ? allVocabRows.filter(r => !r.isExcluded) : allVocabRows;
+
+        const allFilteredVerseGroups = verseGroups.map((vg) => {
+            const matched = vg.tokens.filter(passesFilters).map((t) => ({
+                ...t,
+                exKey: getExclusionKey(isOt, t.lemmaKey),
+                isExcluded: state.excludedSet.has(getExclusionKey(isOt, t.lemmaKey))
+            }));
+            return {
+                verse: vg.verse,
+                text: vg.text,
+                totalInVerse: vg.tokens.length,
+                tokens: matched
+            };
+        });
+
+        const filteredVerseGroups = state.hideExcluded
+            ? allFilteredVerseGroups.map(vg => ({ ...vg, tokens: vg.tokens.filter(t => !t.isExcluded) }))
+            : allFilteredVerseGroups;
+
+        state.lastAllVocabRows = allVocabRows;
         state.lastVocabRows = vocabRows;
+        state.lastAllVerseGroups = allFilteredVerseGroups;
         state.lastVerseGroups = filteredVerseGroups;
-        return { vocabRows, filteredVerseGroups, totalUnique: lemmaMap.size };
+        return { vocabRows, allVocabRows, filteredVerseGroups, totalUnique: lemmaMap.size, excludedInPassageCount };
     }
 
     function renderFreqBadge(count, exact, isOt) {
@@ -1311,14 +1464,39 @@
             }
         }
 
-        const { vocabRows, filteredVerseGroups, totalUnique } = computeFilteredData();
+        const { vocabRows, filteredVerseGroups, totalUnique, excludedInPassageCount } = computeFilteredData();
+
+        const prefix = isOt ? 'heb:' : 'grk:';
+        const totalExcludedInTestament = Array.from(state.excludedSet).filter(k => k.startsWith(prefix)).length;
+
+        const hideExBtn = document.getElementById('lfVsHideExcludedBtn');
+        const hideExLbl = document.getElementById('lfVsHideExcludedLabel');
+        const restoreBtn = document.getElementById('lfVsRestoreExcludedBtn');
+        const restoreLbl = document.getElementById('lfVsRestoreExcludedLabel');
+        if (hideExBtn && hideExLbl) {
+            hideExBtn.classList.toggle('warn-active', state.hideExcluded);
+            hideExLbl.textContent = state.hideExcluded
+                ? `Hidden (${excludedInPassageCount})`
+                : `Hide Struck (${excludedInPassageCount})`;
+        }
+        if (restoreBtn && restoreLbl) {
+            if (excludedInPassageCount > 0 || totalExcludedInTestament > 0) {
+                restoreBtn.style.display = 'inline-flex';
+                restoreLbl.textContent = excludedInPassageCount > 0
+                    ? `Restore (${excludedInPassageCount})`
+                    : `Clear Saved (${totalExcludedInTestament})`;
+            } else {
+                restoreBtn.style.display = 'none';
+            }
+        }
 
         const sumBadge = document.getElementById('lfVsSummaryBadge');
         if (sumBadge) {
             const totalParsedShown = filteredVerseGroups.reduce((acc, g) => acc + g.tokens.length, 0);
+            const exNote = excludedInPassageCount > 0 ? ` · ${excludedInPassageCount} struck` : '';
             sumBadge.textContent = state.activeTab === 'vocab'
-                ? `${vocabRows.length} of ${totalUnique} unique lemmas · ${refLabel}`
-                : `${totalParsedShown} parsed tokens across ${filteredVerseGroups.length} verses`;
+                ? `${vocabRows.length} of ${totalUnique} unique lemmas${exNote} · ${refLabel}`
+                : `${totalParsedShown} parsed tokens across ${filteredVerseGroups.length} verses${exNote}`;
         }
 
         const dirAttr = isOt ? 'rtl' : 'ltr';
@@ -1343,18 +1521,23 @@
                     ? `<span class="lf-vs-blur" title="Click to reveal gloss">${escapeHtml(r.gloss || '—')}</span>`
                     : `<span>${escapeHtml(r.gloss || '—')}</span>`;
 
+                const toggleBtnHtml = r.isExcluded
+                    ? `<button type="button" data-vs-toggle-ex="${escapeHtml(r.exKey)}" class="lf-vs-word-toggle is-excluded" title="Restore this word to your study sheet and exports"><i class="fa-solid fa-eye"></i><span>Show</span></button>`
+                    : `<button type="button" data-vs-toggle-ex="${escapeHtml(r.exKey)}" class="lf-vs-word-toggle" title="Strike through &amp; exclude this word (remembered across chapters)"><i class="fa-solid fa-strikethrough"></i><span>Hide</span></button>`;
+
                 return `
-                    <tr>
+                    <tr class="${r.isExcluded ? 'lf-vs-row-excluded' : ''}">
                         <td style="font-family:monospace;font-size:11px;opacity:0.6;width:36px;">${idx + 1}</td>
                         <td>
                             <div style="display:flex;align-items:center;gap:7px;">
-                                <span dir="${dirAttr}" style="${fontStyle}">${escapeHtml(r.lemma)}</span>
+                                <span dir="${dirAttr}" class="lf-vs-strike-target" style="${fontStyle}">${escapeHtml(r.lemma)}</span>
                                 <button type="button" onclick="if(typeof speakOriginalWord==='function') speakOriginalWord('${safeLem}','${safeXlit}',${isOt});" style="border:none;background:transparent;cursor:pointer;color:#4f46e5;font-size:12px;" title="Pronounce word"><i class="fa-solid fa-volume-high"></i></button>
                             </div>
-                            ${r.translit ? `<div style="font-size:11px;font-style:italic;opacity:0.68;">${escapeHtml(r.translit)}</div>` : ''}
+                            ${r.translit ? `<div class="lf-vs-strike-target" style="font-size:11px;font-style:italic;opacity:0.68;">${escapeHtml(r.translit)}</div>` : ''}
+                            <div>${toggleBtnHtml}</div>
                         </td>
-                        <td><span style="padding:2px 7px;border-radius:6px;font-size:11px;font-weight:700;background:rgba(148,163,184,0.16);">${escapeHtml(r.pos)}</span></td>
-                        <td style="max-width:340px;line-height:1.45;">${glossCell}</td>
+                        <td><span class="lf-vs-strike-target" style="padding:2px 7px;border-radius:6px;font-size:11px;font-weight:700;background:rgba(148,163,184,0.16);">${escapeHtml(r.pos)}</span></td>
+                        <td class="lf-vs-strike-target" style="max-width:340px;line-height:1.45;">${glossCell}</td>
                         <td style="white-space:nowrap;">
                             <strong style="font-size:12px;">${r.inRangeCount}&times;</strong>
                             <div style="font-size:10.5px;opacity:0.68;">${escapeHtml(vList)}</div>
@@ -1401,12 +1584,19 @@
                             ? `<button type="button" data-vs-lex="${escapeHtml(t.strongs)}" class="lf-vs-pill" style="padding:1px 7px;font-family:monospace;font-size:10.5px;">${escapeHtml(t.strongs)}</button>`
                             : '—';
 
+                        const pToggleBtn = t.isExcluded
+                            ? `<button type="button" data-vs-toggle-ex="${escapeHtml(t.exKey)}" class="lf-vs-word-toggle is-excluded" title="Restore this lemma to your study sheet and exports"><i class="fa-solid fa-eye"></i><span>Show</span></button>`
+                            : `<button type="button" data-vs-toggle-ex="${escapeHtml(t.exKey)}" class="lf-vs-word-toggle" title="Strike through &amp; exclude this lemma (syncs with Vocabulary Sheet)"><i class="fa-solid fa-strikethrough"></i><span>Hide</span></button>`;
+
                         return `
-                            <tr>
-                                <td dir="${dirAttr}" style="${fontStyle} white-space:nowrap;">${escapeHtml(t.surface)}</td>
-                                <td dir="${dirAttr}" style="${fontStyle} opacity:0.86;white-space:nowrap;">${escapeHtml(t.lemma)}</td>
-                                <td>${parseCell}</td>
-                                <td>${glossCell}</td>
+                            <tr class="${t.isExcluded ? 'lf-vs-row-excluded' : ''}">
+                                <td style="white-space:nowrap;">
+                                    <div dir="${dirAttr}" class="lf-vs-strike-target" style="${fontStyle}">${escapeHtml(t.surface)}</div>
+                                    <div>${pToggleBtn}</div>
+                                </td>
+                                <td dir="${dirAttr}" class="lf-vs-strike-target" style="${fontStyle} opacity:0.86;white-space:nowrap;">${escapeHtml(t.lemma)}</td>
+                                <td class="lf-vs-strike-target">${parseCell}</td>
+                                <td class="lf-vs-strike-target">${glossCell}</td>
                                 <td style="white-space:nowrap;">${renderFreqBadge(t.corpusCount, t.corpusExact, isOt)}</td>
                                 <td style="white-space:nowrap;">${strongBtn}</td>
                             </tr>
@@ -1447,6 +1637,20 @@
         body.querySelectorAll('.lf-vs-blur').forEach((el) => {
             el.addEventListener('click', () => el.classList.toggle('revealed'));
         });
+        body.querySelectorAll('[data-vs-toggle-ex]').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const key = btn.getAttribute('data-vs-toggle-ex');
+                if (!key) return;
+                const savedScroll = body.scrollTop;
+                if (state.excludedSet.has(key)) state.excludedSet.delete(key);
+                else state.excludedSet.add(key);
+                saveExcludedSet(state.excludedSet);
+                renderSheetView();
+                body.scrollTop = savedScroll;
+            });
+        });
         body.querySelectorAll('[data-vs-lex]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const code = btn.getAttribute('data-vs-lex');
@@ -1463,26 +1667,45 @@
     /* =========================================================================
        EXPORTS: PRINTABLE PDF STUDY SHEET, ANKI/CSV, AND CLAUSE NOTES
        ========================================================================= */
+    function getExportDatasets() {
+        const mode = state.exportExcludedMode || 'hide'; // 'hide' | 'strike' | 'show'
+        const allVocab = state.lastAllVocabRows || state.lastVocabRows || [];
+        const allVerses = state.lastAllVerseGroups || state.lastVerseGroups || [];
+
+        const exportVocab = (mode === 'hide')
+            ? allVocab.filter(r => !r.isExcluded)
+            : allVocab;
+        const exportVerses = (mode === 'hide')
+            ? allVerses.map(vg => ({ ...vg, tokens: vg.tokens.filter(t => !t.isExcluded) }))
+            : allVerses;
+
+        return { mode, exportVocab, exportVerses };
+    }
+
     function exportPrintableStudySheet() {
         const isOt = state.bookNum <= 39;
         const bName = BOOK_NAMES[state.bookNum] || 'Book';
         const refLabel = `${bName} ${state.chapter}:${state.startVerse}${state.endVerse > state.startVerse ? '–' + state.endVerse : ''}`;
         const freqLabel = state.freqMax > 0 ? `Words occurring ≤ ${state.freqMax}× in ${isOt ? 'OT' : 'NT'}` : 'All Words';
         const editionName = isOt ? 'WLC / OpenScriptures MorphHB (CC BY 4.0)' : 'SBLGNT (CC BY 4.0) / MorphGNT (CC BY-SA 3.0)';
+        const { mode, exportVocab, exportVerses } = getExportDatasets();
 
         let contentHtml = '';
         if (state.activeTab === 'vocab') {
-            const rows = state.lastVocabRows.map((r, i) => `
-                <tr>
-                    <td>${i + 1}</td>
-                    <td dir="${isOt ? 'rtl' : 'ltr'}" class="orig">${escapeHtml(r.lemma)}${r.translit ? `<div class="xlit">${escapeHtml(r.translit)}</div>` : ''}</td>
-                    <td>${escapeHtml(r.pos)}</td>
-                    <td>${state.hideGlosses ? '&nbsp;' : escapeHtml(r.gloss || '')}</td>
-                    <td>${r.inRangeCount}&times; (${Array.from(r.verses).sort((a,b)=>a-b).map(v=>'v'+v).join(',')})</td>
-                    <td>${r.corpusCount ? `${r.corpusCount}&times;` : '—'}</td>
-                    <td>${escapeHtml(r.strongs || '')}</td>
-                </tr>
-            `).join('');
+            const rows = exportVocab.map((r, i) => {
+                const trCls = (mode === 'strike' && r.isExcluded) ? ' class="struck"' : '';
+                return `
+                    <tr${trCls}>
+                        <td>${i + 1}</td>
+                        <td dir="${isOt ? 'rtl' : 'ltr'}" class="orig">${escapeHtml(r.lemma)}${r.translit ? `<div class="xlit">${escapeHtml(r.translit)}</div>` : ''}</td>
+                        <td>${escapeHtml(r.pos)}</td>
+                        <td>${state.hideGlosses ? '&nbsp;' : escapeHtml(r.gloss || '')}</td>
+                        <td>${r.inRangeCount}&times; (${Array.from(r.verses).sort((a,b)=>a-b).map(v=>'v'+v).join(',')})</td>
+                        <td>${r.corpusCount ? `${r.corpusCount}&times;` : '—'}</td>
+                        <td>${escapeHtml(r.strongs || '')}</td>
+                    </tr>
+                `;
+            }).join('');
             contentHtml = `
                 <table>
                     <thead><tr><th>#</th><th>Lemma</th><th>POS</th><th>English Gloss</th><th>Passage</th><th>${isOt ? 'OT' : 'NT'} Freq</th><th>Strong's</th></tr></thead>
@@ -1490,7 +1713,7 @@
                 </table>
             `;
         } else {
-            contentHtml = state.lastVerseGroups.map((vg) => `
+            contentHtml = exportVerses.map((vg) => `
                 <div class="vblock">
                     <div class="vhead"><strong>${escapeHtml(bName)} ${state.chapter}:${vg.verse}</strong></div>
                     <div class="vtext" dir="${isOt ? 'rtl' : 'ltr'}">${escapeHtml(vg.text)}</div>
@@ -1498,22 +1721,30 @@
                         <table>
                             <thead><tr><th>Form</th><th>Lemma</th><th>Parsing</th><th>Gloss</th><th>Freq</th><th>Strong's</th></tr></thead>
                             <tbody>
-                                ${vg.tokens.map(t => `
-                                    <tr>
-                                        <td dir="${isOt ? 'rtl' : 'ltr'}" class="orig">${escapeHtml(t.surface)}</td>
-                                        <td dir="${isOt ? 'rtl' : 'ltr'}" class="orig">${escapeHtml(t.lemma)}</td>
-                                        <td>${state.hideParsing ? '&nbsp;' : `<strong>${escapeHtml(t.parseCompact)}</strong> (${escapeHtml(t.parseFull)})`}</td>
-                                        <td>${state.hideGlosses ? '&nbsp;' : escapeHtml(t.gloss || '')}</td>
-                                        <td>${t.corpusCount ? `${t.corpusCount}&times;` : '—'}</td>
-                                        <td>${escapeHtml(t.strongs || '')}</td>
-                                    </tr>
-                                `).join('')}
+                                ${vg.tokens.map(t => {
+                                    const trCls = (mode === 'strike' && t.isExcluded) ? ' class="struck"' : '';
+                                    return `
+                                        <tr${trCls}>
+                                            <td dir="${isOt ? 'rtl' : 'ltr'}" class="orig">${escapeHtml(t.surface)}</td>
+                                            <td dir="${isOt ? 'rtl' : 'ltr'}" class="orig">${escapeHtml(t.lemma)}</td>
+                                            <td>${state.hideParsing ? '&nbsp;' : `<strong>${escapeHtml(t.parseCompact)}</strong> (${escapeHtml(t.parseFull)})`}</td>
+                                            <td>${state.hideGlosses ? '&nbsp;' : escapeHtml(t.gloss || '')}</td>
+                                            <td>${t.corpusCount ? `${t.corpusCount}&times;` : '—'}</td>
+                                            <td>${escapeHtml(t.strongs || '')}</td>
+                                        </tr>
+                                    `;
+                                }).join('')}
                             </tbody>
                         </table>
                     ` : '<div class="muted">No tokens matched the active filter in this verse.</div>'}
                 </div>
             `).join('');
         }
+
+        const totalExportItems = state.activeTab === 'vocab'
+            ? exportVocab.length
+            : exportVerses.reduce((a, g) => a + g.tokens.length, 0);
+        const exModeLabel = mode === 'hide' ? 'Struck words hidden' : (mode === 'strike' ? 'Struck words shown struck-through' : 'All words shown');
 
         const w = window.open('', '_blank');
         if (!w) return;
@@ -1525,6 +1756,7 @@
                 table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
                 th { text-align: left; background: #f1f5f9; border-bottom: 1.5px solid #94a3b8; padding: 5px 7px; font-size: 10px; text-transform: uppercase; }
                 td { border-bottom: 1px solid #e2e8f0; padding: 5px 7px; vertical-align: top; }
+                tr.struck td { opacity: 0.48; text-decoration: line-through; text-decoration-color: #dc2626; }
                 .orig { font-family: 'SBL Greek', 'SBL Hebrew', Georgia, serif; font-size: ${isOt ? '17px' : '14px'}; font-weight: 700; }
                 .xlit { font-family: sans-serif; font-size: 10px; font-weight: 400; color: #64748b; font-style: italic; }
                 .vblock { break-inside: avoid; margin-bottom: 16px; }
@@ -1536,7 +1768,7 @@
             </style>
         </head><body>
             <h1>LexFlow ${state.activeTab === 'vocab' ? 'Vocabulary Sheet' : "Reader's Parsing Sheet"}: ${escapeHtml(refLabel)}</h1>
-            <div class="meta"><strong>Base Text:</strong> ${escapeHtml(editionName)} &bull; <strong>Filter:</strong> ${escapeHtml(freqLabel)} &bull; <strong>Items:</strong> ${state.activeTab === 'vocab' ? state.lastVocabRows.length : state.lastVerseGroups.reduce((a,g)=>a+g.tokens.length,0)}</div>
+            <div class="meta"><strong>Base Text:</strong> ${escapeHtml(editionName)} &bull; <strong>Filter:</strong> ${escapeHtml(freqLabel)} &bull; <strong>Exclusions:</strong> ${escapeHtml(exModeLabel)} &bull; <strong>Items:</strong> ${totalExportItems}</div>
             ${contentHtml}
             <div class="foot">Generated by LexFlow &bull; SBLGNT (&copy; 2010 Society of Biblical Literature &amp; Logos Bible Software, CC BY 4.0) &bull; MorphGNT (CC BY-SA 3.0) &bull; WLC / OpenScriptures MorphHB (CC BY 4.0)</div>
             <script>window.onload = function(){ window.print(); };</script>
@@ -1549,19 +1781,22 @@
         const bName = BOOK_NAMES[state.bookNum] || 'Book';
         const refSlug = `${bName.replace(/\s+/g, '_')}_${state.chapter}_${state.startVerse}-${state.endVerse}`;
         const csvEsc = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
+        const { mode, exportVocab, exportVerses } = getExportDatasets();
 
         const lines = [];
         if (state.activeTab === 'vocab') {
-            lines.push(['Lemma', 'Transliteration', 'POS', 'Gloss', 'Passage_Count', 'Verses', isOt ? 'OT_Frequency' : 'NT_Frequency', 'Strongs', 'Passage'].map(csvEsc).join(','));
-            state.lastVocabRows.forEach((r) => {
+            lines.push(['Lemma', 'Transliteration', 'POS', 'Gloss', 'Passage_Count', 'Verses', isOt ? 'OT_Frequency' : 'NT_Frequency', 'Strongs', 'Status', 'Passage'].map(csvEsc).join(','));
+            exportVocab.forEach((r) => {
                 const verses = Array.from(r.verses).sort((a,b)=>a-b).map(v=>`${bName} ${state.chapter}:${v}`).join('; ');
-                lines.push([r.lemma, r.translit, r.pos, r.gloss, r.inRangeCount, verses, r.corpusCount || '', r.strongs, `${bName} ${state.chapter}:${state.startVerse}-${state.endVerse}`].map(csvEsc).join(','));
+                const status = (mode === 'strike' && r.isExcluded) ? 'Excluded' : 'Active';
+                lines.push([r.lemma, r.translit, r.pos, r.gloss, r.inRangeCount, verses, r.corpusCount || '', r.strongs, status, `${bName} ${state.chapter}:${state.startVerse}-${state.endVerse}`].map(csvEsc).join(','));
             });
         } else {
-            lines.push(['Reference', 'Surface_Form', 'Lemma', 'Parsing_Compact', 'Parsing_Full', 'Gloss', isOt ? 'OT_Frequency' : 'NT_Frequency', 'Strongs'].map(csvEsc).join(','));
-            state.lastVerseGroups.forEach((vg) => {
+            lines.push(['Reference', 'Surface_Form', 'Lemma', 'Parsing_Compact', 'Parsing_Full', 'Gloss', isOt ? 'OT_Frequency' : 'NT_Frequency', 'Strongs', 'Status'].map(csvEsc).join(','));
+            exportVerses.forEach((vg) => {
                 vg.tokens.forEach((t) => {
-                    lines.push([`${bName} ${state.chapter}:${vg.verse}`, t.surface, t.lemma, t.parseCompact, t.parseFull, t.gloss, t.corpusCount || '', t.strongs].map(csvEsc).join(','));
+                    const status = (mode === 'strike' && t.isExcluded) ? 'Excluded' : 'Active';
+                    lines.push([`${bName} ${state.chapter}:${vg.verse}`, t.surface, t.lemma, t.parseCompact, t.parseFull, t.gloss, t.corpusCount || '', t.strongs, status].map(csvEsc).join(','));
                 });
             });
         }
@@ -1581,9 +1816,11 @@
         const isOt = state.bookNum <= 39;
         const bName = BOOK_NAMES[state.bookNum] || 'Book';
         const refLabel = `${bName} ${state.chapter}:${state.startVerse}${state.endVerse > state.startVerse ? '–' + state.endVerse : ''}`;
-        const topItems = state.lastVocabRows.slice(0, 25).map((r) =>
-            `<li><strong>${escapeHtml(r.lemma)}</strong>${r.translit ? ` <em>(${escapeHtml(r.translit)})</em>` : ''} [${escapeHtml(r.strongs || r.pos)}] — ${escapeHtml(r.gloss || '—')}${r.corpusCount ? ` <em>(${r.corpusCount}&times; ${isOt ? 'OT' : 'NT'})</em>` : ''}</li>`
-        ).join('');
+        const { mode, exportVocab } = getExportDatasets();
+        const topItems = exportVocab.slice(0, 30).map((r) => {
+            const st = (mode === 'strike' && r.isExcluded) ? ' style="text-decoration:line-through;opacity:0.55;"' : '';
+            return `<li${st}><strong>${escapeHtml(r.lemma)}</strong>${r.translit ? ` <em>(${escapeHtml(r.translit)})</em>` : ''} [${escapeHtml(r.strongs || r.pos)}] — ${escapeHtml(r.gloss || '—')}${r.corpusCount ? ` <em>(${r.corpusCount}&times; ${isOt ? 'OT' : 'NT'})</em>` : ''}</li>`;
+        }).join('');
         const snippet = `<div style="padding:8px 10px;border-left:3px solid #0f766e;background:rgba(15,118,110,0.06);border-radius:4px;"><strong>📚 ${isOt ? 'WLC' : 'SBLGNT'} Vocabulary Sheet (${escapeHtml(refLabel)}):</strong><ul style="margin:4px 0 0 18px;padding:0;">${topItems}</ul></div>`;
         closeVocabSheetModal();
         if (typeof window.addNoteToPassageClauseNotes === 'function') {
