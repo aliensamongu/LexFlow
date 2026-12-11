@@ -686,18 +686,18 @@
        FEATURE 2: 6-VERSION VERSE DIFF + TSK CROSS-REFERENCES WORKBENCH
        ========================================================================= */
     const COMPARE_VERSIONS = [
-        { slug: 'BSB',  name: 'Berean Standard Bible (PD)',          badge: '#0284c7', helloId: 'BSB' },
-        { slug: 'ULT',  name: 'unfoldingWord Literal Text (CC BY-SA)', badge: '#0d9488', helloId: 'eng_ulb' },
-        { slug: 'MSB',  name: 'Majority Standard Bible (PD)',        badge: '#0369a1', helloId: 'eng_msb' },
-        { slug: 'LSV',  name: 'Literal Standard Version (CC BY-SA)', badge: '#059669', helloId: 'eng_lsv' },
-        { slug: 'FBV',  name: 'Free Bible Version (CC BY-SA)',       badge: '#0f766e', helloId: 'eng_fbv' },
-        { slug: 'NET',  name: 'NET Bible® (Non-Commercial)',         badge: '#d97706', helloId: 'eng_net' },
-        { slug: 'LEB',  name: 'Lexham English Bible (Non-Comm.)',    badge: '#4f46e5', helloId: '' },
-        { slug: 'WEB',  name: 'World English Bible (PD)',            badge: '#10b981', helloId: 'eng_web' },
-        { slug: 'KJV',  name: 'King James Version (PD)',             badge: '#b45309', helloId: 'eng_kjv' },
-        { slug: 'ASV',  name: 'American Standard Version (PD)',      badge: '#7c3aed', helloId: 'eng_asv' },
-        { slug: 'YLT',  name: "Young's Literal Translation (PD)",    badge: '#db2777', helloId: '' },
-        { slug: 'EMTV', name: 'English Majority Text (NT)',          badge: '#6366f1', helloId: '' }
+        { slug: 'BSB',  name: 'Berean Standard Bible (PD)',          badge: '#0284c7', helloIds: ['BSB'],              thiagoId: '' },
+        { slug: 'ULT',  name: 'unfoldingWord Literal Text (CC BY-SA)', badge: '#0d9488', helloIds: ['eng_ult', 'eng_ulb'], thiagoId: '' },
+        { slug: 'MSB',  name: 'Majority Standard Bible (PD)',        badge: '#0369a1', helloIds: ['eng_msb'],          thiagoId: 'en_mbsb' },
+        { slug: 'LSV',  name: 'Literal Standard Version (CC BY-SA)', badge: '#059669', helloIds: ['eng_lsv'],          thiagoId: 'en_lsv' },
+        { slug: 'FBV',  name: 'Free Bible Version (CC BY-SA)',       badge: '#0f766e', helloIds: ['eng_fbv'],          thiagoId: '' },
+        { slug: 'NET',  name: 'NET Bible® (Non-Commercial)',         badge: '#d97706', helloIds: ['eng_net'],          thiagoId: '' },
+        { slug: 'LEB',  name: 'Lexham English Bible (Non-Comm.)',    badge: '#4f46e5', helloIds: [],                   thiagoId: 'en_leb' },
+        { slug: 'WEB',  name: 'World English Bible (PD)',            badge: '#10b981', helloIds: ['eng_webp', 'eng_web'], thiagoId: 'en_web' },
+        { slug: 'KJV',  name: 'King James Version (PD)',             badge: '#b45309', helloIds: ['eng_kjv'],          thiagoId: 'en_kjv' },
+        { slug: 'ASV',  name: 'American Standard Version (PD)',      badge: '#7c3aed', helloIds: ['eng_asv'],          thiagoId: 'en_asv' },
+        { slug: 'YLT',  name: "Young's Literal Translation (PD)",    badge: '#db2777', helloIds: [],                   thiagoId: 'en_ylt' },
+        { slug: 'EMTV', name: 'English Majority Text (NT)',          badge: '#6366f1', helloIds: [],                   thiagoId: '' }
     ];
     const USFM_BOOK_IDS_BY_NUM = [
         '', 'GEN','EXO','LEV','NUM','DEU','JOS','JDG','RUT','1SA','2SA',
@@ -773,24 +773,44 @@
         const meta = COMPARE_VERSIONS.find((v) => v.slug === slug);
         const usfmCode = USFM_BOOK_IDS_BY_NUM[bookNum] || '';
         const fetchHelloChapter = async () => {
-            if (!meta || !meta.helloId || !usfmCode) return null;
+            const ids = (meta && Array.isArray(meta.helloIds)) ? meta.helloIds : [];
+            if (!ids.length || !usfmCode) return null;
+            for (let i = 0; i < ids.length; i++) {
+                try {
+                    const res = await fetch(`https://bible.helloao.org/api/${ids[i]}/${usfmCode}/${chapNum}.simple.json`);
+                    if (!res.ok) continue;
+                    const data = await res.json();
+                    const items = (data && data.chapter && Array.isArray(data.chapter.content)) ? data.chapter.content : [];
+                    const m = new Map();
+                    items.forEach((it) => {
+                        if (it && it.type === 'verse' && it.number && typeof it.text === 'string') {
+                            const txt = it.text.replace(/\s+/g, ' ').trim();
+                            if (txt) m.set(parseInt(it.number, 10), txt);
+                        }
+                    });
+                    if (m.size > 0) return m;
+                } catch (e) {}
+            }
+            return null;
+        };
+        const fetchFull66ChapterFallback = async () => {
             try {
-                const res = await fetch(`https://bible.helloao.org/api/${meta.helloId}/${usfmCode}/${chapNum}.simple.json`);
-                if (!res.ok) return null;
-                const data = await res.json();
-                const items = (data && data.chapter && Array.isArray(data.chapter.content)) ? data.chapter.content : [];
-                const m = new Map();
-                items.forEach((it) => {
-                    if (it && it.type === 'verse' && it.number && typeof it.text === 'string') {
-                        const txt = it.text.replace(/\s+/g, ' ').trim();
-                        if (txt) m.set(parseInt(it.number, 10), txt);
+                if (typeof window.getEnglishFull66BibleVerses === 'function') {
+                    const all66 = await window.getEnglishFull66BibleVerses(slug);
+                    if (Array.isArray(all66) && all66.length > 0) {
+                        const m = new Map();
+                        for (let i = 0; i < all66.length; i++) {
+                            const r = all66[i];
+                            if (r.bookNum === bookNum && r.chapter === chapNum) m.set(r.verse, r.text);
+                        }
+                        if (m.size > 0) return m;
                     }
-                });
-                return m.size > 0 ? m : null;
-            } catch (e) { return null; }
+                }
+            } catch (e) {}
+            return null;
         };
         const fetchBollsChapter = async () => {
-            if (slug === 'ULT' || slug === 'FBV') return null;
+            if (slug === 'ULT' || slug === 'FBV' || slug === 'LEB') return null;
             try {
                 const res = await fetch(`https://bolls.life/get-text/${slug}/${bookNum}/${chapNum}/`);
                 if (!res.ok) return null;
@@ -806,9 +826,15 @@
             } catch (e) { return null; }
         };
 
-        const preferHello = ['ULT', 'MSB', 'LSV', 'FBV'].includes(slug);
-        let m = preferHello ? await fetchHelloChapter() : await fetchBollsChapter();
-        if (!m) m = preferHello ? await fetchBollsChapter() : await fetchHelloChapter();
+        let m = null;
+        if (slug === 'LEB') {
+            m = await fetchFull66ChapterFallback();
+        } else {
+            const preferHello = ['ULT', 'MSB', 'LSV', 'FBV'].includes(slug);
+            m = preferHello ? await fetchHelloChapter() : await fetchBollsChapter();
+            if (!m) m = preferHello ? await fetchBollsChapter() : await fetchHelloChapter();
+            if (!m) m = await fetchFull66ChapterFallback();
+        }
         if (m && m.size > 0) {
             chapVersionCache.set(key, m);
             return m;
