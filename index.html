@@ -96,7 +96,8 @@
                     <option value="ASV">ASV — American Standard Version (Public Domain)</option>
                     <option value="YLT">YLT — Young's Literal Translation (Public Domain)</option>
                     <option value="EMTV">EMTV — English Majority Text NT (+ BSB OT)</option>
-                    <option value="SRGNT">SRGNT / WLC — Original Greek NT &amp; Hebrew OT</option>
+                    <option value="SBLGNT">SBLGNT / WLC — SBL Greek NT (CC BY 4.0) &amp; Hebrew OT</option>
+                    <option value="SRGNT">SRGNT / WLC — Statistical Restoration Greek NT (CC BY 4.0) &amp; Hebrew OT</option>
                 </select>
                 <button type="button" id="lfBiblePickerBtn" onclick="togglePreferredBiblePickerMenu(event)" class="glass-control text-sky-700 dark:text-sky-300" title="Choose Bible version · Drag ⋮⋮ to top to set your Preferred Bible (syncs across devices)">
                     <span id="lfBiblePickerBtnStar" class="text-amber-500 text-[11px] shrink-0" title="Preferred Bible">★</span>
@@ -499,7 +500,7 @@
         <footer class="max-w-5xl xl:max-w-6xl w-full mx-auto mt-4 px-2 text-center text-xs text-gray-400 dark:text-gray-500 flex flex-col sm:flex-row items-center justify-between gap-2 shrink-0">
             <div>LexFlow &bull; Exegetical Thought Flow Workspace</div>
             <div class="flex items-center space-x-3 flex-wrap justify-center">
-                <span>Greek Data: <a href="https://greekcntr.org/" target="_blank" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition underline">SRGNT</a></span>
+                <span>Greek NT: <a href="https://sblgnt.com/" target="_blank" rel="noopener noreferrer" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition underline">SBLGNT (CC BY 4.0)</a> &amp; <a href="https://greekcntr.org/" target="_blank" rel="noopener noreferrer" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition underline">SRGNT (CC BY 4.0)</a></span>
                 <span>&bull;</span>
                 <span id="lfActiveTranslationLicenseNotice">English Text: BSB (Public Domain)</span>
                 <span>&bull;</span>
@@ -1990,20 +1991,21 @@
                         </p>
                     </div>
 
-                    <!-- 8. MorphGNT & SBLGNT -->
+                    <!-- 8. SBL Greek New Testament (SBLGNT) & MorphGNT -->
                     <div class="glass-subpanel p-4 space-y-2 border-l-4 border-purple-600">
                         <div class="flex items-start justify-between gap-2">
                             <div>
-                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">MorphGNT &amp; SBL Greek New Testament (SBLGNT)</h4>
-                                <div class="text-[11px] font-semibold text-purple-600 dark:text-purple-400">James Tauber (CC BY-SA) &amp; SBL / Logos (SBLGNT EULA)</div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">SBL Greek New Testament (SBLGNT) &amp; MorphGNT</h4>
+                                <div class="text-[11px] font-semibold text-purple-600 dark:text-purple-400">Michael W. Holmes / SBL &amp; Logos (CC BY 4.0) &bull; James Tauber MorphGNT (CC BY-SA 3.0)</div>
                             </div>
-                            <div class="flex items-center gap-1 shrink-0">
-                                <a href="https://github.com/morphgnt/sblgnt/blob/master/README.md" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300 font-bold hover:bg-purple-600 hover:text-white transition" title="MorphGNT License Notice">MorphGNT License &nearr;</a>
-                                <a href="https://github.com/Faithlife/SBLGNT/blob/master/LICENSE" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-purple-50 dark:bg-zinc-800 text-purple-800 dark:text-purple-300 font-bold hover:bg-purple-600 hover:text-white transition" title="Faithlife SBLGNT CC BY 4.0 LICENSE">SBLGNT CC BY 4.0 &nearr;</a>
+                            <div class="flex items-center flex-wrap gap-1 shrink-0">
+                                <a href="https://sblgnt.com/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300 font-bold hover:bg-purple-600 hover:text-white transition" title="Official SBLGNT Website">SBLGNT.com &nearr;</a>
+                                <a href="https://github.com/Faithlife/SBLGNT/blob/master/LICENSE" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-purple-600 text-white font-bold hover:bg-purple-700 transition" title="Verify Official Faithlife SBLGNT CC BY 4.0 LICENSE">CC BY 4.0 License &nearr;</a>
+                                <a href="https://github.com/morphgnt/sblgnt/blob/master/README.md" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-purple-50 dark:bg-zinc-800 text-purple-800 dark:text-purple-300 font-bold hover:bg-purple-600 hover:text-white transition" title="MorphGNT Parsing License">MorphGNT &nearr;</a>
                             </div>
                         </div>
                         <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
-                            Provides Greek New Testament morphological parsing and lemmatization (CC BY-SA) paired with the SBLGNT (&copy; 2010 Society of Biblical Literature &amp; Logos Bible Software, freely distributable under the SBLGNT EULA).
+                            Scripture quotations marked <strong>SBLGNT</strong> are from <em>The Greek New Testament: SBL Edition</em>, edited by Michael W. Holmes (&copy; 2010 Society of Biblical Literature and Logos Bible Software), officially licensed under the <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" class="underline text-purple-700 dark:text-purple-300 font-semibold">Creative Commons Attribution 4.0 International License (CC BY 4.0) &nearr;</a>. Paired with <strong>MorphGNT</strong> morphological parsing and lemmatization (CC BY-SA 3.0).
                         </p>
                     </div>
 
@@ -2307,7 +2309,7 @@
     <!-- SCRIPT ENGINE -->
 
     <!-- MODULAR LEXFLOW CORE & FEATURE SCRIPTS -->
-    <script src="./js/lexflow-core.js?v=1"></script>
+    <script src="./js/lexflow-core.js?v=2"></script>
     <script src="./js/lexflow-search-analytics.js?v=1"></script>
     <script src="./js/lexflow-flowchart-studio.js?v=1"></script>
     <script src="./js/lexflow-lxx-lsj.js?v=1"></script>
