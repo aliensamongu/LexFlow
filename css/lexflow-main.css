@@ -411,7 +411,7 @@
 
         /* Upper sibling sharing a downward arrow with sibling below: omit duplicate ▼ */
         body:not(.hide-text-flow) #flowEditor .attach-down.attach-has-next::before {
-            bottom: -1px;
+            bottom: var(--attach-bottom, -1px);
             background-image: repeating-linear-gradient(to bottom, #9ca3af 0 5px, transparent 5px 8px);
             background-position: center top;
             background-size: 2px 100%;
