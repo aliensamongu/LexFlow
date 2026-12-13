@@ -5,7 +5,7 @@
  * Google Fonts) so LexFlow launches and runs 100% offline.
  * ============================================================================ */
 
-const SHELL_CACHE = 'lexflow-shell-v9';
+const SHELL_CACHE = 'lexflow-shell-v10';
 const RUNTIME_CACHE = 'lexflow-runtime-v1';
 
 const APP_SHELL_URLS = [
@@ -14,8 +14,8 @@ const APP_SHELL_URLS = [
     './beta.html',
     './manifest.json',
     './lexflow-icon.png',
-    './css/lexflow-main.css?v=1',
-    './js/lexflow-core.js?v=2',
+    './css/lexflow-main.css?v=2',
+    './js/lexflow-core.js?v=3',
     './js/lexflow-search-analytics.js?v=1',
     './js/lexflow-flowchart-studio.js?v=1',
     './js/lexflow-lxx-lsj.js?v=1',
