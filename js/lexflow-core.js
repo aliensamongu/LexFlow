@@ -9413,7 +9413,7 @@ function showContextMenu(x, y) {
                 const verseNum = block.dataset.verseNum ? `<span style="font-size: 11px; font-weight: bold; color: #d97706; background: #fef3c7; padding: 2px 5px; border-radius: 4px; margin-right: 6px;">v${block.dataset.verseNum}</span>` : '';
 
                 let borderLeftStyle = '';
-                if ((marginLeftRem > 0 || isAttachedDown) && !isParallel) {
+                if (isAttachedDown || (marginLeftRem > 0 && !isParallel)) {
                     const styleType = isAttachedDown ? 'dashed' : 'solid';
                     borderLeftStyle = `border-left: 2.5px ${styleType} #9ca3af; padding-left: 1rem;`;
                 }
@@ -9783,10 +9783,11 @@ function showContextMenu(x, y) {
                     level = val >= 1 ? Math.round(val / 1.5) : 1;
                 }
                 const isEllipsis = /^(\.+|\^|…)/.test(text);
-                const hasLine = level > 0 && !isEllipsis && (!block.classList.contains('parallel-indent') || block.classList.contains('parallel-align-custom'));
+                const isAttachDownBlock = block.classList.contains('attach-down');
+                const hasLine = isAttachDownBlock || (level > 0 && !isEllipsis && (!block.classList.contains('parallel-indent') || block.classList.contains('parallel-align-custom')));
                 const rect = block.getBoundingClientRect();
                 const visualLeft = getLineVisualLeft(block, hasLine);
-                const isParallelOnly = level === 0 && (
+                const isParallelOnly = level === 0 && !isAttachDownBlock && (
                     block.classList.contains('parallel-indent') ||
                     block.classList.contains('parallel-align-custom') ||
                     block.dataset.parallelAlign === 'true' ||
@@ -9890,12 +9891,14 @@ function showContextMenu(x, y) {
                                 targetBelowIdx = p;
                                 break;
                             }
-                            if (
-                                nextAttachSibIdx === -1 &&
-                                Math.abs(pm.effectiveLeft - lineX) <= 6 &&
-                                pm.block.classList.contains('attach-down')
-                            ) {
-                                nextAttachSibIdx = p;
+                            if (Math.abs(pm.effectiveLeft - lineX) <= 6) {
+                                if (pm.block.classList.contains('attach-down')) {
+                                    if (nextAttachSibIdx === -1) nextAttachSibIdx = p;
+                                    break;
+                                } else {
+                                    targetBelowIdx = p;
+                                    break;
+                                }
                             }
                         }
 
@@ -9904,8 +9907,10 @@ function showContextMenu(x, y) {
                             const qm = blockMeta[q];
                             if (!isSameChapter(qm.block, block)) break;
                             if (qm.effectiveLeft < lineX - 6) break;
-                            if (Math.abs(qm.effectiveLeft - lineX) <= 6 && qm.block.classList.contains('attach-down')) {
-                                hasPrevAttachSib = true;
+                            if (Math.abs(qm.effectiveLeft - lineX) <= 6) {
+                                if (qm.block.classList.contains('attach-down')) {
+                                    hasPrevAttachSib = true;
+                                }
                                 break;
                             }
                         }
@@ -9914,7 +9919,13 @@ function showContextMenu(x, y) {
                         block.classList.toggle('attach-has-next', nextAttachSibIdx !== -1);
 
                         if (nextAttachSibIdx !== -1) {
-                            block.style.setProperty('--attach-bottom', '-1px');
+                            if (nextAttachSibIdx > index + 1) {
+                                const nextRect = blockMeta[nextAttachSibIdx].rect;
+                                const bottomOffsetPx = (rect.bottom - nextRect.top) - 2;
+                                block.style.setProperty('--attach-bottom', `${Math.min(-1, bottomOffsetPx)}px`);
+                            } else {
+                                block.style.setProperty('--attach-bottom', '-1px');
+                            }
                         } else if (targetBelowIdx !== -1) {
                             const pRect = blockMeta[targetBelowIdx].rect;
                             const bottomOffsetPx = (rect.bottom - pRect.top) - 4;
