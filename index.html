@@ -164,6 +164,14 @@
                         <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">In-App</span>
                     </button>
 
+                    <button type="button" id="lfBetaRecipesSidebarBtn" onclick="openBetaSyntaxRecipesModal(event)" class="glass-control w-full text-amber-800 dark:text-amber-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between cursor-pointer" title="Open 44 1-Click Greek &amp; Hebrew Syntax Recipes (Layperson Essentials + Advanced Exegesis)">
+                        <span class="flex items-center space-x-2.5">
+                            <i class="fa-solid fa-wand-magic-sparkles text-amber-500 w-4 text-center"></i>
+                            <span>Syntax Recipes (OT/NT)</span>
+                        </span>
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">44</span>
+                    </button>
+
                     <button type="button" onclick="openVisualAnalyticsStudioFromCurrentSearch(false)" class="glass-control w-full text-teal-700 dark:text-teal-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between" title="Compare &amp; Visualize Search Findings (Bar Charts, Pie/Donut, Chapter Trends, Heatmaps &amp; Tables)">
                         <span class="flex items-center space-x-2.5">
                             <i class="fa-solid fa-chart-pie text-teal-500 w-4 text-center"></i>
@@ -990,6 +998,11 @@
                         <span>Original Language Search (Greek SRGNT &amp; Hebrew WLC)</span>
                         <span class="px-1.5 py-0.5 rounded bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 text-[10px] font-semibold">+ Grammar Chains</span>
                     </button>
+                    <button type="button" id="lfBetaRecipesModeBarBtn" onclick="openBetaSyntaxRecipesModal(event)" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs shadow-sm transition cursor-pointer inline-flex items-center space-x-1.5 shrink-0" title="Browse 44 1-Click Greek &amp; Hebrew Syntax Recipes (Layperson Essentials + Advanced Exegesis)">
+                        <i class="fa-solid fa-wand-magic-sparkles text-xs"></i>
+                        <span>Syntax Recipes</span>
+                        <span class="px-1.5 py-0.5 rounded-full bg-white/25 text-[10px] font-extrabold">44</span>
+                    </button>
                 </div>
                 <div id="searchLangModeSubHint" class="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
                     <i class="fa-solid fa-link mr-1"></i>English Search Mode: Search English words/schema or link them directly to Greek &amp; Hebrew grammar chains
@@ -1364,27 +1377,10 @@
                                 <span class="text-[11px] text-gray-500 dark:text-gray-400">Drop elements &bull; Click any <strong>link pill</strong> between blocks for Adjacent / Same Root / Agreement</span>
                             </div>
                             <div class="flex items-center flex-wrap gap-1.5 text-[11px] relative">
-                                <div class="relative">
-                                    <button type="button" id="lfBetaRecipesBtn" onclick="toggleBetaSyntaxRecipesMenu(event)" class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/90 hover:bg-amber-500 hover:text-white text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 font-bold cursor-pointer flex items-center space-x-1 shadow-xs" title="Load built-in Greek &amp; Hebrew syntax recipes (Infinitive Absolute, Construct Chain, Genitive Absolute, Granville Sharp...)">
-                                        <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i>
-                                        <span>Syntax Recipes &#9662;</span>
-                                    </button>
-                                    <div id="lfBetaRecipesPopover" onclick="event.stopPropagation()" class="hidden absolute right-0 mt-1.5 w-[360px] sm:w-[460px] max-w-[92vw] z-[540] p-3 rounded-2xl bg-white dark:bg-zinc-900 border-2 border-amber-400 dark:border-amber-600 shadow-2xl space-y-2 text-left">
-                                        <div class="px-1.5 pb-1.5 border-b border-gray-200 dark:border-zinc-700 flex items-center justify-between gap-2">
-                                            <span class="font-extrabold text-xs text-amber-900 dark:text-amber-300"><i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i>Syntax Recipes (1-Click Load &amp; Run)</span>
-                                            <button type="button" onclick="closeBetaSyntaxRecipesMenu()" class="text-gray-400 hover:text-red-500 font-bold text-sm px-1 cursor-pointer">&times;</button>
-                                        </div>
-                                        <div class="flex flex-wrap items-center justify-between gap-1.5 px-0.5">
-                                            <div id="lfBetaRecipesSectionTabs" class="flex items-center flex-wrap gap-1"></div>
-                                        </div>
-                                        <div class="relative px-0.5">
-                                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2 text-gray-400 text-[10px]"></i>
-                                            <input type="text" id="lfBetaRecipesFilterInput" oninput="setBetaRecipesSearchFilter(this.value)" placeholder="Filter recipes (e.g. Colwell, Periphrastic, Weqatal, Sharp, Jussive)..." class="select-text w-full pl-7 pr-6 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 text-[11px] text-gray-800 dark:text-gray-100 outline-none focus:border-amber-500">
-                                            <button type="button" onclick="const i=document.getElementById('lfBetaRecipesFilterInput'); if(i){ i.value=''; setBetaRecipesSearchFilter(''); i.focus(); }" class="absolute right-2.5 top-1 text-gray-400 hover:text-red-500 text-xs font-bold cursor-pointer">&times;</button>
-                                        </div>
-                                        <div id="lfBetaRecipesList" class="space-y-2 max-h-[420px] overflow-y-auto custom-scrollbar pr-0.5"></div>
-                                    </div>
-                                </div>
+                                <button type="button" id="lfBetaRecipesBtn" onclick="openBetaSyntaxRecipesModal(event)" class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/90 hover:bg-amber-500 hover:text-white text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 font-bold cursor-pointer flex items-center space-x-1 shadow-xs" title="Browse 44 1-Click Greek &amp; Hebrew Syntax Recipes (Layperson Essentials + Advanced Exegesis)">
+                                    <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i>
+                                    <span>Syntax Recipes (44) &#9662;</span>
+                                </button>
                                 <button type="button" onclick="openBetaSaveTemplateComposer()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer flex items-center space-x-1 shadow-xs" title="Save this entire search (Drag-and-Drop canvas, connectors, scope &amp; query) as a reusable Template">
                                     <i class="fa-solid fa-bookmark text-[10px]"></i>
                                     <span>Save Template</span>
@@ -1484,6 +1480,10 @@
                             <i class="fa-solid fa-bookmark text-[10px]"></i>
                             <span id="savedTemplatesTabLabel">Saved Templates (0)</span>
                         </button>
+                        <button type="button" id="lfBetaQuickSaveTplTabBtn" onclick="openBetaSaveTemplateComposer()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-2xs transition cursor-pointer inline-flex items-center space-x-1" title="Save current search as a reusable Template">
+                            <i class="fa-solid fa-plus text-[9px]"></i>
+                            <span>Save</span>
+                        </button>
                         <button type="button" id="grammarSearchTabBtn_history" onclick="switchGrammarSearchTab('history')" class="px-3 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300 hover:bg-indigo-50 dark:hover:bg-zinc-700 font-bold text-[11px] border border-gray-300/80 dark:border-zinc-700 transition cursor-pointer flex items-center space-x-1.5">
                             <i class="fa-solid fa-clock-rotate-left text-[10px] text-indigo-500"></i>
                             <span id="lastFiveSearchesTabLabel">Last 5 Searches (0)</span>
@@ -1511,6 +1511,43 @@
             <!-- Tab 3: User-Saved Search Templates Container (BETA) -->
             <div id="grammarSavedTemplatesContainer" class="hidden flex-1 p-5 overflow-y-auto custom-scrollbar space-y-3 bg-gray-50/60 dark:bg-zinc-900/60">
             </div>
+        </div>
+    </div>
+
+    <!-- RESPONSIVE SYNTAX RECIPES MODAL / MOBILE & TABLET BOTTOM-SHEET (Works on Phone, Tablet & Desktop!) -->
+    <div id="lfBetaRecipesModal" class="hidden fixed inset-0 z-[650] bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this) closeBetaSyntaxRecipesMenu();">
+        <div class="glass-panel w-full sm:max-w-2xl max-h-[92vh] sm:max-h-[86vh] flex flex-col rounded-t-3xl sm:rounded-2xl border-2 border-amber-400 dark:border-amber-600 shadow-2xl overflow-hidden bg-white dark:bg-zinc-900">
+            <!-- Mobile drag handle bar -->
+            <div class="sm:hidden pt-2 pb-0.5 flex justify-center bg-gradient-to-r from-amber-50 via-white to-emerald-50 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-800 shrink-0">
+                <div class="w-10 h-1 rounded-full bg-amber-300 dark:bg-zinc-600"></div>
+            </div>
+            <!-- Modal Header -->
+            <div class="px-4 sm:px-5 py-3 bg-gradient-to-r from-amber-50/95 via-white/95 to-emerald-50/90 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-800 border-b border-amber-200 dark:border-zinc-700 flex items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center space-x-2.5 min-w-0">
+                    <div class="bg-amber-500 text-white p-2 rounded-xl shadow-xs shrink-0">
+                        <i class="fa-solid fa-wand-magic-sparkles text-sm"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h4 class="font-extrabold text-sm sm:text-base text-gray-900 dark:text-white truncate">Greek &amp; Hebrew Syntax Recipes</h4>
+                        <p class="text-[11px] text-gray-600 dark:text-gray-300 truncate">Tap any recipe to load into Search &bull; Tap <strong>Run &rarr;</strong> for instant hits</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeBetaSyntaxRecipesMenu()" class="w-9 h-9 rounded-xl bg-gray-100 dark:bg-zinc-800 hover:bg-red-500 hover:text-white text-gray-600 dark:text-gray-300 font-bold text-lg flex items-center justify-center shrink-0 cursor-pointer transition" title="Close Recipes (Esc)">&times;</button>
+            </div>
+            <!-- Sticky Filter Bar: Section Tabs + Testament Filter + Live Search -->
+            <div class="px-4 sm:px-5 py-2.5 bg-white/95 dark:bg-zinc-900/95 border-b border-gray-200/80 dark:border-zinc-800 space-y-2 shrink-0">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                    <div id="lfBetaRecipesSectionTabs" class="flex items-center flex-wrap gap-1.5"></div>
+                    <div id="lfBetaRecipesLangTabs" class="flex items-center gap-1"></div>
+                </div>
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-gray-400 text-xs"></i>
+                    <input type="text" id="lfBetaRecipesFilterInput" oninput="setBetaRecipesSearchFilter(this.value)" placeholder="Filter 44 recipes (e.g. Keep On, Colwell, Periphrastic, Weqatal, Hiphil, Sharp)..." class="select-text w-full pl-8 pr-8 py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 text-xs text-gray-900 dark:text-white outline-none focus:border-amber-500">
+                    <button type="button" onclick="const i=document.getElementById('lfBetaRecipesFilterInput'); if(i){ i.value=''; setBetaRecipesSearchFilter(''); i.focus(); }" class="absolute right-2.5 top-1.5 w-6 h-6 flex items-center justify-center text-gray-400 hover:text-red-500 text-sm font-bold cursor-pointer">&times;</button>
+                </div>
+            </div>
+            <!-- Touch-Scrollable Recipes List -->
+            <div id="lfBetaRecipesList" class="flex-1 p-3.5 sm:p-4 space-y-3 overflow-y-auto custom-scrollbar bg-gray-50/75 dark:bg-zinc-950/60" style="-webkit-overflow-scrolling: touch;"></div>
         </div>
     </div>
 
@@ -1602,6 +1639,10 @@
                 <button type="button" id="lfBetaQuickBarPinBtn" onclick="pinAndPrepNextBookSearch()" class="px-3 py-1.5 rounded-xl bg-amber-100 dark:bg-amber-950/80 hover:bg-amber-500 hover:text-white text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 font-bold text-xs transition cursor-pointer flex items-center space-x-1.5 shrink-0" title="Pin current hits and jump cursor to the Book/Ch box so you can type a 2nd book immediately">
                     <i class="fa-solid fa-thumbtack text-[10px]"></i>
                     <span>Pin &amp; Next Book</span>
+                </button>
+                <button type="button" id="lfBetaRecipesResultsBtn" onclick="openBetaSyntaxRecipesModal(event)" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-xs transition cursor-pointer inline-flex items-center space-x-1.5 shrink-0" title="Browse 44 Greek &amp; Hebrew Syntax Recipes">
+                    <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i>
+                    <span>Recipes</span>
                 </button>
             </div>
 
@@ -4388,30 +4429,39 @@
         ];
 
         let activeBetaRecipesSectionFilter = 'all';
+        let activeBetaRecipesLangFilter = 'all';
         let activeBetaRecipesSearchText = '';
 
         function renderBetaRecipeCardHtml(r) {
             return `
-                <div class="p-2 rounded-xl bg-gray-50 dark:bg-zinc-800/90 hover:bg-amber-50 dark:hover:bg-zinc-700/90 border border-gray-200 dark:border-zinc-700 transition flex items-start justify-between gap-2">
+                <div class="p-2.5 sm:p-3 rounded-xl bg-white dark:bg-zinc-800/95 hover:bg-amber-50/90 dark:hover:bg-zinc-700/90 border border-gray-200 dark:border-zinc-700 shadow-2xs transition flex items-start justify-between gap-2.5">
                     <div class="min-w-0 flex-1 cursor-pointer" onclick="loadBetaSyntaxRecipeById('${r.id}', false)">
                         <div class="flex items-center gap-1.5 flex-wrap">
-                            <span class="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold ${r.scope === 'ot' ? 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300'}">${r.badge}</span>
-                            <strong class="text-[11.5px] text-gray-900 dark:text-white">${escapeHtmlText(r.name)}</strong>
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold ${r.scope === 'ot' ? 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300'}">${r.badge}</span>
+                            <strong class="text-xs text-gray-900 dark:text-white leading-snug">${escapeHtmlText(r.name)}</strong>
                         </div>
-                        <div class="text-[10.5px] text-gray-500 dark:text-gray-400 mt-0.5 leading-snug">${escapeHtmlText(r.desc)}</div>
+                        <div class="text-[11px] text-gray-600 dark:text-gray-300 mt-1 leading-snug">${escapeHtmlText(r.desc)}</div>
                     </div>
-                    <button type="button" onclick="loadBetaSyntaxRecipeById('${r.id}', true)" class="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] shrink-0 cursor-pointer" title="Load &amp; Run immediately">Run &rarr;</button>
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="loadBetaSyntaxRecipeById('${r.id}', false)" class="px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-zinc-900 hover:bg-amber-500 hover:text-white text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-zinc-600 font-bold text-[11px] cursor-pointer transition" title="Load into Search so you can add a Book/Ch filter or tweak it">Load</button>
+                        <button type="button" onclick="loadBetaSyntaxRecipeById('${r.id}', true)" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shadow-xs cursor-pointer transition" title="Load &amp; Run immediately">Run &rarr;</button>
+                    </div>
                 </div>
             `;
         }
 
         function renderBetaSyntaxRecipesPopoverContent() {
             const tabsEl = document.getElementById('lfBetaRecipesSectionTabs');
+            const langEl = document.getElementById('lfBetaRecipesLangTabs');
             const listEl = document.getElementById('lfBetaRecipesList');
             if (!listEl) return;
 
             const qFilter = activeBetaRecipesSearchText.trim().toLowerCase();
-            const matchesFilter = (r) => !qFilter || `${r.name} ${r.desc} ${r.badge}`.toLowerCase().includes(qFilter);
+            const matchesFilter = (r) => {
+                if (activeBetaRecipesLangFilter !== 'all' && r.scope !== activeBetaRecipesLangFilter) return false;
+                if (!qFilter) return true;
+                return `${r.name} ${r.desc} ${r.badge}`.toLowerCase().includes(qFilter);
+            };
 
             const allLay = BETA_SYNTAX_RECIPES.filter(r => r.section === 'layperson');
             const allAdv = BETA_SYNTAX_RECIPES.filter(r => r.section !== 'layperson');
@@ -4421,12 +4471,24 @@
             if (tabsEl) {
                 const tabs = [
                     { key: 'all',       label: `All (${BETA_SYNTAX_RECIPES.length})`,        activeCls: 'bg-amber-500 text-white border-amber-500' },
-                    { key: 'layperson', label: `Layperson Essentials (${allLay.length})`,     activeCls: 'bg-emerald-600 text-white border-emerald-600' },
-                    { key: 'advanced',  label: `Advanced Syntax (${allAdv.length})`,          activeCls: 'bg-indigo-600 text-white border-indigo-600' }
+                    { key: 'layperson', label: `Layperson (${allLay.length})`,                activeCls: 'bg-emerald-600 text-white border-emerald-600' },
+                    { key: 'advanced',  label: `Advanced (${allAdv.length})`,                 activeCls: 'bg-indigo-600 text-white border-indigo-600' }
                 ];
                 tabsEl.innerHTML = tabs.map(t => {
                     const isAct = activeBetaRecipesSectionFilter === t.key;
-                    return `<button type="button" onclick="setBetaRecipesSectionFilter('${t.key}')" class="px-2.5 py-1 rounded-full text-[10.5px] font-bold border transition cursor-pointer ${isAct ? t.activeCls + ' shadow-2xs' : 'bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-zinc-700 hover:border-amber-400'}">${t.label}</button>`;
+                    return `<button type="button" onclick="setBetaRecipesSectionFilter('${t.key}')" class="px-3 py-1.5 rounded-full text-[11px] font-bold border transition cursor-pointer ${isAct ? t.activeCls + ' shadow-2xs' : 'bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-zinc-700 hover:border-amber-400'}">${t.label}</button>`;
+                }).join('');
+            }
+
+            if (langEl) {
+                const lTabs = [
+                    { key: 'all', label: 'OT + NT', activeCls: 'bg-gray-800 dark:bg-zinc-200 text-white dark:text-zinc-900 border-gray-800' },
+                    { key: 'nt',  label: 'Greek NT', activeCls: 'bg-indigo-600 text-white border-indigo-600' },
+                    { key: 'ot',  label: 'Hebrew OT', activeCls: 'bg-teal-600 text-white border-teal-600' }
+                ];
+                langEl.innerHTML = lTabs.map(t => {
+                    const isAct = activeBetaRecipesLangFilter === t.key;
+                    return `<button type="button" onclick="setBetaRecipesLangFilter('${t.key}')" class="px-2.5 py-1 rounded-lg text-[10.5px] font-bold border transition cursor-pointer ${isAct ? t.activeCls : 'bg-white dark:bg-zinc-800 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-zinc-700 hover:border-indigo-400'}">${t.label}</button>`;
                 }).join('');
             }
 
@@ -4436,19 +4498,19 @@
                 const layNt = layRecipes.filter(r => r.scope === 'nt');
                 const layOt = layRecipes.filter(r => r.scope === 'ot');
                 sectionsHtml.push(`
-                    <div class="space-y-1.5">
-                        <div class="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between">
+                    <div class="space-y-2">
+                        <div class="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between">
                             <div>
-                                <div class="font-extrabold text-[11px] text-emerald-900 dark:text-emerald-200 flex items-center space-x-1.5">
+                                <div class="font-extrabold text-xs text-emerald-900 dark:text-emerald-200 flex items-center space-x-1.5">
                                     <i class="fa-solid fa-lightbulb text-emerald-600 dark:text-emerald-400"></i>
                                     <span>Layperson Essentials &mdash; Plain-English Study</span>
                                 </div>
-                                <div class="text-[10px] text-emerald-700 dark:text-emerald-300">Everyday questions answered directly from Greek &amp; Hebrew</div>
+                                <div class="text-[10.5px] text-emerald-700 dark:text-emerald-300">Everyday questions answered directly from Greek &amp; Hebrew</div>
                             </div>
-                            <span class="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9.5px] font-bold">${layRecipes.length}</span>
+                            <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">${layRecipes.length}</span>
                         </div>
-                        ${layNt.length ? `<div class="px-1 pt-0.5 text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">New Testament (Greek &middot; ${layNt.length})</div><div class="space-y-1">${layNt.map(renderBetaRecipeCardHtml).join('')}</div>` : ''}
-                        ${layOt.length ? `<div class="px-1 pt-1.5 text-[10px] font-extrabold uppercase tracking-wider text-teal-700 dark:text-teal-300">Old Testament (Hebrew &middot; ${layOt.length})</div><div class="space-y-1">${layOt.map(renderBetaRecipeCardHtml).join('')}</div>` : ''}
+                        ${layNt.length ? `<div class="px-1 pt-0.5 text-[10.5px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">New Testament (Greek &middot; ${layNt.length})</div><div class="space-y-1.5">${layNt.map(renderBetaRecipeCardHtml).join('')}</div>` : ''}
+                        ${layOt.length ? `<div class="px-1 pt-1.5 text-[10.5px] font-extrabold uppercase tracking-wider text-teal-700 dark:text-teal-300">Old Testament (Hebrew &middot; ${layOt.length})</div><div class="space-y-1.5">${layOt.map(renderBetaRecipeCardHtml).join('')}</div>` : ''}
                     </div>
                 `);
             }
@@ -4457,26 +4519,26 @@
                 const advNt = advRecipes.filter(r => r.scope === 'nt');
                 const advOt = advRecipes.filter(r => r.scope === 'ot');
                 sectionsHtml.push(`
-                    <div class="space-y-1.5 ${sectionsHtml.length > 0 ? 'pt-2 border-t-2 border-dashed border-gray-200 dark:border-zinc-700' : ''}">
-                        <div class="px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 flex items-center justify-between">
+                    <div class="space-y-2 ${sectionsHtml.length > 0 ? 'pt-3 border-t-2 border-dashed border-gray-200 dark:border-zinc-700' : ''}">
+                        <div class="px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 flex items-center justify-between">
                             <div>
-                                <div class="font-extrabold text-[11px] text-indigo-900 dark:text-indigo-200 flex items-center space-x-1.5">
+                                <div class="font-extrabold text-xs text-indigo-900 dark:text-indigo-200 flex items-center space-x-1.5">
                                     <i class="fa-solid fa-scroll text-indigo-600 dark:text-indigo-400"></i>
                                     <span>Advanced Exegetical Syntax</span>
                                 </div>
-                                <div class="text-[10px] text-indigo-700 dark:text-indigo-300">Multi-word constructions, discourse shifts, wordplay &amp; rare forms</div>
+                                <div class="text-[10.5px] text-indigo-700 dark:text-indigo-300">Multi-word constructions, discourse shifts, wordplay &amp; rare forms</div>
                             </div>
-                            <span class="px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[9.5px] font-bold">${advRecipes.length}</span>
+                            <span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">${advRecipes.length}</span>
                         </div>
-                        ${advNt.length ? `<div class="px-1 pt-0.5 text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">New Testament (Greek &middot; ${advNt.length})</div><div class="space-y-1">${advNt.map(renderBetaRecipeCardHtml).join('')}</div>` : ''}
-                        ${advOt.length ? `<div class="px-1 pt-1.5 text-[10px] font-extrabold uppercase tracking-wider text-teal-700 dark:text-teal-300">Old Testament (Hebrew &middot; ${advOt.length})</div><div class="space-y-1">${advOt.map(renderBetaRecipeCardHtml).join('')}</div>` : ''}
+                        ${advNt.length ? `<div class="px-1 pt-0.5 text-[10.5px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">New Testament (Greek &middot; ${advNt.length})</div><div class="space-y-1.5">${advNt.map(renderBetaRecipeCardHtml).join('')}</div>` : ''}
+                        ${advOt.length ? `<div class="px-1 pt-1.5 text-[10.5px] font-extrabold uppercase tracking-wider text-teal-700 dark:text-teal-300">Old Testament (Hebrew &middot; ${advOt.length})</div><div class="space-y-1.5">${advOt.map(renderBetaRecipeCardHtml).join('')}</div>` : ''}
                     </div>
                 `);
             }
 
             listEl.innerHTML = sectionsHtml.length > 0
                 ? sectionsHtml.join('')
-                : `<div class="p-4 text-center text-[11px] text-gray-500 dark:text-gray-400 italic">No recipes match "${escapeHtmlText(activeBetaRecipesSearchText)}".</div>`;
+                : `<div class="p-6 text-center text-xs text-gray-500 dark:text-gray-400 italic">No recipes match "${escapeHtmlText(activeBetaRecipesSearchText)}".</div>`;
         }
 
         window.setBetaRecipesSearchFilter = function setBetaRecipesSearchFilter(val) {
@@ -4489,39 +4551,84 @@
             renderBetaSyntaxRecipesPopoverContent();
         };
 
+        window.setBetaRecipesLangFilter = function setBetaRecipesLangFilter(langKey) {
+            activeBetaRecipesLangFilter = langKey || 'all';
+            renderBetaSyntaxRecipesPopoverContent();
+        };
+
+        window.openBetaSyntaxRecipesModal = function openBetaSyntaxRecipesModal(ev) {
+            if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+            const modal = document.getElementById('lfBetaRecipesModal');
+            if (!modal) return;
+            if (modal.parentElement !== document.body) document.body.appendChild(modal);
+            modal.style.setProperty('z-index', '2147483610', 'important');
+            renderBetaSyntaxRecipesPopoverContent();
+            modal.classList.remove('hidden');
+        };
+
         window.toggleBetaSyntaxRecipesMenu = function toggleBetaSyntaxRecipesMenu(ev) {
             if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-            const pop = document.getElementById('lfBetaRecipesPopover');
-            if (!pop) return;
-            if (!pop.classList.contains('hidden')) {
-                pop.classList.add('hidden');
+            const modal = document.getElementById('lfBetaRecipesModal');
+            if (!modal) return;
+            if (!modal.classList.contains('hidden')) {
+                modal.classList.add('hidden');
                 return;
             }
-            renderBetaSyntaxRecipesPopoverContent();
-            pop.classList.remove('hidden');
+            window.openBetaSyntaxRecipesModal(ev);
         };
 
         window.closeBetaSyntaxRecipesMenu = function closeBetaSyntaxRecipesMenu() {
-            const pop = document.getElementById('lfBetaRecipesPopover');
-            if (pop) pop.classList.add('hidden');
+            const modal = document.getElementById('lfBetaRecipesModal');
+            if (modal) modal.classList.add('hidden');
         };
 
         window.loadBetaSyntaxRecipeById = function loadBetaSyntaxRecipeById(recipeId, runImmediately = false) {
             const r = BETA_SYNTAX_RECIPES.find(x => x.id === recipeId);
             if (!r) return;
             closeBetaSyntaxRecipesMenu();
-            toggleDragDropWorkspaceVisibility(true);
+
+            // Close sidebar on tablet/phone if open
+            const sb = document.getElementById('toolsSidebar');
+            if (sb && !sb.classList.contains('sidebar-collapsed') && window.innerWidth < 1024 && typeof toggleToolsSidebar === 'function') {
+                toggleToolsSidebar();
+            }
+
+            // Ensure Search Studio modal is open when loading (not running) so user sees query & can optionally pick a Book/Ch
+            const searchModal = document.getElementById('grammarSearchModal');
+            if (!runImmediately && searchModal && searchModal.classList.contains('hidden')) {
+                if (typeof openGrammarSearchModal === 'function') openGrammarSearchModal();
+                else searchModal.classList.remove('hidden');
+            }
+            // Hide results popup if user chose "Load" from inside results popup so they can edit book/query
+            if (!runImmediately) {
+                const resPop = document.getElementById('grammarResultsPopupModal');
+                if (resPop) resPop.classList.add('hidden');
+            }
+
+            // Only force-open the Drag-and-Drop canvas on desktop screens (>= 1024px) so phone/tablet stays clean & usable
+            if (window.innerWidth >= 1024 && typeof toggleDragDropWorkspaceVisibility === 'function') {
+                toggleDragDropWorkspaceVisibility(true);
+            }
+
             loadDragDropPreset(r.nodes, r.scope, r.langMode);
+
             if (runImmediately) {
                 executeGrammarMorphSearch(true);
+            } else {
+                switchGrammarSearchTab('current');
+                const bcIn = document.getElementById('grammarBookChapFilterInput');
+                if (bcIn) {
+                    bcIn.classList.add('ring-2', 'ring-amber-400');
+                    setTimeout(() => bcIn.classList.remove('ring-2', 'ring-amber-400'), 1800);
+                }
             }
         };
 
-        document.addEventListener('click', (e) => {
-            const pop = document.getElementById('lfBetaRecipesPopover');
-            if (pop && !pop.classList.contains('hidden')) {
-                if (!e.target.closest('#lfBetaRecipesPopover') && !e.target.closest('#lfBetaRecipesBtn')) {
-                    pop.classList.add('hidden');
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('lfBetaRecipesModal');
+                if (modal && !modal.classList.contains('hidden')) {
+                    closeBetaSyntaxRecipesMenu();
                 }
             }
         });
@@ -5021,6 +5128,8 @@
             const connPop = document.getElementById('lfBetaConnectorModal');
             const tplBar = document.getElementById('lfBetaSaveTemplateBar');
             const resPop = document.getElementById('grammarResultsPopupModal');
+            const recPop = document.getElementById('lfBetaRecipesModal');
+            if (recPop && !recPop.classList.contains('hidden')) return;
             if (subPop && !subPop.classList.contains('hidden')) return;
             if (connPop && !connPop.classList.contains('hidden')) return;
             if (tplBar && !tplBar.classList.contains('hidden')) return;
@@ -6118,7 +6227,7 @@
     <script src="./js/lexflow-phase2-dock.js?v=6"></script>
     <script src="./js/lexflow-phase3-exegesis.js"></script>
     <script src="./js/lexflow-phase4-export.js?v=2"></script>
-    <script src="./js/lexflow-tablet-mode.js?v=13"></script>
+    <script src="./js/lexflow-tablet-mode.js?v=14"></script>
     <script src="./js/lexflow-fix.js"></script>
     <script src="./js/lexflow-church-fathers.js?v=3"></script>
     <script src="./js/lexflow-bible-maps.js?v=3"></script>
@@ -6127,5 +6236,171 @@
     <script src="./js/lexflow-luther-insights.js?v=4"></script>
     <script src="./js/lexflow-textual-criticism.js?v=2"></script>
     <script src="./js/lexflow-vocab-sheet.js?v=2"></script>
+    <!-- =========================================================================
+         LEXFLOW BETA: TABLET & PHONE RESPONSIVE SYNTAX RECIPES BRIDGE
+         (Runs AFTER lexflow-tablet-mode.js so Recipes work on iPad, Android & Phone!)
+         ========================================================================= -->
+    <style id="lfBetaResponsiveRecipesCss">
+        /* Keep Syntax Recipes buttons always visible on Tablet & Phone even if tablet-mode hides Drag-and-Drop */
+        #lfBetaRecipesModeBarBtn,
+        #lfBetaRecipesResultsBtn {
+            display: inline-flex !important;
+        }
+        #lfBetaRecipesSidebarBtn {
+            display: flex !important;
+        }
+        #lfBetaRecipesModal {
+            z-index: 2147483610 !important;
+        }
+        @media (max-width: 1024px) {
+            #grammarSearchModal > .glass-panel,
+            #grammarResultsPopupModal > .glass-panel {
+                max-height: 96vh;
+                height: 96vh;
+                width: 98vw;
+            }
+            #grammarSearchModal .px-5 {
+                padding-left: 0.75rem;
+                padding-right: 0.75rem;
+            }
+            #lfBetaResultsQuickSearchBar {
+                padding: 0.5rem 0.75rem !important;
+                gap: 0.4rem !important;
+            }
+            #lfBetaResultsQuickSearchBar input,
+            #lfBetaResultsQuickSearchBar select {
+                min-height: 36px;
+                font-size: 13px;
+            }
+            #lfBetaRecipesModal button {
+                min-height: 34px;
+            }
+        }
+    </style>
+    <script id="lexflowBetaMobileTabletBridge">
+    (function () {
+        'use strict';
+
+        function createTabletRecipesPill(compact) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('data-lf-beta-tablet-recipes', '1');
+            btn.className = compact
+                ? 'px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs shadow-sm transition cursor-pointer inline-flex items-center space-x-1 shrink-0'
+                : 'px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs shadow-sm transition cursor-pointer inline-flex items-center space-x-1.5 shrink-0';
+            btn.style.cssText = 'display:inline-flex !important; align-items:center; gap:5px; white-space:nowrap;';
+            btn.title = 'Open 44 Greek & Hebrew Syntax Recipes (Layperson Essentials + Advanced Exegesis)';
+            btn.innerHTML = compact
+                ? '<i class="fa-solid fa-wand-magic-sparkles" style="font-size:11px;"></i><span>Recipes</span>'
+                : '<i class="fa-solid fa-wand-magic-sparkles" style="font-size:11px;"></i><span>Syntax Recipes (44)</span>';
+            btn.addEventListener('click', function (ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                if (typeof window.openBetaSyntaxRecipesModal === 'function') {
+                    window.openBetaSyntaxRecipesModal(ev);
+                }
+            });
+            return btn;
+        }
+
+        function injectRecipesIntoTabletAndPhoneUI() {
+            // 1. Ensure the Syntax Recipes button in #grammarSearchModal is never hidden by tablet-mode DOM rewrites
+            const searchModal = document.getElementById('grammarSearchModal');
+            if (searchModal) {
+                const modeBtn = document.getElementById('lfBetaRecipesModeBarBtn');
+                if (modeBtn) {
+                    modeBtn.style.setProperty('display', 'inline-flex', 'important');
+                }
+                // Also ensure a visible Recipes pill sits right next to the primary Search button inside the command bar on phone/tablet
+                const mainSearchInput = document.getElementById('grammarSearchInput');
+                if (mainSearchInput && mainSearchInput.parentElement && mainSearchInput.parentElement.parentElement) {
+                    const cmdRow = mainSearchInput.parentElement.parentElement;
+                    if (!cmdRow.querySelector('[data-lf-beta-tablet-recipes="1"]')) {
+                        const pill = createTabletRecipesPill(true);
+                        pill.classList.add('lg:hidden');
+                        cmdRow.appendChild(pill);
+                    }
+                }
+            }
+
+            // 2. Auto-detect any custom tablet/mobile Search modal, drawer, or toolbar injected by lexflow-tablet-mode.js
+            const tabletSearchSelectors = [
+                '[id*="tablet" i][id*="search" i]',
+                '[id*="mobile" i][id*="search" i]',
+                '[class*="tablet" i][class*="search" i]',
+                '[class*="mobile" i][class*="search" i]',
+                '[id*="tm-search" i]',
+                '[id*="lf-tablet" i] [class*="search" i]',
+                '[id*="lfTablet" i] [class*="search" i]'
+            ];
+            const foundNodes = new Set();
+            tabletSearchSelectors.forEach(sel => {
+                try {
+                    document.querySelectorAll(sel).forEach(el => foundNodes.add(el));
+                } catch (e) {}
+            });
+
+            foundNodes.forEach(container => {
+                if (!container || container.closest('#grammarSearchModal') || container.closest('#lfBetaRecipesModal')) return;
+                if (container.querySelector('[data-lf-beta-tablet-recipes="1"]')) return;
+                const tag = (container.tagName || '').toLowerCase();
+                if (tag === 'div' || tag === 'section' || tag === 'header' || tag === 'form') {
+                    const headerOrBar = container.querySelector('header, [class*="header" i], [class*="bar" i], [class*="toolbar" i], form') || container;
+                    if (!headerOrBar.querySelector('[data-lf-beta-tablet-recipes="1"]')) {
+                        headerOrBar.appendChild(createTabletRecipesPill(false));
+                    }
+                }
+            });
+
+            // 3. Also attach a compact Recipes pill next to any Search button inside a tablet/mobile dock or toolbar
+            const tabletDockSelectors = [
+                '[id*="tablet" i][id*="bar" i]',
+                '[id*="tablet" i][id*="dock" i]',
+                '[id*="tablet" i][id*="nav" i]',
+                '[id*="tablet" i][id*="toolbar" i]',
+                '[id*="tablet" i][id*="menu" i]',
+                '[id*="mobile" i][id*="bar" i]',
+                '[id*="mobile" i][id*="nav" i]',
+                '[id*="lf-tm" i]',
+                '[class*="lf-tablet-bar" i]',
+                '[class*="lf-tablet-dock" i]',
+                '[class*="lf-tablet-toolbar" i]'
+            ];
+            tabletDockSelectors.forEach(sel => {
+                try {
+                    document.querySelectorAll(sel).forEach(bar => {
+                        if (!bar || bar.closest('#lfBetaRecipesModal') || bar.closest('#grammarSearchModal')) return;
+                        if (bar.querySelector('[data-lf-beta-tablet-recipes="1"]')) return;
+                        const searchTrigger = bar.querySelector('button[onclick*="openGrammarSearchModal"], button[title*="Search" i], button[aria-label*="Search" i]');
+                        if (searchTrigger && searchTrigger.parentElement) {
+                            const compactBtn = createTabletRecipesPill(true);
+                            searchTrigger.parentElement.insertBefore(compactBtn, searchTrigger.nextSibling);
+                        }
+                    });
+                } catch (e) {}
+            });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', injectRecipesIntoTabletAndPhoneUI);
+        } else {
+            injectRecipesIntoTabletAndPhoneUI();
+        }
+        window.addEventListener('load', () => {
+            injectRecipesIntoTabletAndPhoneUI();
+            setTimeout(injectRecipesIntoTabletAndPhoneUI, 400);
+            setTimeout(injectRecipesIntoTabletAndPhoneUI, 1200);
+        });
+
+        let bridgeTimer = null;
+        if (typeof MutationObserver !== 'undefined' && document.body) {
+            const mo = new MutationObserver(() => {
+                clearTimeout(bridgeTimer);
+                bridgeTimer = setTimeout(injectRecipesIntoTabletAndPhoneUI, 200);
+            });
+            mo.observe(document.body, { childList: true, subtree: false });
+        }
+    })();
+    </script>
 </body>
 </html>
