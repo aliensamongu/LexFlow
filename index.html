@@ -1369,12 +1369,20 @@
                                         <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i>
                                         <span>Syntax Recipes &#9662;</span>
                                     </button>
-                                    <div id="lfBetaRecipesPopover" onclick="event.stopPropagation()" class="hidden absolute right-0 mt-1.5 w-[340px] sm:w-[390px] max-w-[90vw] z-[540] p-2.5 rounded-2xl bg-white dark:bg-zinc-900 border-2 border-amber-400 dark:border-amber-600 shadow-2xl space-y-1.5 text-left">
-                                        <div class="px-2 py-1 border-b border-gray-200 dark:border-zinc-700 flex items-center justify-between">
-                                            <span class="font-extrabold text-xs text-amber-900 dark:text-amber-300"><i class="fa-solid fa-scroll mr-1"></i>Exegetical Syntax Recipes (1-Click Load)</span>
-                                            <button type="button" onclick="closeBetaSyntaxRecipesMenu()" class="text-gray-400 hover:text-red-500 font-bold text-sm cursor-pointer">&times;</button>
+                                    <div id="lfBetaRecipesPopover" onclick="event.stopPropagation()" class="hidden absolute right-0 mt-1.5 w-[360px] sm:w-[460px] max-w-[92vw] z-[540] p-3 rounded-2xl bg-white dark:bg-zinc-900 border-2 border-amber-400 dark:border-amber-600 shadow-2xl space-y-2 text-left">
+                                        <div class="px-1.5 pb-1.5 border-b border-gray-200 dark:border-zinc-700 flex items-center justify-between gap-2">
+                                            <span class="font-extrabold text-xs text-amber-900 dark:text-amber-300"><i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i>Syntax Recipes (1-Click Load &amp; Run)</span>
+                                            <button type="button" onclick="closeBetaSyntaxRecipesMenu()" class="text-gray-400 hover:text-red-500 font-bold text-sm px-1 cursor-pointer">&times;</button>
                                         </div>
-                                        <div id="lfBetaRecipesList" class="space-y-1 max-h-[340px] overflow-y-auto custom-scrollbar"></div>
+                                        <div class="flex flex-wrap items-center justify-between gap-1.5 px-0.5">
+                                            <div id="lfBetaRecipesSectionTabs" class="flex items-center flex-wrap gap-1"></div>
+                                        </div>
+                                        <div class="relative px-0.5">
+                                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2 text-gray-400 text-[10px]"></i>
+                                            <input type="text" id="lfBetaRecipesFilterInput" oninput="setBetaRecipesSearchFilter(this.value)" placeholder="Filter recipes (e.g. Colwell, Periphrastic, Weqatal, Sharp, Jussive)..." class="select-text w-full pl-7 pr-6 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 text-[11px] text-gray-800 dark:text-gray-100 outline-none focus:border-amber-500">
+                                            <button type="button" onclick="const i=document.getElementById('lfBetaRecipesFilterInput'); if(i){ i.value=''; setBetaRecipesSearchFilter(''); i.focus(); }" class="absolute right-2.5 top-1 text-gray-400 hover:text-red-500 text-xs font-bold cursor-pointer">&times;</button>
+                                        </div>
+                                        <div id="lfBetaRecipesList" class="space-y-2 max-h-[420px] overflow-y-auto custom-scrollbar pr-0.5"></div>
                                     </div>
                                 </div>
                                 <button type="button" onclick="openBetaSaveTemplateComposer()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer flex items-center space-x-1 shadow-xs" title="Save this entire search (Drag-and-Drop canvas, connectors, scope &amp; query) as a reusable Template">
@@ -2861,6 +2869,7 @@
                         { tag: 'Anarthrous', label: 'Anarthrous (No Definite Article)' },
                         { tag: 'Proper Noun', label: 'Proper Noun (Hebrew Name / Place)' },
                         { tag: 'Prep Prefix', label: 'Hebrew Preposition Prefix (בְּ / לְ / כְּ / מִן)' },
+                        { tag: 'Vav Prefix', label: 'Hebrew Vav Conjunction Prefix (וְ — Disjunctive Clauses)' },
                         { tag: 'Has Suffix', label: 'Hebrew Pronominal Suffix Attached' }
                     ]
                 });
@@ -2897,6 +2906,12 @@
             'finite_verb': 'Finite Verb', 'finite': 'Finite Verb',
             'wayyiqtol': 'Wayyiqtol', 'waw_consecutive': 'Wayyiqtol', 'vav_consecutive': 'Wayyiqtol',
             'weqatal': 'Weqatal',
+            'jussive': 'Jussive', 'cohortative': 'Cohortative',
+            'optative': 'Optative', 'pluperfect': 'Pluperfect',
+            'neuter': 'Neuter', 'masculine': 'Masculine', 'feminine': 'Feminine',
+            'singular': 'Singular', 'plural': 'Plural', 'dual': 'Dual',
+            'particle': 'Particle', 'article': 'Article',
+            '1st_person': '1st Person', '2nd_person': '2nd Person', '3rd_person': '3rd Person',
             'articular': 'Articular', 'has_article': 'Articular',
             'anarthrous': 'Anarthrous', 'no_article': 'Anarthrous',
             'prep_prefix': 'Prep Prefix', 'vav_prefix': 'Vav Prefix', 'has_suffix': 'Has Suffix', 'suffix': 'Has Suffix',
@@ -3800,11 +3815,225 @@
         };
 
         /* =====================================================================
-           6. BUILT-IN EXEGETICAL SYNTAX RECIPES
+           6. BUILT-IN SYNTAX RECIPES (LAYPERSON ESSENTIALS + ADVANCED EXEGESIS)
            ===================================================================== */
         const BETA_SYNTAX_RECIPES = [
+            // --- SECTION 1: LAYPERSON ESSENTIALS (PLAIN-ENGLISH STUDY) ---
+            {
+                id: 'lay_grk_ongoing_cmd',
+                section: 'layperson',
+                name: '"Keep On Doing..." (Ongoing Commands)',
+                badge: 'NT Greek',
+                desc: 'Spots commands framed as a daily lifestyle/habit rather than a one-time act (e.g. Matt 7:7 "keep asking", 1 Thess 5:17 "pray continually").',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Present', 'Imperative'] }
+                ]
+            },
+            {
+                id: 'lay_grk_stop_doing',
+                section: 'layperson',
+                name: '"Stop Doing That!" (μή + Present Imperative)',
+                badge: 'NT Greek',
+                desc: 'Often tells readers to stop an action already in progress (e.g. Matt 6:25 "stop worrying", John 20:17 "stop clinging").',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Word', wordsList: ['μή'], subTags: [] },
+                    { elemType: 'Verb', connector: 'NEXT', skipParticle: true, wordsList: [], subTags: ['Verb', 'Present', 'Imperative'] }
+                ]
+            },
+            {
+                id: 'lay_grk_never_ever',
+                section: 'layperson',
+                name: '"Never, Ever!" (Strongest Possible Guarantee)',
+                badge: 'NT Greek',
+                desc: 'Greek double negative (οὐ μή + Subjunctive) signals absolute certainty—"by no means / never ever" (e.g. John 6:37, John 10:28).',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Word', wordsList: ['οὐ'], subTags: [] },
+                    { elemType: 'Word', connector: 'NEXT', wordsList: ['μή'], subTags: [] },
+                    { elemType: 'Verb', connector: 'ORD_PROX', maxDist: 3, wordsList: [], subTags: ['Verb', 'Subjunctive'] }
+                ]
+            },
+            {
+                id: 'lay_grk_still_true',
+                section: 'layperson',
+                name: '"Done in the Past, Still True Today" (Perfect Tense)',
+                badge: 'NT Greek',
+                desc: 'Highlights completed actions whose results are still standing right now (e.g. John 19:30 "It is finished", Matt 4:4 "It stands written").',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Perfect', 'Indicative'] }
+                ]
+            },
+            {
+                id: 'lay_grk_so_that',
+                section: 'layperson',
+                name: '"So That..." Purpose & Goal Statements (ἵνα)',
+                badge: 'NT Greek',
+                desc: 'Instantly highlights the "why" behind a miracle, prayer, or command using ἵνα + Subjunctive (e.g. John 3:16, John 20:31).',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Word', wordsList: ['ἵνα'], subTags: [] },
+                    { elemType: 'Verb', connector: 'ORD_PROX', maxDist: 5, wordsList: [], subTags: ['Verb', 'Subjunctive'] }
+                ]
+            },
+            {
+                id: 'lay_grk_the_one_who',
+                section: 'layperson',
+                name: '"The One Who..." (People Defined by Action)',
+                badge: 'NT Greek',
+                desc: 'Article + agreeing Participle labels someone by an ongoing trait (e.g. "the one who overcomes" Rev 2–3, "everyone who loves" 1 John 4:7).',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Article', wordsList: [], subTags: ['Article'] },
+                    { elemType: 'Participle', connector: 'NEXT', agreeMorph: true, skipParticle: true, wordsList: [], subTags: ['Participle'] }
+                ]
+            },
+            {
+                id: 'lay_grk_yall_cmds',
+                section: 'layperson',
+                name: '"Y\'all!" Community Commands (2nd Person Plural)',
+                badge: 'NT Greek',
+                desc: 'Reveals commands aimed at the whole church together—hidden by English "you" (e.g. Eph 5:18 "be filled", Gal 6:2 "bear one another\'s burdens").',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Imperative', '2nd Person', 'Plural'] }
+                ]
+            },
+            {
+                id: 'lay_grk_divine_passive',
+                section: 'layperson',
+                name: '"God as the Unseen Actor" (Divine Passive)',
+                badge: 'NT Greek',
+                desc: 'Finds 3rd-person passive verbs often used to refer reverently to God\'s action without naming Him directly (e.g. Matt 5:4, Mark 2:5).',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Passive', '3rd Person'] }
+                ]
+            },
+            {
+                id: 'lay_heb_hiphil_cause',
+                section: 'layperson',
+                name: '"Caused to Happen" (Causative Hiphil Verbs)',
+                badge: 'OT Hebrew',
+                desc: 'Turns an ordinary verb into cause-and-effect ("know" → "make known", "live" → "give life"; e.g. Ps 23:2, Ps 25:4).',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Hiphil'] }
+                ]
+            },
+            {
+                id: 'lay_heb_piel_force',
+                section: 'layperson',
+                name: '"With Full Force!" (Intensive Piel Verbs)',
+                badge: 'OT Hebrew',
+                desc: 'Often adds intensity, effort, or repetition ("break" → "shatter", "teach" → "teach diligently"; e.g. Deut 6:7, Ps 46:9).',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Piel'] }
+                ]
+            },
+            {
+                id: 'lay_heb_hithpael_self',
+                section: 'layperson',
+                name: '"Doing It to Yourself / Together" (Hithpael)',
+                badge: 'OT Hebrew',
+                desc: 'Signals reflexive or back-and-forth action—humbling oneself, praying, or walking intimately with God (e.g. Gen 5:24, 2 Chr 7:14).',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Hithpael'] }
+                ]
+            },
+            {
+                id: 'lay_heb_blessings_jussive',
+                section: 'layperson',
+                name: 'Blessings & Prayers ("May the LORD..." · Jussive)',
+                badge: 'OT Hebrew',
+                desc: 'Finds indirect wishes, blessings, and divine decrees (e.g. Gen 1:3 "Let there be light", Num 6:24 "May the LORD bless you").',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Jussive'] }
+                ]
+            },
+            {
+                id: 'lay_heb_let_us_cohortative',
+                section: 'layperson',
+                name: '"Let Us..." Invitations & Resolve (Cohortative)',
+                badge: 'OT Hebrew',
+                desc: 'Spots 1st-person invitations and heartfelt resolve ("Let us sing", "I will praise"; e.g. Gen 1:26, Ps 95:1).',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Cohortative'] }
+                ]
+            },
+            {
+                id: 'lay_heb_story_backbone',
+                section: 'layperson',
+                name: '"And Then..." Storytelling Backbone (Wayyiqtol)',
+                badge: 'OT Hebrew',
+                desc: 'Traces the main narrative plotline; seeing where the chain pauses highlights background details or dramatic emphasis (e.g. Gen 1, Exod 14).',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Wayyiqtol'] }
+                ]
+            },
+            {
+                id: 'lay_heb_hinneh_zoom',
+                section: 'layperson',
+                name: '"Look! / Zoom In!" (Hebrew Hinneh Spotlight)',
+                badge: 'OT Hebrew',
+                desc: 'הִנֵּה ("behold/look") acts like a movie camera cutting to a character\'s point of view at a turning point (e.g. Gen 1:31, Gen 28:12, Isa 7:14).',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Word', wordsList: ['הִנֵּה'], subTags: ['Particle'] }
+                ]
+            },
+            {
+                id: 'lay_heb_thou_shalt_not',
+                section: 'layperson',
+                name: 'Timeless "Thou Shalt Not" Laws (לֹא + Imperfect)',
+                badge: 'OT Hebrew',
+                desc: 'Permanent, absolute prohibitions in the Law—distinct from temporary right-now warnings (e.g. Ten Commandments, Exod 20:3–17).',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Word', wordsList: ['לֹא'], subTags: [] },
+                    { elemType: 'Verb', connector: 'NEXT', wordsList: [], subTags: ['Verb', 'Imperfect', '2nd Person'] }
+                ]
+            },
+            {
+                id: 'lay_heb_in_order_to',
+                section: 'layperson',
+                name: '"In Order To..." Action Goals (Infinitive Construct)',
+                badge: 'OT Hebrew',
+                desc: 'Uncovers purpose and mission statements with a prepositional prefix like לְ (e.g. Gen 2:15 "to work it", Isa 61:1 "to proclaim").',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Infinitive Construct', 'Prep Prefix'] }
+                ]
+            },
+
+            // --- SECTION 2: ADVANCED EXEGETICAL SYNTAX ---
             {
                 id: 'heb_inf_abs_impf',
+                section: 'advanced',
                 name: 'Hebrew Emphatic Infinitive Absolute ("Surely you will die")',
                 badge: 'OT Hebrew',
                 desc: 'Infinitive Absolute immediately followed by an Imperfect verb of the exact same Hebrew root (e.g. Gen 2:17, Gen 22:17, Exod 19:5).',
@@ -3817,6 +4046,7 @@
             },
             {
                 id: 'heb_inf_abs_any_finite',
+                section: 'advanced',
                 name: 'Hebrew Cognate Infinitive Absolute (All Finite Verbs)',
                 badge: 'OT Hebrew',
                 desc: 'Infinitive Absolute + Same Root + any Finite Verb (catches Imperfect, Perfect, Imperative & Jussive intensifiers across the entire OT).',
@@ -3829,6 +4059,7 @@
             },
             {
                 id: 'heb_construct_chain',
+                section: 'advanced',
                 name: 'Hebrew Construct Chain ("House of the LORD")',
                 badge: 'OT Hebrew',
                 desc: 'A Construct-state Noun immediately followed by another Noun ("X of Y" genitive relationship).',
@@ -3841,6 +4072,7 @@
             },
             {
                 id: 'heb_temporal_inf_const',
+                section: 'advanced',
                 name: 'Hebrew Temporal Infinitive Construct ("When he spoke...")',
                 badge: 'OT Hebrew',
                 desc: 'Infinitive Construct with a Prepositional Prefix (בְּ/כְּ/לְ) and Pronominal Suffix attached.',
@@ -3852,6 +4084,7 @@
             },
             {
                 id: 'grk_genitive_absolute',
+                section: 'advanced',
                 name: 'Greek Genitive Absolute',
                 badge: 'NT Greek',
                 desc: 'A Genitive Participle within 3 words of a Genitive Noun or Pronoun agreeing in Case, Gender & Number.',
@@ -3864,6 +4097,7 @@
             },
             {
                 id: 'grk_attendant_circumstance',
+                section: 'advanced',
                 name: 'Greek Attendant Circumstance ("Going... make disciples")',
                 badge: 'NT Greek',
                 desc: 'An Aorist Participle preceding an Aorist Imperative verb in the same verse (e.g. Matt 28:19).',
@@ -3876,6 +4110,7 @@
             },
             {
                 id: 'grk_granville_sharp',
+                section: 'advanced',
                 name: 'Greek Granville Sharp Pattern ("God and Savior")',
                 badge: 'NT Greek',
                 desc: 'Article + Singular Noun + καί + Singular Anarthrous (no article) Noun (e.g. Titus 2:13, 2 Pet 1:1).',
@@ -3887,19 +4122,276 @@
                     { elemType: 'Conjunction', connector: 'NEXT', wordsList: ['καί'], subTags: ['Conjunction'] },
                     { elemType: 'Noun', connector: 'NEXT', wordsList: [], subTags: ['Noun', 'Singular', 'Anarthrous'] }
                 ]
+            },
+            // --- NEW INTERMEDIATE & ADVANCED GREEK (NT) RECIPES ---
+            {
+                id: 'adv_grk_periphrastic',
+                section: 'advanced',
+                name: 'Periphrastic Constructions (εἰμί + Participle)',
+                badge: 'NT Greek',
+                desc: 'Emphatic continuous, progressive, or stative verbal ideas combining a form of εἰμί with a Participle (e.g. Mark 1:22, John 19:20, Acts 1:14).',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: ['εἰμί'], subTags: ['Verb'] },
+                    { elemType: 'Participle', connector: 'PROX', maxDist: 3, wordsList: [], subTags: ['Participle'] }
+                ]
+            },
+            {
+                id: 'adv_grk_articular_inf',
+                section: 'advanced',
+                name: 'Articular Infinitive (τό/τοῦ/τῷ + Infinitive)',
+                badge: 'NT Greek',
+                desc: 'Greek\'s verbal-noun clause for purpose (εἰς τό / τοῦ), time (ἐν τῷ "while..."), or cause (διὰ τό "because..."; e.g. Matt 13:25, Phil 1:21).',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Article', wordsList: [], subTags: ['Article', 'Neuter', 'Singular'] },
+                    { elemType: 'Verb', connector: 'NEXT', skipParticle: true, wordsList: [], subTags: ['Verb', 'Infinitive'] }
+                ]
+            },
+            {
+                id: 'adv_grk_3rd_class_cond',
+                section: 'advanced',
+                name: '3rd Class Conditional (ἐάν + Subjunctive)',
+                badge: 'NT Greek',
+                desc: 'Open/probable conditions ("If / whenever...")—especially prominent in John\'s Gospel and 1 John (e.g. John 15:7, 1 John 1:7).',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Conjunction', wordsList: ['ἐάν'], subTags: ['Conjunction'] },
+                    { elemType: 'Verb', connector: 'ORD_PROX', maxDist: 5, wordsList: [], subTags: ['Verb', 'Subjunctive'] }
+                ]
+            },
+            {
+                id: 'adv_grk_2nd_class_cond',
+                section: 'advanced',
+                name: '2nd Class Contrary-to-Fact (εἰ + Past Ind. … ἄν)',
+                badge: 'NT Greek',
+                desc: 'Flags counterfactual arguments—"If X had been true (and it isn\'t), then Y would have happened" (e.g. John 11:21, Gal 1:10).',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Conjunction', wordsList: ['εἰ'], subTags: ['Conjunction'] },
+                    { elemType: 'Verb', connector: 'BEFORE', wordsList: [], subTags: ['Verb', 'Imperfect'] },
+                    { elemType: 'Word', connector: 'BEFORE', wordsList: ['ἄν'], subTags: [] }
+                ]
+            },
+            {
+                id: 'adv_grk_colwell',
+                section: 'advanced',
+                name: 'Pre-Verbal Anarthrous Predicate Noun (Colwell\'s Pattern)',
+                badge: 'NT Greek',
+                desc: 'Qualitative/definite anarthrous nominatives placed before εἰμί—central to NT Christology (e.g. John 1:1c θεὸς ἦν ὁ λόγος, 1 John 4:8).',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Noun', wordsList: [], subTags: ['Noun', 'Nominative', 'Anarthrous'] },
+                    { elemType: 'Verb', connector: 'ORD_PROX', maxDist: 3, wordsList: ['εἰμί'], subTags: ['Verb'] }
+                ]
+            },
+            {
+                id: 'adv_grk_cognate_emphasis',
+                section: 'advanced',
+                name: 'Greek Cognate Emphasis (Same-Root Noun + Verb)',
+                badge: 'NT Greek',
+                desc: 'Hebraistic intensifiers sharing the exact same Greek root (e.g. Matt 2:10 "rejoiced with great joy", Luke 22:15 "earnestly desired", 2 Tim 4:7).',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Noun', wordsList: [], subTags: ['Noun'] },
+                    { elemType: 'Verb', connector: 'PROX', maxDist: 3, sameRoot: true, wordsList: [], subTags: ['Verb'] }
+                ]
+            },
+            {
+                id: 'adv_grk_prohib_aor_subj',
+                section: 'advanced',
+                name: 'Prohibitive Aorist Subjunctive (μή + Aor. Subj.)',
+                badge: 'NT Greek',
+                desc: 'Contrasts with μή + Present Imperative ("stop doing"); commonly forbids starting or committing an act (e.g. Matt 5:17, Matt 6:13).',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Word', wordsList: ['μή'], subTags: [] },
+                    { elemType: 'Verb', connector: 'NEXT', skipParticle: true, wordsList: [], subTags: ['Verb', 'Aorist', 'Subjunctive'] }
+                ]
+            },
+            {
+                id: 'adv_grk_hortatory_subj',
+                section: 'advanced',
+                name: 'Hortatory Subjunctive (1st Pl. "Let Us...")',
+                badge: 'NT Greek',
+                desc: 'Maps structural "Let us..." hinges—the backbone of Hebrews\' warning and encouragement sections (e.g. Heb 4:16, 10:23, 12:1).',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Subjunctive', '1st Person', 'Plural'] }
+                ]
+            },
+            {
+                id: 'adv_grk_double_article',
+                section: 'advanced',
+                name: 'Double-Article Attributive (ὁ + Noun + ὁ + Adj.)',
+                badge: 'NT Greek',
+                desc: 'Emphatic repeated-article modifier—"the shepherd, the good one" (e.g. John 10:11 ὁ ποιμὴν ὁ καλός, 1 John 1:2).',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Article', wordsList: [], subTags: ['Article'] },
+                    { elemType: 'Noun', connector: 'NEXT', agreeMorph: true, wordsList: [], subTags: ['Noun'] },
+                    { elemType: 'Article', connector: 'NEXT', wordsList: [], subTags: ['Article'] },
+                    { elemType: 'Adjective', connector: 'NEXT', agreeMorph: true, wordsList: [], subTags: ['Adjective'] }
+                ]
+            },
+            {
+                id: 'adv_grk_optative',
+                section: 'advanced',
+                name: 'Rare Optative Mood (Wishes, Prayers & μὴ γένοιτο)',
+                badge: 'NT Greek',
+                desc: 'Only ~68 Optatives occur in the entire NT—every hit is a high-signal prayer, blessing, or emphatic "May it never be!" (e.g. Rom 6:2).',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Optative'] }
+                ]
+            },
+            {
+                id: 'adv_grk_pluperfect',
+                section: 'advanced',
+                name: 'Rare Pluperfect Tense (Past-Before-Past State)',
+                badge: 'NT Greek',
+                desc: 'Only ~86 Pluperfects appear in the NT—highlights an existing background state already completed before the main story (e.g. Matt 7:25).',
+                scope: 'nt',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Pluperfect'] }
+                ]
+            },
+            // --- NEW INTERMEDIATE & ADVANCED HEBREW (OT) RECIPES ---
+            {
+                id: 'adv_heb_post_inf_abs',
+                section: 'advanced',
+                name: 'Post-Positive Infinitive Absolute (Continuous Action)',
+                badge: 'OT Hebrew',
+                desc: 'Finite verb followed by a same-root Infinitive Absolute—conveys persistent or repeated action (e.g. Gen 19:9, Josh 24:10, 2 Sam 15:30).',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Finite Verb'] },
+                    { elemType: 'Verb', connector: 'NEXT', sameRoot: true, skipParticle: true, wordsList: [], subTags: ['Verb', 'Infinitive Absolute'] }
+                ]
+            },
+            {
+                id: 'adv_heb_cognate_acc',
+                section: 'advanced',
+                name: 'Hebrew Cognate Accusative (Same-Root Verb + Noun)',
+                badge: 'OT Hebrew',
+                desc: 'Classic Semitic paronomasia where a verb pairs with a noun from its own root (e.g. Gen 28:20 "vowed a vow", Gen 37:5, Jonah 1:10).',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb'] },
+                    { elemType: 'Noun', connector: 'PROX', maxDist: 3, sameRoot: true, wordsList: [], subTags: ['Noun'] }
+                ]
+            },
+            {
+                id: 'adv_heb_triple_construct',
+                section: 'advanced',
+                name: 'Triple Construct Chain (3-Noun Genitive Cascade)',
+                badge: 'OT Hebrew',
+                desc: 'Stacked "the X of the Y of the Z" chains common in liturgical titles and genealogies (e.g. Isa 2:3 "house of the God of Jacob", Gen 47:9).',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Noun', wordsList: [], subTags: ['Noun', 'Construct'] },
+                    { elemType: 'Noun', connector: 'NEXT', wordsList: [], subTags: ['Noun', 'Construct'] },
+                    { elemType: 'Noun', connector: 'NEXT', wordsList: [], subTags: ['Noun'] }
+                ]
+            },
+            {
+                id: 'adv_heb_al_jussive',
+                section: 'advanced',
+                name: 'Immediate Jussive Prohibition (אַל + Jussive)',
+                badge: 'OT Hebrew',
+                desc: 'Contrasts with timeless לֹא + Imperfect laws; catches urgent right-now warnings and prayers (e.g. Ps 27:9 "Do not hide your face!").',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Word', wordsList: ['אַל'], subTags: [] },
+                    { elemType: 'Verb', connector: 'NEXT', wordsList: [], subTags: ['Verb', 'Jussive'] }
+                ]
+            },
+            {
+                id: 'adv_heb_weqatal_seq',
+                section: 'advanced',
+                name: 'Weqatal Sequence (Law, Covenant & Prophecy Chains)',
+                badge: 'OT Hebrew',
+                desc: 'Procedural/future mirror of Wayyiqtol; maps covenant instruction chains and prophetic promises (e.g. Deut 6:5–9, Isa 2:2–4).',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Weqatal'] }
+                ]
+            },
+            {
+                id: 'adv_heb_disjunctive_vav',
+                section: 'advanced',
+                name: 'Disjunctive Vav + Subject (Narrative Contrast/Scene Shift)',
+                badge: 'OT Hebrew',
+                desc: 'Spots where a narrator breaks the Wayyiqtol mainline with וְ + Noun + Perfect for contrast or background (e.g. Gen 4:2, Gen 6:8 "But Noah found favor").',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Noun', wordsList: [], subTags: ['Noun', 'Vav Prefix'] },
+                    { elemType: 'Verb', connector: 'NEXT', wordsList: [], subTags: ['Verb', 'Perfect'] }
+                ]
+            },
+            {
+                id: 'adv_heb_hinneh_ptcp',
+                section: 'advanced',
+                name: 'Imminent Future (הִנֵּה + Participle · "About To...")',
+                badge: 'OT Hebrew',
+                desc: 'Announces impending divine intervention in Genesis and prophetic oracles (e.g. Gen 6:17 "I am about to bring a flood", Isa 43:19).',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Word', wordsList: ['הִנֵּה'], subTags: ['Particle'] },
+                    { elemType: 'Participle', connector: 'ORD_PROX', maxDist: 3, wordsList: [], subTags: ['Participle'] }
+                ]
+            },
+            {
+                id: 'adv_heb_stem_wordplay_qal_niphal',
+                section: 'advanced',
+                name: 'Same-Root Stem Wordplay (Qal ↔ Niphal)',
+                badge: 'OT Hebrew',
+                desc: 'Uncovers poetic prayer reversals where the same root shifts from active Qal to passive Niphal (e.g. Jer 17:14 "Heal me, and I shall be healed").',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Qal'] },
+                    { elemType: 'Verb', connector: 'PROX', maxDist: 5, sameRoot: true, wordsList: [], subTags: ['Verb', 'Niphal'] }
+                ]
+            },
+            {
+                id: 'adv_heb_stem_wordplay_hiphil_qal',
+                section: 'advanced',
+                name: 'Same-Root Stem Wordplay (Hiphil ↔ Qal)',
+                badge: 'OT Hebrew',
+                desc: 'Catches causative-to-simple wordplay on the same Hebrew root within a verse (e.g. Lam 5:21 "Restore us, and we shall return").',
+                scope: 'ot',
+                langMode: 'original',
+                nodes: [
+                    { elemType: 'Verb', wordsList: [], subTags: ['Verb', 'Hiphil'] },
+                    { elemType: 'Verb', connector: 'PROX', maxDist: 5, sameRoot: true, wordsList: [], subTags: ['Verb', 'Qal'] }
+                ]
             }
         ];
 
-        window.toggleBetaSyntaxRecipesMenu = function toggleBetaSyntaxRecipesMenu(ev) {
-            if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-            const pop = document.getElementById('lfBetaRecipesPopover');
-            const listEl = document.getElementById('lfBetaRecipesList');
-            if (!pop || !listEl) return;
-            if (!pop.classList.contains('hidden')) {
-                pop.classList.add('hidden');
-                return;
-            }
-            listEl.innerHTML = BETA_SYNTAX_RECIPES.map(r => `
+        let activeBetaRecipesSectionFilter = 'all';
+        let activeBetaRecipesSearchText = '';
+
+        function renderBetaRecipeCardHtml(r) {
+            return `
                 <div class="p-2 rounded-xl bg-gray-50 dark:bg-zinc-800/90 hover:bg-amber-50 dark:hover:bg-zinc-700/90 border border-gray-200 dark:border-zinc-700 transition flex items-start justify-between gap-2">
                     <div class="min-w-0 flex-1 cursor-pointer" onclick="loadBetaSyntaxRecipeById('${r.id}', false)">
                         <div class="flex items-center gap-1.5 flex-wrap">
@@ -3910,7 +4402,102 @@
                     </div>
                     <button type="button" onclick="loadBetaSyntaxRecipeById('${r.id}', true)" class="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] shrink-0 cursor-pointer" title="Load &amp; Run immediately">Run &rarr;</button>
                 </div>
-            `).join('');
+            `;
+        }
+
+        function renderBetaSyntaxRecipesPopoverContent() {
+            const tabsEl = document.getElementById('lfBetaRecipesSectionTabs');
+            const listEl = document.getElementById('lfBetaRecipesList');
+            if (!listEl) return;
+
+            const qFilter = activeBetaRecipesSearchText.trim().toLowerCase();
+            const matchesFilter = (r) => !qFilter || `${r.name} ${r.desc} ${r.badge}`.toLowerCase().includes(qFilter);
+
+            const allLay = BETA_SYNTAX_RECIPES.filter(r => r.section === 'layperson');
+            const allAdv = BETA_SYNTAX_RECIPES.filter(r => r.section !== 'layperson');
+            const layRecipes = allLay.filter(matchesFilter);
+            const advRecipes = allAdv.filter(matchesFilter);
+
+            if (tabsEl) {
+                const tabs = [
+                    { key: 'all',       label: `All (${BETA_SYNTAX_RECIPES.length})`,        activeCls: 'bg-amber-500 text-white border-amber-500' },
+                    { key: 'layperson', label: `Layperson Essentials (${allLay.length})`,     activeCls: 'bg-emerald-600 text-white border-emerald-600' },
+                    { key: 'advanced',  label: `Advanced Syntax (${allAdv.length})`,          activeCls: 'bg-indigo-600 text-white border-indigo-600' }
+                ];
+                tabsEl.innerHTML = tabs.map(t => {
+                    const isAct = activeBetaRecipesSectionFilter === t.key;
+                    return `<button type="button" onclick="setBetaRecipesSectionFilter('${t.key}')" class="px-2.5 py-1 rounded-full text-[10.5px] font-bold border transition cursor-pointer ${isAct ? t.activeCls + ' shadow-2xs' : 'bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-zinc-700 hover:border-amber-400'}">${t.label}</button>`;
+                }).join('');
+            }
+
+            const sectionsHtml = [];
+
+            if ((activeBetaRecipesSectionFilter === 'all' || activeBetaRecipesSectionFilter === 'layperson') && layRecipes.length > 0) {
+                const layNt = layRecipes.filter(r => r.scope === 'nt');
+                const layOt = layRecipes.filter(r => r.scope === 'ot');
+                sectionsHtml.push(`
+                    <div class="space-y-1.5">
+                        <div class="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between">
+                            <div>
+                                <div class="font-extrabold text-[11px] text-emerald-900 dark:text-emerald-200 flex items-center space-x-1.5">
+                                    <i class="fa-solid fa-lightbulb text-emerald-600 dark:text-emerald-400"></i>
+                                    <span>Layperson Essentials &mdash; Plain-English Study</span>
+                                </div>
+                                <div class="text-[10px] text-emerald-700 dark:text-emerald-300">Everyday questions answered directly from Greek &amp; Hebrew</div>
+                            </div>
+                            <span class="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9.5px] font-bold">${layRecipes.length}</span>
+                        </div>
+                        ${layNt.length ? `<div class="px-1 pt-0.5 text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">New Testament (Greek &middot; ${layNt.length})</div><div class="space-y-1">${layNt.map(renderBetaRecipeCardHtml).join('')}</div>` : ''}
+                        ${layOt.length ? `<div class="px-1 pt-1.5 text-[10px] font-extrabold uppercase tracking-wider text-teal-700 dark:text-teal-300">Old Testament (Hebrew &middot; ${layOt.length})</div><div class="space-y-1">${layOt.map(renderBetaRecipeCardHtml).join('')}</div>` : ''}
+                    </div>
+                `);
+            }
+
+            if ((activeBetaRecipesSectionFilter === 'all' || activeBetaRecipesSectionFilter === 'advanced') && advRecipes.length > 0) {
+                const advNt = advRecipes.filter(r => r.scope === 'nt');
+                const advOt = advRecipes.filter(r => r.scope === 'ot');
+                sectionsHtml.push(`
+                    <div class="space-y-1.5 ${sectionsHtml.length > 0 ? 'pt-2 border-t-2 border-dashed border-gray-200 dark:border-zinc-700' : ''}">
+                        <div class="px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 flex items-center justify-between">
+                            <div>
+                                <div class="font-extrabold text-[11px] text-indigo-900 dark:text-indigo-200 flex items-center space-x-1.5">
+                                    <i class="fa-solid fa-scroll text-indigo-600 dark:text-indigo-400"></i>
+                                    <span>Advanced Exegetical Syntax</span>
+                                </div>
+                                <div class="text-[10px] text-indigo-700 dark:text-indigo-300">Multi-word constructions, discourse shifts, wordplay &amp; rare forms</div>
+                            </div>
+                            <span class="px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[9.5px] font-bold">${advRecipes.length}</span>
+                        </div>
+                        ${advNt.length ? `<div class="px-1 pt-0.5 text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">New Testament (Greek &middot; ${advNt.length})</div><div class="space-y-1">${advNt.map(renderBetaRecipeCardHtml).join('')}</div>` : ''}
+                        ${advOt.length ? `<div class="px-1 pt-1.5 text-[10px] font-extrabold uppercase tracking-wider text-teal-700 dark:text-teal-300">Old Testament (Hebrew &middot; ${advOt.length})</div><div class="space-y-1">${advOt.map(renderBetaRecipeCardHtml).join('')}</div>` : ''}
+                    </div>
+                `);
+            }
+
+            listEl.innerHTML = sectionsHtml.length > 0
+                ? sectionsHtml.join('')
+                : `<div class="p-4 text-center text-[11px] text-gray-500 dark:text-gray-400 italic">No recipes match "${escapeHtmlText(activeBetaRecipesSearchText)}".</div>`;
+        }
+
+        window.setBetaRecipesSearchFilter = function setBetaRecipesSearchFilter(val) {
+            activeBetaRecipesSearchText = String(val || '');
+            renderBetaSyntaxRecipesPopoverContent();
+        };
+
+        window.setBetaRecipesSectionFilter = function setBetaRecipesSectionFilter(sectionKey) {
+            activeBetaRecipesSectionFilter = sectionKey || 'all';
+            renderBetaSyntaxRecipesPopoverContent();
+        };
+
+        window.toggleBetaSyntaxRecipesMenu = function toggleBetaSyntaxRecipesMenu(ev) {
+            if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+            const pop = document.getElementById('lfBetaRecipesPopover');
+            if (!pop) return;
+            if (!pop.classList.contains('hidden')) {
+                pop.classList.add('hidden');
+                return;
+            }
+            renderBetaSyntaxRecipesPopoverContent();
             pop.classList.remove('hidden');
         };
 
