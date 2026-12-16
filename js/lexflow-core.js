@@ -8017,9 +8017,13 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                 bookNum: bookNum,
                 chapterNum: parseInt(origTokenEl.dataset.chapterNum || '1', 10),
                 verseNum: parseInt(origTokenEl.dataset.verseNum || '1', 10),
+                wordIdx: parseInt(origTokenEl.dataset.wordIdx || '-1', 10),
                 isOt: isOt,
                 morphCode: morphRaw
             };
+            const coachUnpackBtnHtml = (typeof window.getExegeticalCoachButtonHtmlForHover === 'function')
+                ? window.getExegeticalCoachButtonHtmlForHover(lastStudiedWordContext)
+                : '';
 
             const phonetic = formatEasyPhonetic(xlit, lemma);
             const grammarNote = inferPlainGrammarInsight(surf, lemma, strongs, isOt, morphRaw);
@@ -8051,6 +8055,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                                <button type="button" onclick="openThayersModal('${safeStrong || safeLemma || safeSurf}').then(() => setGreekLexiconSourceMode('abbott'))" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition cursor-pointer" title="Open exact word in Abbott-Smith Greek Lexicon pop-out">Abbott-Smith</button>`
                         }
                         ${occ.count >= 1 ? `<button type="button" onclick="toggleChapterRootThemeHighlight('${safeStrong}', '${safeLemma}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${isThemeActive ? 'bg-amber-500 text-white border-amber-600 shadow-sm' : (occ.count === 1 ? 'bg-teal-100/90 dark:bg-teal-950/80 text-teal-800 dark:text-teal-300 border-teal-300 dark:border-teal-700 hover:bg-teal-600 hover:text-white' : 'bg-amber-100/90 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-500 hover:text-white')}" title="${occ.count === 1 ? 'Only occurrence in this chapter — click to view in Context Explorer' : `Click to view all ${occ.count} occurrences of this root in this chapter`}"><i class="fa-solid ${occ.count === 1 ? 'fa-bullseye' : 'fa-highlighter'} mr-1"></i>${occ.count === 1 ? 'Used 1× (Only here)' : `Used ${occ.count}× in ch.`}</button>` : ''}
+                        ${coachUnpackBtnHtml}
                         <button type="button" id="parallelWordPinBtn" onclick="togglePinParallelWordHover()" class="${(isWordHoverPinned || isWordHoverModifierHeld) ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white border border-indigo-700 shadow-sm inline-flex items-center space-x-1 cursor-pointer' : 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gray-200/80 dark:bg-zinc-800 text-gray-600 dark:text-gray-300 border border-gray-300 dark:border-zinc-700 hover:bg-indigo-600 hover:text-white inline-flex items-center space-x-1 cursor-pointer'}" title="Cmd/Ctrl+Click any word (or click here) to lock/unlock this word">
                             <i class="fa-solid ${(isWordHoverPinned || isWordHoverModifierHeld) ? 'fa-lock' : 'fa-thumbtack'} text-[10px]"></i>
                             <span>${isWordHoverPinned ? 'Word Locked' : 'Lock Word'}</span>
@@ -10161,6 +10166,19 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                 }).join('')
                 : `<div class="text-[11px] text-gray-600 dark:text-gray-300">${plainNotesHtml}</div>`;
 
+            const coachPopoverBtnHtml = (typeof window.getExegeticalCoachButtonHtmlForPopover === 'function')
+                ? window.getExegeticalCoachButtonHtmlForPopover({
+                    surface,
+                    lemma: finalLemma,
+                    strongs: finalStrongs,
+                    morph: morphCode,
+                    bookNum: wordInfo.bookNum || (isOt ? 1 : 40),
+                    chapterNum: wordInfo.chapterNum || 1,
+                    verseNum: wordInfo.verseNum || 1,
+                    wordIdx: typeof wordInfo.wordIdx === 'number' ? wordInfo.wordIdx : -1,
+                    isOt
+                })
+                : '';
             const safeSurf = surface.replace(/'/g, "\\'");
             const safeTrans = finalTranslit.replace(/'/g, "\\'");
             const safeLexCode = (finalStrongs || finalLemma || surface).replace(/'/g, "\\'");
@@ -10219,6 +10237,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                         </div>
                         ${slotGridHtml}
                         ${prefixInsight ? `<div class="px-2.5 py-1.5 rounded-lg bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-800 dark:text-emerald-300 font-medium"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>${escapeHtmlText(prefixInsight)}</div>` : ''}
+                        ${coachPopoverBtnHtml}
                         <div class="pt-1 space-y-1.5">
                             <div class="flex items-center justify-between">
                                 <div class="flex items-center gap-1">

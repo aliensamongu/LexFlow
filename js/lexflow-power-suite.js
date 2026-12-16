@@ -1539,6 +1539,11 @@
         tskHotspots.sort((a, b) => (b.count * 10 + b.topVote) - (a.count * 10 + a.topVote));
         const topHotspots = tskHotspots.slice(0, 8);
 
+        // Auto-Detected Grammar Spotlights (OT Constructs, Inf. Absolutes, Hiphil/Hithpael; NT Genitives, Granville Sharp, Perfects, Participles)
+        const grammarSpotlights = (typeof window.scanChapterGrammarSpotlights === 'function')
+            ? window.scanChapterGrammarSpotlights(bookNum, chapter, chapterVerseNums, tokMap, isOt)
+            : [];
+
         // Build Notes export HTML
         briefingState.lastNotesHtml = `
             <div style="margin:10px 0;padding:10px;border-left:3px solid #4f46e5;background:rgba(99,102,241,0.06);">
@@ -1614,6 +1619,35 @@
                 </div>
             </div>
 
+            <!-- 2B. Auto-Detected Key Grammar Patterns in This Chapter (Exegetical Spotlights) -->
+            <div class="lf-ps-card" style="display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;">
+                    <strong style="font-size:13px;color:#d97706;"><i class="fa-solid fa-lightbulb" style="margin-right:6px;"></i>Key Grammar Patterns in ${escapeHtml(bookName)} ${chapter} (${grammarSpotlights.length} Spotlights)</strong>
+                    <button type="button" id="lfBriefOpenCoachTopBtn" class="lf-ps-pill" style="font-size:10.5px;color:#b45309;border-color:rgba(217,119,6,0.38);"><i class="fa-solid fa-compass"></i>Open Exegetical Coach</button>
+                </div>
+                ${grammarSpotlights.length === 0
+                    ? '<div style="font-size:12px;opacity:0.65;font-style:italic;">Open the Exegetical Coach to unpack Constructs, Genitives, Participles, Stems, or Commands in this chapter.</div>'
+                    : `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:8px;">
+                        ${grammarSpotlights.map((sp, spIdx) => `
+                            <div style="padding:8px 10px;border-radius:11px;background:rgba(255,255,255,0.82);border:1px solid ${sp.badgeColor}44;display:flex;flex-direction:column;gap:5px;" class="dark:!bg-zinc-900/85">
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                                    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                                        <span style="padding:1px 7px;border-radius:999px;font-size:10px;font-weight:800;background:${sp.badgeColor};color:#fff;">v${sp.verse}</span>
+                                        <span style="font-size:10.5px;font-weight:800;color:${sp.badgeColor};">${escapeHtml(sp.label)}</span>
+                                    </div>
+                                    <div style="display:flex;align-items:center;gap:4px;">
+                                        <button type="button" class="lf-ps-pill" data-brief-unpack="${spIdx}" style="padding:1px 8px;font-size:10px;background:#f59e0b;color:#fff;border-color:#d97706;" title="Open Interactive Decision Helper for this exact phrase"><i class="fa-solid fa-lightbulb"></i>Unpack</button>
+                                        <button type="button" class="lf-ps-pill" data-brief-jump="${sp.verse}" style="padding:1px 7px;font-size:10px;">v${sp.verse} &rarr;</button>
+                                    </div>
+                                </div>
+                                <div dir="${isOt ? 'rtl' : 'ltr'}" style="font-family:${isOt ? "'SBL Hebrew','Frank Ruhl Libre',serif;font-size:19px;text-align:right;" : "'SBL Greek',Georgia,serif;font-size:15px;"}font-weight:800;line-height:1.35;">${escapeHtml(sp.phrase)}</div>
+                                <div style="font-size:11px;opacity:0.84;line-height:1.45;">${escapeHtml(sp.why)}</div>
+                            </div>
+                        `).join('')}
+                    </div>`
+                }
+            </div>
+
             <!-- 3. Connected Study Data: OT-in-NT & TSK Hotspots -->
             <div class="lf-briefing-grid">
                 ${!isOt ? `
@@ -1669,6 +1703,34 @@
                 const vk = btn.getAttribute('data-brief-otnt');
                 closePassageBriefingModal();
                 if (typeof window.openOtInNtModalForVerseKey === 'function') window.openOtInNtModalForVerseKey(vk);
+            });
+        });
+        body.querySelector('#lfBriefOpenCoachTopBtn')?.addEventListener('click', () => {
+            closePassageBriefingModal();
+            if (typeof window.openExegeticalCoachModal === 'function') {
+                window.openExegeticalCoachModal(isOt ? 'construct' : 'genitive', { bookNum, chapterNum: chapter, verseNum: 1, isOt });
+            }
+        });
+        body.querySelectorAll('[data-brief-unpack]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const sp = grammarSpotlights[parseInt(btn.getAttribute('data-brief-unpack'), 10)];
+                if (!sp) return;
+                closePassageBriefingModal();
+                if (typeof window.openExegeticalCoachModal === 'function') {
+                    window.openExegeticalCoachModal(sp.topicId, {
+                        bookNum,
+                        chapterNum: chapter,
+                        verseNum: sp.verse,
+                        wordIdx: sp.wordIdx,
+                        phrase: sp.phrase,
+                        surface: sp.surface,
+                        lemma: sp.lemma || '',
+                        strongs: sp.strongs || '',
+                        morph: sp.morph || '',
+                        autoHint: sp.why,
+                        isOt
+                    }, 'helper');
+                }
             });
         });
         body.querySelectorAll('[data-brief-wb]').forEach((btn) => {
