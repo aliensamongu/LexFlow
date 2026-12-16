@@ -6397,17 +6397,161 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             };
         }
 
-        function inferPlainGrammarInsight(surf, lemma, strongs, isOt) {
+        function parseOriginalTokenMorphSummary(morphRaw, surf, lemma, strongs, isOt) {
+            const raw = String(morphRaw || '').trim();
+            if (!isOt) {
+                // MorphGNT format: "POS:PTVMCNG" (e.g. "N-:----GSM-", "P-:--------", "V-:--XPPDPM", "RA:----DPM-")
+                if (raw && raw.includes(':')) {
+                    const [posCode, parseCode] = raw.split(':');
+                    const posMap = {
+                        'N-': 'Noun', 'A-': 'Adjective', 'V-': 'Verb', 'RA': 'Definite Article',
+                        'RD': 'Demonstrative Pronoun', 'RI': 'Interrogative/Indefinite Pronoun',
+                        'RP': 'Personal Pronoun', 'RR': 'Relative Pronoun',
+                        'P-': 'Preposition', 'C-': 'Conjunction', 'D-': 'Adverb',
+                        'I-': 'Interjection', 'X-': 'Particle'
+                    };
+                    const pos = posMap[posCode] || (posCode && posCode.startsWith('R') ? 'Pronoun' : '');
+                    let person = '', tense = '', voice = '', mood = '', gramCase = '', num = '', gen = '';
+                    if (parseCode && parseCode.length >= 7) {
+                        const [p, t, v, m, c, n, g] = parseCode;
+                        if (p === '1') person = '1st Person';
+                        else if (p === '2') person = '2nd Person';
+                        else if (p === '3') person = '3rd Person';
+                        if (t === 'P') tense = 'Present';
+                        else if (t === 'I') tense = 'Imperfect';
+                        else if (t === 'F') tense = 'Future';
+                        else if (t === 'A') tense = 'Aorist';
+                        else if (t === 'X') tense = 'Perfect';
+                        else if (t === 'Y') tense = 'Pluperfect';
+                        if (v === 'A') voice = 'Active';
+                        else if (v === 'M') voice = 'Middle';
+                        else if (v === 'P') voice = 'Passive';
+                        if (m === 'I') mood = 'Indicative';
+                        else if (m === 'D') mood = 'Imperative';
+                        else if (m === 'S') mood = 'Subjunctive';
+                        else if (m === 'O') mood = 'Optative';
+                        else if (m === 'N') mood = 'Infinitive';
+                        else if (m === 'P') mood = 'Participle';
+                        if (c === 'N') gramCase = 'Nominative';
+                        else if (c === 'G') gramCase = 'Genitive';
+                        else if (c === 'D') gramCase = 'Dative';
+                        else if (c === 'A') gramCase = 'Accusative';
+                        else if (c === 'V') gramCase = 'Vocative';
+                        if (n === 'S') num = 'Singular';
+                        else if (n === 'P') num = 'Plural';
+                        if (g === 'M') gen = 'Masculine';
+                        else if (g === 'F') gen = 'Feminine';
+                        else if (g === 'N') gen = 'Neuter';
+                    }
+                    return {
+                        pos, person, tense, voice, mood, gramCase, num, gen,
+                        isArticle: posCode === 'RA',
+                        isPreposition: posCode === 'P-',
+                        isConjunction: posCode === 'C-',
+                        isPronoun: posCode && posCode.startsWith('R') && posCode !== 'RA',
+                        isRelative: posCode === 'RR',
+                        isVerb: posCode === 'V-',
+                        isParticiple: mood === 'Participle',
+                        isInfinitive: mood === 'Infinitive'
+                    };
+                }
+                // Surface fallback when MorphGNT code isn't present
+                const norm = normalizeGreekWord(surf || '');
+                const st = (strongs || '').toUpperCase();
+                let gramCase = '';
+                if (st === 'G3588') {
+                    if (['του', 'της', 'των'].includes(norm)) gramCase = 'Genitive';
+                    else if (['τω', 'τη', 'τοις', 'ταις'].includes(norm)) gramCase = 'Dative';
+                    else if (['τον', 'την', 'τους', 'τας'].includes(norm)) gramCase = 'Accusative';
+                    else gramCase = 'Nominative';
+                    return { pos: 'Definite Article', gramCase, isArticle: true };
+                }
+                if (['G1722','G1519','G1537','G575','G1223','G4314','G5259','G1909','G2596','G3326','G4012','G5228','G3844','G4862','G1799','G2193','G4253','G5565'].includes(st)) {
+                    return { pos: 'Preposition', isPreposition: true };
+                }
+                if (['G2532','G1161','G1063','G3767','G235','G2443','G3754','G1487','G1437','G2228','G5037'].includes(st)) {
+                    return { pos: 'Conjunction', isConjunction: true };
+                }
+                if (norm.endsWith('ου') || norm.endsWith('ης') || norm.endsWith('ων')) gramCase = 'Genitive';
+                else if (norm.endsWith('ω') || norm.endsWith('οις') || norm.endsWith('αις')) gramCase = 'Dative';
+                return { pos: '', gramCase };
+            } else {
+                // MorphHB format: e.g. "HNcmsc", "HR/Ncfsa", "HTd/Ncmsa", "HC/Vqw3ms", "HTo"
+                const clean = raw.replace(/^[HA]/, '');
+                const segs = clean.split('/').filter(Boolean);
+                let hasVav = false, hasPrep = false, hasArticle = false, hasSuffix = false;
+                let mainSeg = '';
+                for (let i = 0; i < segs.length; i++) {
+                    const s = segs[i];
+                    if (s.startsWith('S')) { hasSuffix = true; continue; }
+                    if (!mainSeg && i < segs.length - 1 && (/^[CR]/.test(s) || /^T[dir]/.test(s))) {
+                        const restCore = segs.slice(i + 1).some(x => !x.startsWith('S'));
+                        if (restCore) {
+                            if (s.startsWith('C')) hasVav = true;
+                            if (s.startsWith('R')) hasPrep = true;
+                            if (s.startsWith('Td')) hasArticle = true;
+                            continue;
+                        }
+                    }
+                    if (!mainSeg) mainSeg = s;
+                }
+                if (!mainSeg && segs.length) mainSeg = segs.find(x => !x.startsWith('S')) || segs[0];
+                const isConstruct = Boolean(mainSeg && /^[VNA]/.test(mainSeg) && mainSeg.endsWith('c') && !/^V.c$/.test(mainSeg));
+                const isInfConstruct = Boolean(mainSeg && /^V.c$/.test(mainSeg));
+                const isVerb = Boolean(mainSeg && mainSeg.startsWith('V'));
+                const isParticiple = Boolean(mainSeg && /^V.[rs]/.test(mainSeg));
+                const isPreposition = Boolean(mainSeg && mainSeg.startsWith('R'));
+                const isDirectObjMarker = (strongs === 'H853' || mainSeg === 'To');
+                return {
+                    pos: isVerb ? 'Verb' : (mainSeg && mainSeg.startsWith('N') ? 'Noun' : (mainSeg && mainSeg.startsWith('A') ? 'Adjective' : (isPreposition ? 'Preposition' : ''))),
+                    hasVav, hasPrep, hasArticle, hasSuffix, isConstruct, isInfConstruct,
+                    isVerb, isParticiple, isPreposition, isDirectObjMarker, mainSeg
+                };
+            }
+        }
+
+        function inferPlainGrammarInsight(surf, lemma, strongs, isOt, morphRaw = '') {
             if (!surf) return '';
-            if (isOt) {
+            const m = parseOriginalTokenMorphSummary(morphRaw, surf, lemma, strongs, isOt);
+            if (!isOt) {
+                if (morphRaw && morphRaw.includes(':') && m.pos) {
+                    const parts = [m.pos];
+                    if (m.tense || m.voice || m.mood) parts.push([m.tense, m.voice, m.mood].filter(Boolean).join(' '));
+                    if (m.gramCase || m.num || m.gen) parts.push([m.gramCase, m.gen, m.num].filter(Boolean).join(' '));
+                    if (m.person && !m.isParticiple && !m.isInfinitive) parts.push(m.person);
+                    let extra = '';
+                    if (m.gramCase === 'Genitive') extra = ' (often "of" — possession, source, or description)';
+                    else if (m.gramCase === 'Dative') extra = ' (often "to / for / in / by")';
+                    else if (m.isPreposition) {
+                        const st = (strongs || '').toUpperCase();
+                        if (st === 'G1722') extra = ' (takes Dative: "in / among / by / with")';
+                        else if (st === 'G1519') extra = ' (takes Accusative: "into / to / for")';
+                        else if (st === 'G1537' || st === 'G575') extra = ' (takes Genitive: "from / out of")';
+                    } else if (m.isArticle) extra = ' ("the" — identifies a specific person or thing)';
+                    return parts.join(' · ') + extra;
+                }
+                const norm = normalizeGreekWord(surf);
+                const normLem = normalizeGreekWord(lemma || '');
+                if (strongs === 'G3588') return 'Greek Definite Article ("the" — identifies a specific person or thing)';
+                if (norm.endsWith('ων') && normLem.endsWith('ω')) return 'Participle ("-ing" continuous/accompanying action)';
+                if (norm.endsWith('μενος') || norm.endsWith('μενοι') || norm.endsWith('μενον')) return 'Participle ("being / -ing" ongoing action)';
+                if (norm.endsWith('θη') || norm.endsWith('θησαν')) return 'Passive Verb (the subject receives the action)';
+                if (norm.endsWith('ειν') || norm.endsWith('σαι') || norm.endsWith('ναι')) return 'Infinitive ("to do" purpose or complement)';
+                if (norm.endsWith('ου') || norm.endsWith('ης') || norm.endsWith('ων')) return 'Genitive Form (often "of" — shows possession, source, or description)';
+                if (norm.endsWith('ω') || norm.endsWith('οις') || norm.endsWith('αις')) return 'Dative Form (often "to / for / in / by")';
+                return '';
+            } else {
                 const cons = normalizeHebrewConsonants(surf);
-                if (strongs === 'H853' || cons === 'את') {
+                if (strongs === 'H853' || cons === 'את' || m.isDirectObjMarker) {
                     return 'Direct Object Marker (points to the receiver of the verb’s action; usually untranslated in English)';
                 }
                 const notes = [];
+                if (m.pos) notes.push(m.pos);
+                if (m.isConstruct) notes.push('Construct State ("... of ...")');
+                if (m.isInfConstruct) notes.push('Infinitive Construct ("to / when...")');
                 if (cons.startsWith('ו') && surf.includes('ַ') && cons.length >= 3) {
                     notes.push('Narrative Sequence ("And then...")');
-                } else if (cons.startsWith('ו')) {
+                } else if (m.hasVav || cons.startsWith('ו')) {
                     notes.push('Prefix וְ ("And / Also")');
                 }
                 if (/^[וו]?ב/.test(cons) && cons.length >= 3 && !(lemma && normalizeHebrewConsonants(lemma).startsWith('ב'))) {
@@ -6419,7 +6563,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                 if (/^[וו]?מ/.test(cons) && cons.length >= 3 && !(lemma && normalizeHebrewConsonants(lemma).startsWith('מ'))) {
                     notes.push('Prefix מִן ("From / Out of")');
                 }
-                if (/^[וו]?ה/.test(cons) && cons.length >= 3 && !(lemma && normalizeHebrewConsonants(lemma).startsWith('ה'))) {
+                if (m.hasArticle || (/^[וו]?ה/.test(cons) && cons.length >= 3 && !(lemma && normalizeHebrewConsonants(lemma).startsWith('ה')))) {
                     notes.push('Prefix הַ ("The" — definite article)');
                 }
                 if (cons.endsWith('ים') && cons.length >= 4 && !(lemma && normalizeHebrewConsonants(lemma).endsWith('ים'))) {
@@ -6427,18 +6571,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                 } else if (cons.endsWith('ות') && cons.length >= 4) {
                     notes.push('Plural ending (-ôt)');
                 }
-                return notes.join(' • ');
-            } else {
-                const norm = normalizeGreekWord(surf);
-                const normLem = normalizeGreekWord(lemma || '');
-                if (strongs === 'G3588') return 'Greek Definite Article ("the" — identifies a specific person or thing)';
-                if (norm.endsWith('ων') && normLem.endsWith('ω')) return 'Participle ("-ing" continuous/accompanying action)';
-                if (norm.endsWith('μενος') || norm.endsWith('μενοι') || norm.endsWith('μενον')) return 'Participle ("being / -ing" ongoing action)';
-                if (norm.endsWith('θη') || norm.endsWith('θησαν')) return 'Passive Verb (the subject receives the action)';
-                if (norm.endsWith('ειν') || norm.endsWith('σαι') || norm.endsWith('ναι')) return 'Infinitive ("to do" purpose or complement)';
-                if (norm.endsWith('ου') || norm.endsWith('ης') || norm.endsWith('ων')) return 'Genitive Form (often "of" — shows possession, source, or description)';
-                if (norm.endsWith('ω') || norm.endsWith('οις') || norm.endsWith('αις')) return 'Dative Form (often "to / for / in / by")';
-                return '';
+                return notes.join(' · ');
             }
         }
 
@@ -7030,7 +7163,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
 
         let lastStudiedWordContext = null;
 
-        function updateParallelHoverInfoBar(engWord, origTokenEl) {
+        function updateParallelHoverInfoBar(engWord, origTokenEl, alignmentReason = '') {
             const infoBar = document.getElementById('parallelHoverInfoBar');
             if (!infoBar || !origTokenEl) return;
             const surf = origTokenEl.dataset.surface || '';
@@ -7058,7 +7191,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             };
 
             const phonetic = formatEasyPhonetic(xlit, lemma);
-            const grammarNote = inferPlainGrammarInsight(surf, lemma, strongs, isOt);
+            const grammarNote = inferPlainGrammarInsight(surf, lemma, strongs, isOt, morphRaw);
             const occ = getChapterOccurrencesForRoot(strongs, lemma);
             const safeSurf = surf.replace(/'/g, "\\'");
             const safeXlit = xlit.replace(/'/g, "\\'");
@@ -7069,7 +7202,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             infoBar.innerHTML = `
                 <div class="w-full max-w-full min-w-0 flex flex-col gap-1.5">
                     <div class="flex items-center flex-wrap gap-x-1.5 gap-y-1 min-w-0 w-full">
-                        ${engWord ? `<span class="px-2 py-0.5 rounded bg-blue-500/20 text-blue-700 dark:text-blue-300 font-bold border border-blue-400/50">"${escapeHtmlText(engWord)}"</span><i class="fa-solid fa-arrows-left-right text-blue-500 text-[10px]"></i>` : ''}
+                        ${engWord ? `<span class="px-2 py-0.5 rounded bg-blue-500/20 text-blue-700 dark:text-blue-300 font-bold border border-blue-400/50">"${escapeHtmlText(engWord)}"</span>${alignmentReason ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/90 text-amber-800 dark:text-amber-300 font-bold text-[10px] border border-amber-300/70 dark:border-amber-700">${escapeHtmlText(alignmentReason)}</span>` : ''}<i class="fa-solid fa-arrows-left-right text-blue-500 text-[10px]"></i>` : ''}
                         <span class="font-serif font-bold text-base text-gray-900 dark:text-white" dir="${isOt ? 'rtl' : 'ltr'}">${escapeHtmlText(surf)}</span>
                         ${lemma && lemma !== surf ? `<span class="text-gray-500 dark:text-gray-400 font-serif text-xs" dir="${isOt ? 'rtl' : 'ltr'}">(root: ${escapeHtmlText(lemma)})</span>` : ''}
                         <button type="button" onclick="speakOriginalWord('${safeSurf}', '${safeXlit}', ${isOt ? 'true' : 'false'})" class="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/90 hover:bg-indigo-600 hover:text-white text-indigo-700 dark:text-indigo-300 font-semibold text-[11px] inline-flex items-center space-x-1 transition cursor-pointer" title="Click to hear pronunciation">
@@ -7097,14 +7230,516 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             `;
         }
 
-        async function highlightMatchingOriginalWords(bookNum, chapterNum, verseNum, engWord, relPos) {
-            const chapKey = `${bookNum}_${chapterNum}`;
-            if (currentParallelChapKey !== chapKey) {
+        /* =========================================================================
+           STRICT CASE-AWARE & NEIGHBOR-ANCHORED ENGLISH <-> ORIGINAL ALIGNMENT ENGINE
+           ========================================================================= */
+        const STRICT_ORIG_FUNCTION_GLOSSES = {
+            // Core Greek Prepositions (strict lexical equivalents — prevents 'ἐν' from matching 'of'!)
+            'G1722': { primary: ['in', 'within', 'among', 'by', 'with', 'at', 'on'], secondary: ['into', 'under', 'throughout'] }, // ἐν (Dative)
+            'G1519': { primary: ['into', 'to', 'for', 'toward', 'unto', 'in'], secondary: ['against', 'among', 'until', 'on'] }, // εἰς (Accusative)
+            'G1537': { primary: ['from', 'out', 'of', 'by', 'away'], secondary: ['among', 'with', 'since'] }, // ἐκ / ἐξ (Genitive)
+            'G575':  { primary: ['from', 'away', 'of', 'by', 'since', 'off'], secondary: ['at', 'out'] }, // ἀπό (Genitive)
+            'G1223': { primary: ['through', 'by', 'because', 'for', 'via'], secondary: ['with', 'after', 'during'] }, // διά
+            'G4314': { primary: ['to', 'toward', 'with', 'for', 'at', 'against'], secondary: ['near', 'about', 'unto'] }, // πρός
+            'G5259': { primary: ['by', 'under', 'beneath', 'from'], secondary: ['of', 'with'] }, // ὑπό
+            'G1909': { primary: ['on', 'upon', 'over', 'at', 'to', 'against'], secondary: ['for', 'about', 'before', 'in'] }, // ἐπί
+            'G2596': { primary: ['according', 'against', 'down', 'throughout', 'by'], secondary: ['for', 'as', 'in', 'to'] }, // κατά
+            'G3326': { primary: ['with', 'after', 'among', 'between'], secondary: ['against'] }, // μετά
+            'G4012': { primary: ['about', 'concerning', 'for', 'around', 'of'], secondary: ['regarding', 'over'] }, // περί
+            'G5228': { primary: ['for', 'behalf', 'above', 'over', 'beyond'], secondary: ['about', 'concerning'] }, // ὑπέρ
+            'G3844': { primary: ['from', 'beside', 'with', 'by', 'near'], secondary: ['than', 'beyond', 'at'] }, // παρά
+            'G4862': { primary: ['with', 'together', 'beside'], secondary: [] }, // σύν
+            'G1799': { primary: ['before', 'presence', 'sight'], secondary: ['front'] }, // ἐνώπιον
+            'G2193': { primary: ['until', 'till', 'as', 'far', 'to'], secondary: ['while'] }, // ἕως
+            'G4253': { primary: ['before', 'above'], secondary: ['ago'] }, // πρό
+            'G5565': { primary: ['without', 'apart', 'besides'], secondary: [] }, // χωρίς
+            // Core Greek Conjunctions, Particles, Articles & Pronouns
+            'G2532': { primary: ['and', 'also', 'even', 'both', 'too'], secondary: ['but', 'yet', 'then'] }, // καί
+            'G1161': { primary: ['but', 'and', 'now', 'yet', 'however', 'then'], secondary: ['moreover'] }, // δέ
+            'G1063': { primary: ['for', 'because', 'since'], secondary: ['indeed'] }, // γάρ
+            'G3767': { primary: ['therefore', 'then', 'so', 'consequently'], secondary: ['now'] }, // οὖν
+            'G235':  { primary: ['but', 'yet', 'rather', 'however'], secondary: ['except', 'instead'] }, // ἀλλά
+            'G2443': { primary: ['that', 'so', 'order', 'to'], secondary: [] }, // ἵνα
+            'G3754': { primary: ['that', 'because', 'for', 'since'], secondary: [] }, // ὅτι
+            'G1487': { primary: ['if', 'whether'], secondary: ['since'] }, // εἰ
+            'G1437': { primary: ['if', 'whenever', 'unless'], secondary: ['though'] }, // ἐάν
+            'G3756': { primary: ['not', 'no', 'never', 'nor', 'cannot'], secondary: [] }, // οὐ
+            'G3361': { primary: ['not', 'no', 'never', 'lest'], secondary: [] }, // μή
+            'G3588': { primary: ['the', 'those', 'who', 'which', 'one', 'ones', 'that'], secondary: ['he', 'she', 'they', 'this'] }, // ὁ/ἡ/τό
+            'G846':  { primary: ['he', 'him', 'his', 'she', 'her', 'it', 'its', 'they', 'them', 'their', 'same', 'self', 'himself', 'themselves'], secondary: [] }, // αὐτός
+            'G1473': { primary: ['i', 'me', 'my', 'mine', 'we', 'us', 'our', 'ours'], secondary: [] }, // ἐγώ
+            'G4771': { primary: ['you', 'your', 'yours', 'thou', 'thee', 'thy', 'ye'], secondary: [] }, // σύ
+            'G3739': { primary: ['who', 'whom', 'whose', 'which', 'that', 'what'], secondary: [] }, // ὅς
+            'G3748': { primary: ['who', 'whoever', 'which', 'whatever', 'that'], secondary: [] }, // ὅστις
+            'G3778': { primary: ['this', 'these', 'that', 'those', 'he', 'she', 'they'], secondary: [] }, // οὗτος
+            'G1565': { primary: ['that', 'those', 'he', 'they'], secondary: [] }, // ἐκεῖνος
+            'G1510': { primary: ['is', 'are', 'am', 'was', 'were', 'be', 'being', 'been', 'exist', 'exists'], secondary: [] }, // εἰμί
+            'G5613': { primary: ['as', 'like', 'about', 'when', 'how'], secondary: [] }, // ὡς
+            'G2228': { primary: ['or', 'than', 'either', 'nor'], secondary: [] }, // ἤ
+            'G5037': { primary: ['and', 'both', 'also'], secondary: [] }, // τέ
+            'G3761': { primary: ['nor', 'neither', 'not', 'even'], secondary: [] }, // οὐδέ
+            'G3366': { primary: ['nor', 'neither', 'not'], secondary: [] }, // μηδέ
+            'G3956': { primary: ['all', 'every', 'everyone', 'everything', 'whole', 'any'], secondary: [] }, // πᾶς
+            'G5100': { primary: ['certain', 'some', 'someone', 'anyone', 'any', 'something', 'one'], secondary: ['men'] }, // τὶς
+            // Core Hebrew Particles & Prepositions
+            'H853':  { primary: [], secondary: [] }, // אֵת (Direct Object Marker — untranslated)
+            'H5921': { primary: ['on', 'upon', 'over', 'above', 'against', 'about', 'concerning', 'for'], secondary: ['to', 'at', 'by'] }, // עַל
+            'H413':  { primary: ['to', 'toward', 'into', 'unto', 'at'], secondary: ['for', 'against'] }, // אֶל
+            'H4480': { primary: ['from', 'out', 'of', 'than', 'since', 'away'], secondary: ['by', 'because'] }, // מִן
+            'H5973': { primary: ['with', 'beside', 'among'], secondary: ['against'] }, // עִם
+            'H3588': { primary: ['for', 'because', 'that', 'when', 'if', 'but', 'surely'], secondary: ['although', 'though'] }, // כִּי
+            'H834':  { primary: ['who', 'which', 'that', 'whom', 'where', 'what'], secondary: [] }, // אֲשֶׁר
+            'H3808': { primary: ['not', 'no', 'never', 'nor'], secondary: [] }, // לֹא
+            'H408':  { primary: ['not', 'no', 'never', 'neither'], secondary: [] }, // אַל
+            'H2009': { primary: ['behold', 'look', 'see', 'lo'], secondary: [] }, // הִנֵּה
+            'H1571': { primary: ['also', 'even', 'too', 'indeed', 'both'], secondary: ['yet'] }, // גַּם
+            'H3605': { primary: ['all', 'every', 'whole', 'everyone', 'everything', 'any'], secondary: [] } // כֹּל
+        };
+
+        const ENGLISH_STOP_AND_HELPER_WORDS = new Set([
+            'of', 'the', 'a', 'an', 'to', 'for', 'in', 'on', 'at', 'by', 'with', 'from', 'into', 'upon',
+            'onto', 'unto', 'over', 'under', 'as', 'and', 'but', 'or', 'nor', 'so', 'yet', 'if', 'than',
+            'is', 'are', 'am', 'was', 'were', 'be', 'been', 'being', 'have', 'has', 'had', 'do', 'does', 'did',
+            'will', 'shall', 'would', 'should', 'may', 'might', 'can', 'could', 'must',
+            'who', 'whom', 'whose', 'which', 'that', 'this', 'these', 'those', 'there', 'it', 'its'
+        ]);
+
+        const BIBLICAL_ENG_TO_STRONGS_BRIDGE = {
+            // Proper names & key NT/OT terms whose English form differs from Greek/Hebrew transliteration
+            'jude': ['G2455'], 'judas': ['G2455'], 'judah': ['G2455', 'H3063'],
+            'james': ['G2385'], 'jacob': ['G2384', 'H3290'],
+            'jesus': ['G2424'], 'joshua': ['G2424', 'H3091'],
+            'christ': ['G5547'], 'messiah': ['G5547', 'G3323', 'H4899'],
+            'john': ['G2491'], 'peter': ['G4074'], 'paul': ['G3972'],
+            'mary': ['G3137'], 'miriam': ['H4813'], 'moses': ['G3475', 'H4872'],
+            'david': ['G1138', 'H1732'], 'abraham': ['G11', 'H85'],
+            'israel': ['G2474', 'H3478'], 'jerusalem': ['G2419', 'G2414', 'H3389'],
+            'egypt': ['G125', 'H4714'], 'elijah': ['G2243', 'H452'], 'isaiah': ['G2268', 'H3470'],
+            'god': ['G2316', 'H430', 'H410', 'H433'], 'lord': ['G2962', 'G1203', 'H3068', 'H136', 'H113'],
+            'father': ['G3962', 'H1'], 'son': ['G5207', 'H1121'], 'spirit': ['G4151', 'H7307'],
+            'slave': ['G1401', 'H5650'], 'slaves': ['G1401', 'H5650'],
+            'servant': ['G1401', 'G1249', 'G3816', 'H5650'], 'servants': ['G1401', 'G1249', 'H5650'],
+            'brother': ['G80', 'H251'], 'brothers': ['G80', 'H251'], 'brethren': ['G80', 'H251'],
+            'sister': ['G79', 'H269'], 'called': ['G2822', 'G2564', 'H7121'],
+            'loved': ['G25', 'G27', 'H157'], 'beloved': ['G27', 'G25'], 'dear': ['G27'], 'friends': ['G27', 'G5384'],
+            'love': ['G26', 'G25', 'G5368', 'H157', 'H160'],
+            'kept': ['G5083', 'G5442', 'H8104'], 'keep': ['G5083', 'G5442', 'H8104'], 'preserved': ['G5083'],
+            'mercy': ['G1656', 'G1653', 'H2617', 'H7356'], 'peace': ['G1515', 'H7965'],
+            'grace': ['G5485', 'H2580'], 'multiplied': ['G4129'],
+            'effort': ['G4710'], 'diligence': ['G4710'], 'making': ['G4160'],
+            'write': ['G1125', 'H3789'], 'writing': ['G1125'], 'common': ['G2839'],
+            'salvation': ['G4991', 'H3444', 'H8668'], 'necessity': ['G318'],
+            'encourage': ['G3870'], 'urge': ['G3870'], 'exhort': ['G3870'],
+            'contend': ['G1864'], 'earnestly': ['G1864'], 'faith': ['G4102', 'H530'],
+            'delivered': ['G3860'], 'entrusted': ['G3860'], 'once': ['G530'],
+            'saints': ['G40', 'H6918'], 'holy': ['G40', 'H6918'],
+            'slipped': ['G3921'], 'crept': ['G3921'], 'secretly': ['G3921'],
+            'designated': ['G4270'], 'marked': ['G4270'], 'condemnation': ['G2917'],
+            'ungodly': ['G765'], 'change': ['G3346'], 'pervert': ['G3346'], 'turn': ['G3346'],
+            'licentiousness': ['G766'], 'sensuality': ['G766'], 'immorality': ['G766'],
+            'deny': ['G720'], 'only': ['G3441'], 'master': ['G1203', 'G2962'],
+            'remind': ['G5279'], 'know': ['G1492', 'G1097', 'H3045'],
+            'saved': ['G4982', 'H3467'], 'destroyed': ['G622', 'H6'], 'believe': ['G4100', 'G569', 'H539'],
+            'heaven': ['G3772', 'H8064'], 'heavens': ['G3772', 'H8064'], 'earth': ['G1093', 'H776'],
+            'beginning': ['G746', 'H7225'], 'created': ['G2936', 'H1254'], 'word': ['G3056', 'G4487', 'H1697'],
+            'light': ['G5457', 'H216'], 'life': ['G2222', 'H2416'], 'truth': ['G225', 'H571'],
+            'world': ['G2889', 'H8398'], 'sin': ['G266', 'H2403'], 'death': ['G2288', 'H4194'],
+            'law': ['G3551', 'H8451'], 'heart': ['G2588', 'H3820'], 'soul': ['G5590', 'H5315'],
+            'king': ['G935', 'H4428'], 'kingdom': ['G932', 'H4438'], 'church': ['G1577']
+        };
+
+        function scoreEnglishWordAgainstOrigToken(engWord, tokEl, idx, totalTokens, relPos, ultCtx) {
+            const cleanEng = String(engWord || '').toLowerCase().replace(/[^a-z]/g, '');
+            if (!cleanEng) return 0;
+
+            const tokStrong = (tokEl.dataset.strongs || '').toUpperCase();
+            const tokXlit = (tokEl.dataset.translit || '').toLowerCase().replace(/[^a-z]/g, '');
+            const tokRelPos = totalTokens > 1 ? (idx / (totalTokens - 1)) : 0.5;
+            const posProximity = 1 - Math.abs(tokRelPos - relPos);
+            const isEngHelper = ENGLISH_STOP_AND_HELPER_WORDS.has(cleanEng);
+            let score = 0;
+
+            // 1. Exact unfoldingWord ULT alignment (highest priority when active)
+            if (ultCtx && (ultCtx.strongs.size > 0 || ultCtx.lemmas.size > 0 || ultCtx.contents.size > 0)) {
+                const normTokLem = normOrigForUltAlign(tokEl.dataset.lemma || '');
+                const normTokSurf = normOrigForUltAlign(tokEl.dataset.surface || tokEl.textContent || '');
+                if ((tokStrong && ultCtx.strongs.has(tokStrong)) ||
+                    (normTokLem && ultCtx.lemmas.has(normTokLem)) ||
+                    (normTokSurf && ultCtx.contents.has(normTokSurf))) {
+                    score = Math.max(score, 1400 + (posProximity * 60));
+                }
+            }
+
+            // 2. Strict Closed-Class Function Word Check (e.g. G1722 ἐν ONLY matches in/within/among/by/with/at/on — NEVER 'of'!)
+            if (tokStrong && STRICT_ORIG_FUNCTION_GLOSSES[tokStrong]) {
+                const strictCfg = STRICT_ORIG_FUNCTION_GLOSSES[tokStrong];
+                if (strictCfg.primary.includes(cleanEng)) {
+                    score = Math.max(score, 420 + (posProximity * 45));
+                } else if (strictCfg.secondary.includes(cleanEng)) {
+                    score = Math.max(score, 190 + (posProximity * 35));
+                }
+                return score; // NEVER fall back to messy Strong's definitions for closed-class prepositions/particles!
+            }
+
+            // 3. Direct Proper Name & Biblical Concept Strong's Bridge
+            const searchTerms = new Set(getEnglishSearchTerms(cleanEng));
+            if (BIBLICAL_ENG_TO_STRONGS_BRIDGE[cleanEng] && tokStrong && BIBLICAL_ENG_TO_STRONGS_BRIDGE[cleanEng].includes(tokStrong)) {
+                score = Math.max(score, 620 + (posProximity * 45));
+            }
+            searchTerms.forEach(t => {
+                if (typeof emtvDirectStrongsBoost !== 'undefined' && emtvDirectStrongsBoost[t] && tokStrong && emtvDirectStrongsBoost[t].includes(tokStrong)) {
+                    score = Math.max(score, 560 + (posProximity * 40));
+                }
+                if (BIBLICAL_ENG_TO_STRONGS_BRIDGE[t] && tokStrong && BIBLICAL_ENG_TO_STRONGS_BRIDGE[t].includes(tokStrong)) {
+                    score = Math.max(score, 540 + (posProximity * 40));
+                }
+            });
+
+            // 4. Direct transliteration cognate check (e.g. apostolos <-> apostle, christos <-> christ)
+            if (!isEngHelper && cleanEng.length >= 4 && tokXlit.length >= 4 && (tokXlit.startsWith(cleanEng.slice(0, 4)) || cleanEng.startsWith(tokXlit.slice(0, 4)))) {
+                score = Math.max(score, 350 + (posProximity * 35));
+            }
+
+            // 5. Hebrew prefix check when English word is a preposition/conjunction attached to a Hebrew noun/verb
+            const bookNum = parseInt(tokEl.dataset.bookNum || '40', 10);
+            if (bookNum <= 39 && isEngHelper) {
+                const m = parseOriginalTokenMorphSummary(tokEl.dataset.morph || '', tokEl.dataset.surface || '', tokEl.dataset.lemma || '', tokStrong, true);
+                const cons = normalizeHebrewConsonants(tokEl.dataset.surface || '');
+                if ((cleanEng === 'and' || cleanEng === 'then') && (m.hasVav || cons.startsWith('ו'))) {
+                    score = Math.max(score, 260 + (posProximity * 45));
+                } else if ((cleanEng === 'in' || cleanEng === 'with' || cleanEng === 'by' || cleanEng === 'at') && /^[וו]?ב/.test(cons)) {
+                    score = Math.max(score, 280 + (posProximity * 45));
+                } else if ((cleanEng === 'to' || cleanEng === 'for' || cleanEng === 'unto') && /^[וו]?ל/.test(cons)) {
+                    score = Math.max(score, 280 + (posProximity * 45));
+                } else if ((cleanEng === 'from' || cleanEng === 'of' || cleanEng === 'out') && /^[וו]?מ/.test(cons)) {
+                    score = Math.max(score, 270 + (posProximity * 45));
+                } else if ((cleanEng === 'as' || cleanEng === 'like') && /^[וו]?כ/.test(cons)) {
+                    score = Math.max(score, 280 + (posProximity * 45));
+                } else if (cleanEng === 'the' && m.hasArticle) {
+                    score = Math.max(score, 260 + (posProximity * 45));
+                }
+            }
+
+            // If this is an English stop/helper word (like "of", "the", "a", "for", "to", "are", "who"),
+            // DO NOT match it against verbose Strong's definitions of random nouns/verbs!
+            if (isEngHelper) {
+                return score;
+            }
+
+            // 6. Content-word matching against KJV direct glosses and stripped Strong's definitions
+            const glossStr = tokEl.dataset.gloss || '';
+            const kjvGlossStr = tokEl.dataset.kjvGloss || '';
+            const kjvDirectParts = kjvGlossStr
+                ? kjvGlossStr.split(/[,;]+/).map(p => p.trim()).filter(p => p && !p.startsWith('+') && !p.startsWith('x '))
+                : [];
+            const kjvDirectStr = kjvDirectParts.join(', ');
+
+            const termList = Array.from(searchTerms).filter(t => t.length >= 2 && !ENGLISH_STOP_AND_HELPER_WORDS.has(t));
+            for (let ti = 0; ti < termList.length; ti++) {
+                const term = termList[ti];
+                const isPrimary = ti <= 1;
+                const rx = new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+
+                const exactStandalone = kjvDirectParts.some(p => {
+                    const cleanP = p.replace(/\([^)]*\)/g, '').replace(/^to\s+/i, '').trim();
+                    return cleanP === term;
+                });
+                if (exactStandalone) {
+                    score = Math.max(score, (isPrimary ? 360 : 285) + (posProximity * 40));
+                } else if (kjvDirectStr && rx.test(kjvDirectStr)) {
+                    score = Math.max(score, (isPrimary ? 275 : 220) + (posProximity * 40));
+                } else if (kjvGlossStr && rx.test(kjvGlossStr)) {
+                    score = Math.max(score, (isPrimary ? 130 : 100) + (posProximity * 25));
+                } else if (rx.test(glossStr)) {
+                    const strippedGloss = glossStr.replace(/\([^)]*\)/g, ' ').replace(/as a name[^;.]*/gi, ' ');
+                    if (rx.test(strippedGloss)) {
+                        score = Math.max(score, (isPrimary ? 155 : 120) + (posProximity * 25));
+                    } else {
+                        score = Math.max(score, 45 + (posProximity * 15));
+                    }
+                }
+            }
+            return score;
+        }
+
+        function findBestOrigIdxForContentWord(engWord, tokens, relPos, ultCtx) {
+            let bestIdx = -1;
+            let bestScore = 0;
+            for (let i = 0; i < tokens.length; i++) {
+                const sc = scoreEnglishWordAgainstOrigToken(engWord, tokens[i], i, tokens.length, relPos, ultCtx);
+                if (sc > bestScore) {
+                    bestScore = sc;
+                    bestIdx = i;
+                }
+            }
+            return { idx: bestIdx, score: bestScore };
+        }
+
+        function getVerseEnglishWordsContext(bookNum, chapterNum, verseNum, engWord, relPos, contextInfo) {
+            if (contextInfo && Array.isArray(contextInfo.words) && contextInfo.words.length > 0 && typeof contextInfo.wordIdx === 'number') {
+                return contextInfo;
+            }
+            // Reconstruct automatically (e.g., when called from tablet/phone tap engine without 6th arg)
+            const blocks = getVerseBlocksFast(bookNum, chapterNum, verseNum, null);
+            const words = [];
+            const wordRx = /[a-zA-Z0-9’'-]+/g;
+            blocks.forEach(vb => {
+                const walker = document.createTreeWalker(vb, NodeFilter.SHOW_TEXT, null, false);
+                let tn;
+                while ((tn = walker.nextNode())) {
+                    if (tn.parentElement && tn.parentElement.closest('.lf-cf-inline-badge, .ot-in-nt-inline-badge')) continue;
+                    const txt = tn.nodeValue || '';
+                    let m;
+                    wordRx.lastIndex = 0;
+                    while ((m = wordRx.exec(txt)) !== null) {
+                        const cw = m[0].replace(/^[’'-]+|[’'-]+$/g, '');
+                        if (cw) words.push(cw);
+                    }
+                }
+            });
+            if (words.length === 0) return { words: [engWord], wordIdx: 0 };
+            const targetLow = String(engWord || '').toLowerCase().replace(/[^a-z]/g, '');
+            const approxIdx = Math.round(relPos * (words.length - 1));
+            let bestIdx = approxIdx;
+            let bestDist = 9999;
+            for (let i = 0; i < words.length; i++) {
+                if (words[i].toLowerCase().replace(/[^a-z]/g, '') === targetLow) {
+                    const d = Math.abs(i - approxIdx);
+                    if (d < bestDist) { bestDist = d; bestIdx = i; }
+                }
+            }
+            return { words, wordIdx: bestIdx };
+        }
+
+        function resolveEnglishHelperWordToOrigToken(cleanEng, tokens, relPos, bookNum, ctxInfo, ultCtx) {
+            const isOt = bookNum <= 39;
+            const words = (ctxInfo && ctxInfo.words) || [];
+            const wIdx = (ctxInfo && typeof ctxInfo.wordIdx === 'number') ? ctxInfo.wordIdx : -1;
+            const totalEng = Math.max(1, words.length);
+
+            const findNeighborContent = (dir, maxSteps = 4) => {
+                if (wIdx < 0 || words.length === 0) return null;
+                for (let step = 1; step <= maxSteps; step++) {
+                    const ni = wIdx + (dir * step);
+                    if (ni < 0 || ni >= words.length) break;
+                    const nw = String(words[ni] || '').toLowerCase().replace(/[^a-z]/g, '');
+                    if (!nw || nw.length < 2) continue;
+                    if (!ENGLISH_STOP_AND_HELPER_WORDS.has(nw) || ['you', 'us', 'me', 'him', 'her', 'them', 'our', 'my', 'your', 'his', 'their'].includes(nw)) {
+                        const nRel = totalEng > 1 ? (ni / (totalEng - 1)) : relPos;
+                        const hit = findBestOrigIdxForContentWord(nw, tokens, nRel, null);
+                        if (hit.idx >= 0 && hit.score >= 120) {
+                            return { word: words[ni], clean: nw, engIdx: ni, origIdx: hit.idx, token: tokens[hit.idx], score: hit.score };
+                        }
+                    }
+                }
+                return null;
+            };
+
+            const getMorph = (tok) => parseOriginalTokenMorphSummary(tok.dataset.morph || '', tok.dataset.surface || '', tok.dataset.lemma || '', tok.dataset.strongs || '', isOt);
+
+            // 1. "of" -> Explicit genitive preposition (ἐκ/ἀπό/περί/מִן) OR Greek Genitive Case OR Hebrew Construct Chain!
+            if (cleanEng === 'of') {
+                const nextHit = findNeighborContent(1, 4);
+                const prevHit = findNeighborContent(-1, 3);
+                if (!isOt) {
+                    if (nextHit) {
+                        // First check if an explicit genitive preposition (ἐκ, ἀπό, περί, παρά) immediately precedes target
+                        for (let back = 1; back <= 2; back++) {
+                            const pi = nextHit.origIdx - back;
+                            if (pi >= 0) {
+                                const pSt = (tokens[pi].dataset.strongs || '').toUpperCase();
+                                if (['G1537', 'G575', 'G4012', 'G3844'].includes(pSt)) {
+                                    return { token: tokens[pi], reason: 'Preposition ("of / from")' };
+                                }
+                            }
+                        }
+                        // Otherwise check if nextHit (or immediately adjacent token) is Genitive!
+                        const nm = getMorph(nextHit.token);
+                        if (nm.gramCase === 'Genitive') {
+                            return { token: nextHit.token, reason: 'Genitive case ("of")' };
+                        }
+                        if (nextHit.origIdx + 1 < tokens.length && getMorph(tokens[nextHit.origIdx + 1]).gramCase === 'Genitive') {
+                            return { token: tokens[nextHit.origIdx + 1], reason: 'Genitive case ("of")' };
+                        }
+                    }
+                    // Fallback: nearest Genitive noun/pronoun/adjective to relPos (never a Dative preposition like ἐν!)
+                    let bestGenTok = null, bestGenDist = 999;
+                    tokens.forEach((t, ti) => {
+                        const m = getMorph(t);
+                        if (m.gramCase === 'Genitive' && !m.isArticle) {
+                            const d = Math.abs((tokens.length > 1 ? ti / (tokens.length - 1) : 0.5) - relPos);
+                            if (d < bestGenDist) { bestGenDist = d; bestGenTok = t; }
+                        }
+                    });
+                    if (bestGenTok && bestGenDist < 0.35) {
+                        return { token: bestGenTok, reason: 'Genitive case ("of")' };
+                    }
+                } else {
+                    // Hebrew OT: check for מִן (H4480) or Construct chain!
+                    if (nextHit) {
+                        const nCons = normalizeHebrewConsonants(nextHit.token.dataset.surface || '');
+                        if (/^[וו]?מ/.test(nCons)) return { token: nextHit.token, reason: 'Hebrew מִן ("of / from")' };
+                        if (nextHit.origIdx > 0 && (tokens[nextHit.origIdx - 1].dataset.strongs || '').toUpperCase() === 'H4480') {
+                            return { token: tokens[nextHit.origIdx - 1], reason: 'Hebrew מִן ("of / from")' };
+                        }
+                        if (prevHit && getMorph(prevHit.token).isConstruct) {
+                            return { token: nextHit.token, reason: 'Hebrew Construct ("of")' };
+                        }
+                        if (nextHit.origIdx > 0 && getMorph(tokens[nextHit.origIdx - 1]).isConstruct) {
+                            return { token: nextHit.token, reason: 'Hebrew Construct ("of")' };
+                        }
+                    }
+                }
+            }
+
+            // 2. "to" / "for" / "unto" -> Infinitive ("to write"), explicit preposition (εἰς/πρός/ὑπέρ/διά/γάρ/לְ/אֶל), OR Greek Dative case!
+            if (cleanEng === 'to' || cleanEng === 'for' || cleanEng === 'unto') {
+                const nextHit = findNeighborContent(1, 4);
+                if (!isOt) {
+                    // Clause-initial "For ..." often translates γάρ (G1063)
+                    if (cleanEng === 'for' && wIdx <= 2) {
+                        const garTok = tokens.find((t, ti) => (t.dataset.strongs || '').toUpperCase() === 'G1063' && ti <= 3);
+                        if (garTok) return { token: garTok, reason: 'Conjunction ("for / because")' };
+                    }
+                    if (nextHit) {
+                        const nm = getMorph(nextHit.token);
+                        if (cleanEng === 'to' && nm.isInfinitive) {
+                            return { token: nextHit.token, reason: 'Greek Infinitive ("to ...")' };
+                        }
+                        const allowedPreps = cleanEng === 'for'
+                            ? ['G5228', 'G1519', 'G1223', 'G4012', 'G4314', 'G1909', 'G2596', 'G1063']
+                            : ['G1519', 'G4314', 'G1909', 'G2193'];
+                        for (let back = 1; back <= 3; back++) {
+                            const pi = nextHit.origIdx - back;
+                            if (pi >= 0) {
+                                const pSt = (tokens[pi].dataset.strongs || '').toUpperCase();
+                                if (allowedPreps.includes(pSt)) {
+                                    return { token: tokens[pi], reason: '' };
+                                }
+                            }
+                        }
+                        if (nm.gramCase === 'Dative') {
+                            // If "to those..." and an agreeing Dative article immediately precedes or heads it
+                            const nextRaw = (wIdx + 1 < words.length) ? words[wIdx + 1].toLowerCase() : '';
+                            if (nextRaw === 'those' || nextRaw === 'the') {
+                                for (let back = 1; back <= 4; back++) {
+                                    const ai = nextHit.origIdx - back;
+                                    if (ai >= 0 && getMorph(tokens[ai]).isArticle && getMorph(tokens[ai]).gramCase === 'Dative') {
+                                        return { token: tokens[ai], reason: 'Dative ("to those / to the")' };
+                                    }
+                                }
+                            }
+                            return { token: nextHit.token, reason: `Dative case ("${cleanEng}")` };
+                        }
+                    }
+                } else {
+                    if (cleanEng === 'for' && wIdx <= 2) {
+                        const kiTok = tokens.find((t, ti) => (t.dataset.strongs || '').toUpperCase() === 'H3588' && ti <= 2);
+                        if (kiTok) return { token: kiTok, reason: 'Hebrew כִּי ("for / because")' };
+                    }
+                    if (nextHit) {
+                        const nCons = normalizeHebrewConsonants(nextHit.token.dataset.surface || '');
+                        if (/^[וו]?ל/.test(nCons)) return { token: nextHit.token, reason: `Hebrew לְ ("${cleanEng}")` };
+                        if (nextHit.origIdx > 0 && ['H413', 'H5921'].includes((tokens[nextHit.origIdx - 1].dataset.strongs || '').toUpperCase())) {
+                            return { token: tokens[nextHit.origIdx - 1], reason: '' };
+                        }
+                    }
+                }
+            }
+
+            // 3. "a" / "an" -> Indefinite noun (Greek & Hebrew have no indefinite article)
+            if (cleanEng === 'a' || cleanEng === 'an') {
+                const nextHit = findNeighborContent(1, 3);
+                if (nextHit) {
+                    return { token: nextHit.token, reason: 'Indefinite noun (no word for "a")' };
+                }
+            }
+
+            // 4. "the" -> Agreeing Greek Article right before following noun (or anarthrous noun itself), or Hebrew הַ prefix
+            if (cleanEng === 'the') {
+                const nextHit = findNeighborContent(1, 3);
+                if (nextHit) {
+                    if (!isOt) {
+                        const nm = getMorph(nextHit.token);
+                        for (let back = 1; back <= 4; back++) {
+                            const ai = nextHit.origIdx - back;
+                            if (ai < 0) break;
+                            const am = getMorph(tokens[ai]);
+                            if (am.isArticle && (!nm.gramCase || !am.gramCase || am.gramCase === nm.gramCase)) {
+                                return { token: tokens[ai], reason: 'Definite Article ("the")' };
+                            }
+                        }
+                        return { token: nextHit.token, reason: 'Anarthrous noun (English adds "the")' };
+                    } else {
+                        return { token: nextHit.token, reason: getMorph(nextHit.token).hasArticle ? 'Hebrew Article הַ ("the")' : 'English adds "the"' };
+                    }
+                }
+            }
+
+            // 5. English auxiliary / linking verbs ("are", "is", "was", "were", "be", "been", "may", "have", "has", "had", "will", "shall")
+            if (['are', 'is', 'am', 'was', 'were', 'be', 'been', 'being', 'may', 'might', 'will', 'shall', 'would', 'should', 'have', 'has', 'had', 'do', 'does', 'did'].includes(cleanEng)) {
+                // First check if an explicit εἰμί (G1510) or הָיָה (H1961) sits nearby
+                let eimiTok = null, eimiDist = 999;
+                tokens.forEach((t, ti) => {
+                    const st = (t.dataset.strongs || '').toUpperCase();
+                    if ((!isOt && st === 'G1510') || (isOt && st === 'H1961')) {
+                        const d = Math.abs((tokens.length > 1 ? ti / (tokens.length - 1) : 0.5) - relPos);
+                        if (d < eimiDist) { eimiDist = d; eimiTok = t; }
+                    }
+                });
+                if (eimiTok && eimiDist < 0.30) {
+                    return { token: eimiTok, reason: '' };
+                }
+                // Otherwise anchor to the following verb / participle / predicate adjective (e.g. "are called", "be multiplied")
+                const nextHit = findNeighborContent(1, 4);
+                if (nextHit) {
+                    return { token: nextHit.token, reason: 'Helper verb (part of verb form)' };
+                }
+            }
+
+            // 6. "who" / "those" / "which" -> Explicit relative/demonstrative pronoun OR substantival Greek Article / Participle
+            if (['who', 'whom', 'whose', 'which', 'those'].includes(cleanEng)) {
+                let relTok = null, relDist = 999;
+                tokens.forEach((t, ti) => {
+                    const st = (t.dataset.strongs || '').toUpperCase();
+                    const m = getMorph(t);
+                    const isExplicit = (!isOt && (m.isRelative || ['G3739', 'G3748', 'G3778', 'G1565'].includes(st))) || (isOt && st === 'H834');
+                    if (isExplicit) {
+                        const d = Math.abs((tokens.length > 1 ? ti / (tokens.length - 1) : 0.5) - relPos);
+                        if (d < relDist) { relDist = d; relTok = t; }
+                    }
+                });
+                if (relTok && relDist < 0.35) return { token: relTok, reason: '' };
+                if (!isOt) {
+                    // Check for substantival article (e.g. "to those who are called" -> τοῖς) or participle ("who deny" -> ἀρνούμενοι)
+                    const nextHit = findNeighborContent(1, 4);
+                    if (nextHit) {
+                        const nm = getMorph(nextHit.token);
+                        if (nm.isParticiple) {
+                            return { token: nextHit.token, reason: 'Participle ("who ...")' };
+                        }
+                        for (let back = 1; back <= 5; back++) {
+                            const ai = nextHit.origIdx - back;
+                            if (ai >= 0 && getMorph(tokens[ai]).isArticle) {
+                                return { token: tokens[ai], reason: 'Substantival article ("those who")' };
+                            }
+                        }
+                        return { token: nextHit.token, reason: 'Substantival ("those who")' };
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        async function highlightMatchingOriginalWords(bookNum, chapterNum, verseNum, engWord, relPos, contextInfo = null) {
+            const expectedPrefix = `${bookNum}_${chapterNum}_`;
+            if (!currentParallelChapKey || !currentParallelChapKey.startsWith(expectedPrefix)) {
                 await syncParallelOriginalPane(true, bookNum, chapterNum);
             }
 
             const contentEl = document.getElementById('parallelOriginalContent');
-            if (!contentEl) return;
+            if (!contentEl) return null;
 
             contentEl.querySelectorAll('.orig-word-active').forEach(el => el.classList.remove('orig-word-active'));
             contentEl.querySelectorAll('.parallel-verse-focused').forEach(el => el.classList.remove('parallel-verse-focused'));
@@ -7115,128 +7750,97 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             }
 
             const tokens = Array.from(contentEl.querySelectorAll(`.orig-word-token[data-verse-num="${verseNum}"]`));
-            if (tokens.length === 0) return;
+            if (tokens.length === 0) return null;
 
-            const cleanEng = engWord.toLowerCase().replace(/[^a-z]/g, '');
-            const searchTerms = new Set(getEnglishSearchTerms(cleanEng));
-            if (englishFunctionWordGlosses[cleanEng]) {
-                englishFunctionWordGlosses[cleanEng].forEach(t => searchTerms.add(t));
-            }
-            const termRegexes = Array.from(searchTerms).filter(t => t.length >= 2).map((t, i) => ({
-                term: t,
-                isPrimary: i <= 1,
-                regex: new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i')
-            }));
+            const cleanEng = String(engWord || '').toLowerCase().replace(/[^a-z]/g, '');
+            const ctxInfo = getVerseEnglishWordsContext(bookNum, chapterNum, verseNum, engWord, relPos, contextInfo);
 
             // 0. Exact unfoldingWord ULT <-> SRGNT/UGNT & UHB word alignment lookup (from Door43 \zaln-s tags!)
-            const ultAlignedStrongs = new Set();
-            const ultAlignedLemmas = new Set();
-            const ultAlignedContents = new Set();
+            const ultCtx = { strongs: new Set(), lemmas: new Set(), contents: new Set() };
             if (currentOtVersionSlug === 'ULT' && scriptureDataCache.ultAlignMap) {
                 const vAligns = scriptureDataCache.ultAlignMap.get(`${bookNum}_${chapterNum}_${verseNum}`);
                 if (Array.isArray(vAligns) && vAligns.length > 0) {
                     const cleanExact = String(engWord || '').toLowerCase().replace(/[^a-z0-9']/g, '');
                     vAligns.forEach(al => {
                         if (al.ew && (al.ew.includes(cleanExact) || al.ew.includes(cleanEng))) {
-                            if (al.s) ultAlignedStrongs.add(al.s.toUpperCase());
-                            if (al.l) ultAlignedLemmas.add(al.l);
-                            if (al.c) ultAlignedContents.add(al.c);
+                            if (al.s) ultCtx.strongs.add(al.s.toUpperCase());
+                            if (al.l) ultCtx.lemmas.add(al.l);
+                            if (al.c) ultCtx.contents.add(al.c);
                         }
                     });
                 }
             }
 
-            // Check direct Strong's boost (e.g. "apostle" -> G652, "servant" -> G1401)
-            const boostedStrongs = new Set();
-            searchTerms.forEach(t => {
-                if (typeof emtvDirectStrongsBoost !== 'undefined' && emtvDirectStrongsBoost[t]) {
-                    emtvDirectStrongsBoost[t].forEach(code => boostedStrongs.add(code.toUpperCase()));
-                }
-            });
-
+            // 1. Check syntactic helper-word resolver FIRST (unless ULT gave a direct alignment tag)
             let bestToken = null;
-            let bestScore = -1;
-
-            tokens.forEach((tokEl, idx) => {
-                const glossStr = tokEl.dataset.gloss || '';
-                const kjvGlossStr = tokEl.dataset.kjvGloss || '';
-                const tokStrong = (tokEl.dataset.strongs || '').toUpperCase();
-                const tokXlit = (tokEl.dataset.translit || '').toLowerCase().replace(/[^a-z]/g, '');
-                const tokRelPos = tokens.length > 1 ? (idx / (tokens.length - 1)) : 0.5;
-                const posProximity = 1 - Math.abs(tokRelPos - relPos);
-                let score = 0;
-
-                if (ultAlignedStrongs.size > 0 || ultAlignedLemmas.size > 0 || ultAlignedContents.size > 0) {
-                    const normTokLem = normOrigForUltAlign(tokEl.dataset.lemma || '');
-                    const normTokSurf = normOrigForUltAlign(tokEl.dataset.surface || tokEl.textContent || '');
-                    if ((tokStrong && ultAlignedStrongs.has(tokStrong)) ||
-                        (normTokLem && ultAlignedLemmas.has(normTokLem)) ||
-                        (normTokSurf && ultAlignedContents.has(normTokSurf))) {
-                        score += 1400 + (posProximity * 60);
-                    }
+            let alignmentReason = '';
+            if (ultCtx.strongs.size === 0 && ultCtx.lemmas.size === 0 && ENGLISH_STOP_AND_HELPER_WORDS.has(cleanEng)) {
+                const helperRes = resolveEnglishHelperWordToOrigToken(cleanEng, tokens, relPos, bookNum, ctxInfo, ultCtx);
+                if (helperRes && helperRes.token) {
+                    bestToken = helperRes.token;
+                    alignmentReason = helperRes.reason || '';
                 }
+            }
 
-                if (tokStrong && boostedStrongs.has(tokStrong)) {
-                    score += 550 + (posProximity * 35);
-                }
+            // 2. Score every token in the verse with strict function-word rules + neighbor-phrase anchoring!
+            if (!bestToken) {
+                // Find adjacent English content word matches to disambiguate repeated words (e.g. "Jesus Christ" twice in Jude 1:1!)
+                const prevEng = (ctxInfo.wordIdx > 0) ? ctxInfo.words[ctxInfo.wordIdx - 1] : '';
+                const nextEng = (ctxInfo.wordIdx >= 0 && ctxInfo.wordIdx + 1 < ctxInfo.words.length) ? ctxInfo.words[ctxInfo.wordIdx + 1] : '';
+                const prevClean = prevEng.toLowerCase().replace(/[^a-z]/g, '');
+                const nextClean = nextEng.toLowerCase().replace(/[^a-z]/g, '');
 
-                // Direct transliteration cognate check (e.g. apostolos <-> apostle, petros <-> peter, christos <-> christ)
-                if (cleanEng.length >= 4 && tokXlit.length >= 4 && (tokXlit.startsWith(cleanEng.slice(0, 4)) || cleanEng.startsWith(tokXlit.slice(0, 4)))) {
-                    score += 320 + (posProximity * 30);
-                }
+                let bestScore = -1;
+                tokens.forEach((tokEl, idx) => {
+                    let score = scoreEnglishWordAgainstOrigToken(cleanEng, tokEl, idx, tokens.length, relPos, ultCtx);
 
-                // Separate direct standalone Strong's glosses from secondary "+ phrase" glosses (e.g. H216 "+ day" vs H3117 "day")
-                const kjvDirectParts = kjvGlossStr
-                    ? kjvGlossStr.split(/[,;]+/).map(p => p.trim()).filter(p => p && !p.startsWith('+') && !p.startsWith('x '))
-                    : [];
-                const kjvDirectStr = kjvDirectParts.join(', ');
-
-                for (const item of termRegexes) {
-                    const exactStandalone = kjvDirectParts.some(p => {
-                        const cleanP = p.replace(/\([^)]*\)/g, '').replace(/^to\s+/i, '').trim();
-                        return cleanP === item.term;
-                    });
-                    // Priority 1A: Exact standalone primary gloss (e.g., H3117 "day")
-                    if (exactStandalone) {
-                        score = Math.max(score, (item.isPrimary ? 340 : 270) + (posProximity * 35));
-                    }
-                    // Priority 1B: Match in direct non-"+" KJV/English translation glosses
-                    else if (kjvDirectStr && item.regex.test(kjvDirectStr)) {
-                        score = Math.max(score, (item.isPrimary ? 260 : 210) + (posProximity * 35));
-                    }
-                    // Priority 1C: Secondary "+ phrase" gloss (lower than direct glosses so H216 "+ day" never beats H3117 "day")
-                    else if (kjvGlossStr && item.regex.test(kjvGlossStr)) {
-                        score = Math.max(score, (item.isPrimary ? 120 : 95) + (posProximity * 25));
-                    }
-                    // Priority 2: Match in full gloss (strip parenthetical explanations like "(as a name, Petrus, an apostle)" first)
-                    else if (item.regex.test(glossStr)) {
-                        const strippedGloss = glossStr.replace(/\([^)]*\)/g, ' ').replace(/as a name[^;.]*/gi, ' ');
-                        if (item.regex.test(strippedGloss)) {
-                            score = Math.max(score, (item.isPrimary ? 150 : 115) + (posProximity * 25));
-                        } else {
-                            score = Math.max(score, 45 + (posProximity * 15));
+                    // Neighbor-context bonus: if adjacent English word matches an adjacent Greek/Hebrew word, boost strongly!
+                    if (score > 0) {
+                        if (prevClean && !ENGLISH_STOP_AND_HELPER_WORDS.has(prevClean)) {
+                            const prevPos = Math.max(0, relPos - (1 / Math.max(2, ctxInfo.words.length)));
+                            for (const off of [-1, 1, -2]) {
+                                const ni = idx + off;
+                                if (ni >= 0 && ni < tokens.length) {
+                                    if (scoreEnglishWordAgainstOrigToken(prevClean, tokens[ni], ni, tokens.length, prevPos, null) >= 180) {
+                                        score += 55;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if (nextClean && !ENGLISH_STOP_AND_HELPER_WORDS.has(nextClean)) {
+                            const nextPos = Math.min(1, relPos + (1 / Math.max(2, ctxInfo.words.length)));
+                            for (const off of [1, -1, 2]) {
+                                const ni = idx + off;
+                                if (ni >= 0 && ni < tokens.length) {
+                                    if (scoreEnglishWordAgainstOrigToken(nextClean, tokens[ni], ni, tokens.length, nextPos, null) >= 180) {
+                                        score += 55;
+                                        break;
+                                    }
+                                }
+                            }
                         }
                     }
-                }
 
-                if (score > bestScore) {
-                    bestScore = score;
-                    bestToken = tokEl;
-                }
-            });
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestToken = tokEl;
+                    }
+                });
 
-            // Fallback to proportional position alignment if a proper name or rare English word had no direct gloss hit
-            if (!bestToken || bestScore <= 0) {
-                const approxIdx = Math.min(tokens.length - 1, Math.max(0, Math.round(relPos * (tokens.length - 1))));
-                bestToken = tokens[approxIdx];
+                // 3. Clean fallback if a rare English word had no direct gloss match
+                if (!bestToken || bestScore <= 0) {
+                    const approxIdx = Math.min(tokens.length - 1, Math.max(0, Math.round(relPos * (tokens.length - 1))));
+                    bestToken = tokens[approxIdx];
+                    alignmentReason = 'Approx. position';
+                }
             }
 
             if (bestToken) {
                 bestToken.classList.add('orig-word-active');
-                updateParallelHoverInfoBar(engWord, bestToken);
-
-
+                updateParallelHoverInfoBar(engWord, bestToken, alignmentReason);
             }
+            return bestToken;
         }
 
         function handleOriginalTokenHover(tokEl, evt = null) {
@@ -7249,10 +7853,9 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             }
             tokEl.classList.add('orig-word-active');
 
-            const bookNum = tokEl.dataset.bookNum;
-            const chapterNum = tokEl.dataset.chapterNum;
-            const verseNum = tokEl.dataset.verseNum;
-            const glossStr = (tokEl.dataset.gloss || '').toLowerCase();
+            const bookNum = parseInt(tokEl.dataset.bookNum || '40', 10);
+            const chapterNum = parseInt(tokEl.dataset.chapterNum || '1', 10);
+            const verseNum = parseInt(tokEl.dataset.verseNum || '1', 10);
             const wordIdx = parseInt(tokEl.dataset.wordIdx || '0', 10);
             const totalWords = Math.max(1, parseInt(tokEl.dataset.totalWords || '1', 10));
             const relPos = totalWords > 1 ? (wordIdx / (totalWords - 1)) : 0.5;
@@ -7269,6 +7872,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                 const walker = document.createTreeWalker(blk, NodeFilter.SHOW_TEXT, null, false);
                 let tNode;
                 while ((tNode = walker.nextNode())) {
+                    if (tNode.parentElement && tNode.parentElement.closest('.lf-cf-inline-badge, .ot-in-nt-inline-badge')) continue;
                     const txt = tNode.nodeValue || '';
                     const wRegex = /[a-zA-Z’'-]+/g;
                     let m;
@@ -7312,19 +7916,17 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             wordCandidates.forEach((cand, idx) => {
                 const cleanW = cand.word.toLowerCase().replace(/[^a-z]/g, '');
                 const cleanWAp = cand.word.toLowerCase().replace(/[^a-z0-9']/g, '');
-                if (cleanW.length < 2) return;
+                if (cleanW.length < 1) return;
                 const candRelPos = wordCandidates.length > 1 ? (idx / (wordCandidates.length - 1)) : 0.5;
                 const posProx = 1 - Math.abs(candRelPos - relPos);
-                const terms = getEnglishSearchTerms(cleanW);
                 let score = 0;
+
                 if (ultTargetEngWords.size > 0 && (ultTargetEngWords.has(cleanWAp) || ultTargetEngWords.has(cleanW))) {
                     score = 1200 + posProx * 50;
+                } else {
+                    score = scoreEnglishWordAgainstOrigToken(cleanW, tokEl, wordIdx, totalWords, candRelPos, null);
                 }
-                for (const t of terms) {
-                    if (t.length >= 2 && new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(glossStr)) {
-                        score = Math.max(score, 100 + posProx * 20);
-                    }
-                }
+
                 if (score > bestScore) {
                     bestScore = score;
                     bestCand = cand;
@@ -7478,7 +8080,10 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             if (currentCorpusType === 'srgnt' || isOrigScriptHovered) {
                 highlightMatchingRightPaneEnglishFromLeftOriginal(hoveredWord, bookNum, chapterNum, verseNum, relPos);
             } else {
-                highlightMatchingOriginalWords(bookNum, chapterNum, verseNum, hoveredWord, relPos);
+                highlightMatchingOriginalWords(bookNum, chapterNum, verseNum, hoveredWord, relPos, {
+                    words: allVerseWords.map(w => w.word),
+                    wordIdx: hitWordIndex
+                });
             }
         }
 
@@ -7551,16 +8156,19 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                 return;
             }
 
-            const engStopWords = new Set(['the', 'and', 'to', 'of', 'in', 'a', 'an', 'that', 'was', 'is', 'it', 'for', 'with', 'on', 'upon', 'over']);
             let bestEngSpan = null;
             let bestScore = -1;
+            const origTokIdx = matchedOrigTok ? parseInt(matchedOrigTok.dataset.wordIdx || '0', 10) : 0;
+            const origTotalToks = matchedOrigTok ? Math.max(1, parseInt(matchedOrigTok.dataset.totalWords || '1', 10)) : 1;
 
             engSpans.forEach((sp, idx) => {
                 const cleanW = (sp.dataset.word || '').toLowerCase().replace(/[^a-z]/g, '');
-                if (cleanW.length < 2) return;
+                if (cleanW.length < 1) return;
                 const spRelPos = engSpans.length > 1 ? (idx / (engSpans.length - 1)) : 0.5;
                 const posProx = 1 - Math.abs(spRelPos - relativePos);
-                let score = 0;
+                let score = matchedOrigTok
+                    ? scoreEnglishWordAgainstOrigToken(cleanW, matchedOrigTok, origTokIdx, origTotalToks, spRelPos, null)
+                    : 0;
 
                 if (strongsCode && typeof strictConstructConceptLexemes !== 'undefined') {
                     Object.values(strictConstructConceptLexemes).forEach(cfg => {
@@ -7568,20 +8176,6 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                             score = Math.max(score, 650 + posProx * 40);
                         }
                     });
-                }
-                if (strongsCode && emtvDirectStrongsBoost[cleanW] && emtvDirectStrongsBoost[cleanW].includes(strongsCode)) {
-                    score = Math.max(score, 550 + posProx * 35);
-                }
-
-                const terms = new Set(getEnglishSearchTerms(cleanW));
-                if (englishFunctionWordGlosses[cleanW]) {
-                    englishFunctionWordGlosses[cleanW].forEach(t => terms.add(t));
-                }
-                for (const t of terms) {
-                    if (t.length >= 2 && glossStr && new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(glossStr)) {
-                        const baseVal = engStopWords.has(cleanW) ? 75 : 220;
-                        score = Math.max(score, baseVal + posProx * 45);
-                    }
                 }
 
                 if (score > bestScore) {
@@ -7641,7 +8235,11 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             const totalWords = Math.max(1, parseInt(engSpanEl.dataset.totalWords || '1', 10));
             const relPos = totalWords > 1 ? (wordIdx / (totalWords - 1)) : 0.5;
 
-            const activeOrigTok = await highlightMatchingOriginalWords(bookNum, chapterNum, verseNum, engWord, relPos);
+            const rightVerseEngSpans = contentEl ? Array.from(contentEl.querySelectorAll(`.eng-parallel-token[data-verse-num="${verseNum}"]`)) : [];
+            const activeOrigTok = await highlightMatchingOriginalWords(bookNum, chapterNum, verseNum, engWord, relPos, {
+                words: rightVerseEngSpans.map(s => s.dataset.word || s.textContent.trim()),
+                wordIdx: wordIdx
+            });
             const matchedTok = activeOrigTok || (contentEl ? contentEl.querySelector('.orig-word-token.orig-word-active') : null);
             if (!matchedTok || !editor) return;
 
