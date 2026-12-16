@@ -1905,6 +1905,9 @@
                     <button type="button" id="lfQuickNtSplitToolbarBtn" class="glass-control inline-flex items-center space-x-1.5 cursor-pointer px-2.5 py-1 text-emerald-700 dark:text-emerald-300 font-bold text-xs" title="Split &amp; subordinate New Testament clauses using MACULA Greek syntax trees (Editable + Undoable)">
                         <i class="fa-solid fa-diagram-next text-emerald-500"></i><span>NT Syntax Split</span>
                     </button>
+                    <button type="button" id="lfQuickEnglishSplitToolbarBtn" class="glass-control inline-flex items-center space-x-1.5 cursor-pointer px-2.5 py-1 text-teal-700 dark:text-teal-300 font-bold text-xs" title="Split English clauses across any OT or NT verse range using the 7 English grammatical rules (Editable + Undoable)">
+                        <i class="fa-solid fa-wand-magic-sparkles text-teal-500"></i><span>English Split</span>
+                    </button>
                 </div>
                 <div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px;" id="lfPowerBarRight">
                     <button type="button" id="lfPhrasingUndoBtn" class="glass-control lf-undo-btn px-2 py-1 text-gray-700 dark:text-gray-200 font-bold text-xs cursor-pointer" disabled title="Undo Phrasing (⌘/Ctrl+Z)">
@@ -1987,6 +1990,11 @@
                 e.stopPropagation();
                 openNtSyntaxSplitModal();
             });
+            bar.querySelector('#lfQuickEnglishSplitToolbarBtn').addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openEnglishSplitModal();
+            });
             bar.querySelector('#lfPhrasingUndoBtn').addEventListener('mousedown', (e) => e.preventDefault());
             bar.querySelector('#lfPhrasingUndoBtn').addEventListener('click', (e) => { e.preventDefault(); performPhrasingUndo(); });
             bar.querySelector('#lfPhrasingRedoBtn').addEventListener('mousedown', (e) => e.preventDefault());
@@ -2046,6 +2054,17 @@
                 ntSide.innerHTML = '<span class="flex items-center space-x-2.5"><i class="fa-solid fa-diagram-next text-emerald-500 w-4 text-center"></i><span>NT Syntax Split</span></span><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">NT</span>';
                 ntSide.addEventListener('click', () => openNtSyntaxSplitModal());
                 wSide.parentNode.insertBefore(ntSide, wSide.nextSibling);
+            }
+            if (!document.getElementById('sidebarEnglishSplitBtn')) {
+                const engSide = document.createElement('button');
+                engSide.type = 'button';
+                engSide.id = 'sidebarEnglishSplitBtn';
+                engSide.className = 'glass-control w-full text-teal-700 dark:text-teal-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between cursor-pointer';
+                engSide.title = 'Split English clauses across any verse range (OT or NT) using the 7 English grammatical rules';
+                engSide.innerHTML = '<span class="flex items-center space-x-2.5"><i class="fa-solid fa-wand-magic-sparkles text-teal-500 w-4 text-center"></i><span>English Split</span></span><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300">7 Rules</span>';
+                engSide.addEventListener('click', () => openEnglishSplitModal());
+                const afterEl = document.getElementById('sidebarNtSyntaxSplitBtn') || wSide;
+                afterEl.parentNode.insertBefore(engSide, afterEl.nextSibling);
             }
         }
 
@@ -4010,10 +4029,28 @@
             }
         }
         btn.style.display = 'inline-flex';
+        let engBtn = document.getElementById('lfQuickEnglishSplitToolbarBtn');
+        if (!engBtn) {
+            engBtn = document.createElement('button');
+            engBtn.type = 'button';
+            engBtn.id = 'lfQuickEnglishSplitToolbarBtn';
+            engBtn.className = 'glass-control inline-flex items-center space-x-1.5 cursor-pointer px-2.5 py-1 text-teal-700 dark:text-teal-300 font-bold text-xs';
+            engBtn.title = 'Split English clauses across any OT or NT verse range using the 7 English grammatical rules (Editable + Undoable)';
+            engBtn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles text-teal-500"></i><span>English Split</span>';
+            engBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openEnglishSplitModal();
+            });
+            btn.insertAdjacentElement('afterend', engBtn);
+        } else if (engBtn.previousElementSibling !== btn) {
+            btn.insertAdjacentElement('afterend', engBtn);
+        }
+        engBtn.style.display = 'inline-flex';
         if (leftSlot && !leftSlot.__lfNtSplitGuard && typeof MutationObserver !== 'undefined') {
             leftSlot.__lfNtSplitGuard = true;
             const guardMo = new MutationObserver(() => {
-                if (!document.getElementById('lfQuickNtSplitToolbarBtn')) {
+                if (!document.getElementById('lfQuickNtSplitToolbarBtn') || !document.getElementById('lfQuickEnglishSplitToolbarBtn')) {
                     ensureNtSplitToolbarButton();
                 }
             });
@@ -4022,20 +4059,411 @@
         return btn;
     }
 
-    // Wire Study Dock `Brief` tab (injects `NT Syntax Split` right beside `Cantillation Split`!) & upgrade `Tools -> Auto-Split Clauses` for NT
-    function installNtSyntaxSplitEntryPoints() {
-        // 1. Upgrade Tools -> Auto-Split Clauses so NT books launch NT Syntax Split Studio while OT keeps existing behavior
-        if (typeof window.autoSplitPassageClauses === 'function' && !window.autoSplitPassageClauses.__lfNtEnhanced) {
-            const origAutoSplit = window.autoSplitPassageClauses;
-            const enhanced = function (...args) {
-                const ref = getActiveVisibleRef();
-                if (ref && ref.bookNum >= 40) {
-                    openNtSyntaxSplitModal(ref.bookNum, ref.chapter);
-                    return;
+    /* =========================================================================
+       FEATURE 6B: ENGLISH GRAMMATICAL SPLIT STUDIO (7 RULES + VERSE RANGE)
+       Works across ALL 66 books (OT & NT) with live preview, verse-range picker,
+       semantic labels toggle, Undo/Redo, and Reset Range to Unsplit!
+       ========================================================================= */
+    const ENGLISH_KIND_LABELS = {
+        main: 'Main Clause',
+        sentence: 'New Sentence',
+        major: 'Major Clause',
+        prep: 'Prep Phrase',
+        prepResume: 'Clause Resume',
+        appositive: 'Appositive',
+        participle: 'Participle',
+        infinitive: 'Infinitive',
+        relative: 'Relative Clause',
+        list: 'List Item',
+        coord: 'Coordinate',
+        subord: 'Subordinate',
+        resume: 'Main Resume'
+    };
+
+    const engSplitState = {
+        bookNum: 1,
+        chapter: 1,
+        startVerse: 1,
+        endVerse: 10,
+        maxVerse: 25,
+        applyLabels: true,
+        previewClauses: []
+    };
+
+    function ensureEnglishSplitModalDom() {
+        let ov = document.getElementById('lfEnglishSplitOverlay');
+        if (ov) return ov;
+        ensurePowerStyles();
+
+        ov = document.createElement('div');
+        ov.id = 'lfEnglishSplitOverlay';
+        ov.className = 'lf-ps-overlay';
+        ov.innerHTML = `
+            <div class="lf-ps-dialog" role="dialog" aria-modal="true" aria-label="English Grammatical Clause Split (7 Rules)">
+                <div class="lf-ps-header">
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#0d9488,#0284c7);color:#fff;display:flex;align-items:center;justify-content:center;">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        </div>
+                        <div>
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <strong style="font-size:15px;">English Split &amp; Subordination</strong>
+                                <span id="lfEngSplitRefBadge" style="padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:#ccfbf1;color:#115e59;">2 Peter 1:1–21</span>
+                                <span style="padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:#e0f2fe;color:#075985;">7 English Grammar Rules (OT &amp; NT)</span>
+                            </div>
+                            <div style="font-size:11px;opacity:0.74;">Splits prepositions (excl. &ldquo;of&rdquo;), appositives, participles, non-complementary infinitives, relative clauses, lists &amp; conjunctions &bull; Editable + ⌘/Ctrl+Z undo</div>
+                        </div>
+                    </div>
+                    <button type="button" id="lfEngSplitCloseBtn" style="border:none;background:transparent;font-size:19px;font-weight:800;cursor:pointer;color:inherit;padding:2px 8px;" title="Close (Esc)">✕</button>
+                </div>
+
+                <!-- Controls Bar -->
+                <div style="padding:10px 18px;border-bottom:1px solid rgba(148,163,184,0.22);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;" class="bg-slate-50/90 dark:bg-zinc-900/90">
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                        <button type="button" id="lfEngSplitLabelsToggle" class="lf-ps-pill active" title="Auto-apply semantic relationship pills (Purpose, Result, Means/Manner, Apposition, Series, Coordinate, Contrary)">Semantic Labels: On</button>
+                        <span style="font-size:11px;opacity:0.72;" class="hidden sm:inline">Preview updates live as you adjust the verse range</span>
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11.5px;">
+                        <span style="font-weight:700;opacity:0.75;">Verses:</span>
+                        <input type="number" id="lfEngSplitStartV" min="1" value="1" style="width:52px;padding:3px 6px;border-radius:8px;border:1px solid rgba(148,163,184,0.45);background:transparent;font-weight:800;text-align:center;" class="select-text">
+                        <span>–</span>
+                        <input type="number" id="lfEngSplitEndV" min="1" value="21" style="width:52px;padding:3px 6px;border-radius:8px;border:1px solid rgba(148,163,184,0.45);background:transparent;font-weight:800;text-align:center;" class="select-text">
+                        <button type="button" id="lfEngSplitFullChapBtn" class="lf-ps-pill" style="padding:3px 8px;font-size:10.5px;">Full Ch</button>
+                    </div>
+                </div>
+
+                <!-- Live Visual Preview Body -->
+                <div id="lfEngSplitPreviewBody" class="lf-ps-body"></div>
+
+                <!-- Action Footer -->
+                <div class="lf-ps-footer">
+                    <div style="font-size:10.5px;">
+                        <strong>7 Rules:</strong> Prepositions (not <em>of</em>) &bull; Appositives &bull; Participles + Modifiers &bull; Non-Complementary Infinitives &bull; Non-Substantival Relatives &bull; Lists &bull; Coordinate Conjunctions
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                        <button type="button" id="lfEngSplitResetBtn" class="lf-ps-pill" style="color:#b91c1c;border-color:rgba(220,38,38,0.35);" title="Rejoin the selected verses into single unsplit lines (Undoable)">
+                            <i class="fa-solid fa-rotate-left"></i>Reset Range to Unsplit
+                        </button>
+                        <button type="button" id="lfEngSplitApplyBtn" style="padding:7px 16px;border-radius:999px;border:none;background:linear-gradient(135deg,#0d9488,#0284c7);color:#fff;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(13,148,136,0.32);display:inline-flex;align-items:center;gap:6px;">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i><span>Apply to Flow Editor</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(ov);
+
+        ov.addEventListener('click', (e) => { if (e.target === ov) closeEnglishSplitModal(); });
+        ov.querySelector('#lfEngSplitCloseBtn').addEventListener('click', closeEnglishSplitModal);
+
+        ov.querySelector('#lfEngSplitLabelsToggle').addEventListener('click', (e) => {
+            engSplitState.applyLabels = !engSplitState.applyLabels;
+            e.currentTarget.classList.toggle('active', engSplitState.applyLabels);
+            e.currentTarget.textContent = engSplitState.applyLabels ? 'Semantic Labels: On' : 'Semantic Labels: Off';
+            recomputeAndRenderEnglishSplitPreview();
+        });
+
+        const onRangeChange = () => {
+            const s = Math.max(1, Math.min(engSplitState.maxVerse, parseInt(ov.querySelector('#lfEngSplitStartV').value, 10) || 1));
+            const e = Math.max(s, Math.min(engSplitState.maxVerse, parseInt(ov.querySelector('#lfEngSplitEndV').value, 10) || engSplitState.maxVerse));
+            engSplitState.startVerse = s;
+            engSplitState.endVerse = e;
+            recomputeAndRenderEnglishSplitPreview();
+        };
+        ov.querySelector('#lfEngSplitStartV').addEventListener('input', onRangeChange);
+        ov.querySelector('#lfEngSplitEndV').addEventListener('input', onRangeChange);
+        ov.querySelector('#lfEngSplitStartV').addEventListener('change', onRangeChange);
+        ov.querySelector('#lfEngSplitEndV').addEventListener('change', onRangeChange);
+
+        ov.querySelector('#lfEngSplitFullChapBtn').addEventListener('click', () => {
+            engSplitState.startVerse = 1;
+            engSplitState.endVerse = engSplitState.maxVerse;
+            ov.querySelector('#lfEngSplitStartV').value = '1';
+            ov.querySelector('#lfEngSplitEndV').value = String(engSplitState.maxVerse);
+            recomputeAndRenderEnglishSplitPreview();
+        });
+
+        ov.querySelector('#lfEngSplitApplyBtn').addEventListener('click', applyEnglishSplitToEditor);
+        ov.querySelector('#lfEngSplitResetBtn').addEventListener('click', resetEnglishSplitRangeInEditor);
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && ov.classList.contains('open')) closeEnglishSplitModal();
+        });
+
+        return ov;
+    }
+
+    function recomputeAndRenderEnglishSplitPreview() {
+        const { bookNum, chapter, startVerse, endVerse, applyLabels } = engSplitState;
+        const bName = BOOK_NAMES[bookNum] || 'Book';
+        const refBadge = document.getElementById('lfEngSplitRefBadge');
+        if (refBadge) {
+            refBadge.textContent = (startVerse === 1 && endVerse === engSplitState.maxVerse)
+                ? `${bName} ${chapter} (Full Ch)`
+                : `${bName} ${chapter}:${startVerse}–${endVerse}`;
+        }
+
+        const verses = readChapterVersesFromEditor(bookNum, chapter).filter((v) => v.verse >= startVerse && v.verse <= endVerse);
+        const splitter = (typeof window.splitEnglishVerseByGrammarRules === 'function')
+            ? window.splitEnglishVerseByGrammarRules
+            : (txt) => [{ text: txt, level: 0, kind: 'main', relation: '' }];
+
+        const allClauses = [];
+        let englishVerseCount = 0;
+
+        verses.forEach((vObj) => {
+            if (!vObj.text) return;
+            if (!/[A-Za-z]{2,}/.test(vObj.text)) {
+                allClauses.push({ verse: vObj.verse, text: vObj.text, level: 0, rel: '', note: 'Original Script' });
+                return;
+            }
+            englishVerseCount++;
+            const parts = splitter(vObj.text);
+            parts.forEach((p, idx) => {
+                let rel = p.relation || '';
+                if (!rel && idx > 0 && typeof window.detectClauseHingeSuggestion === 'function') {
+                    const hinge = window.detectClauseHingeSuggestion(p.text);
+                    if (hinge) rel = hinge.relation;
                 }
-                return origAutoSplit.apply(this, args);
+                allClauses.push({
+                    verse: vObj.verse,
+                    text: p.text,
+                    level: Math.max(0, Math.min(4, p.level || 0)),
+                    rel,
+                    note: ENGLISH_KIND_LABELS[p.kind] || (p.level > 0 ? 'Subordinate' : 'Main Clause')
+                });
+            });
+        });
+
+        engSplitState.previewClauses = allClauses;
+
+        const body = document.getElementById('lfEngSplitPreviewBody');
+        if (!body) return;
+        if (!allClauses.length) {
+            body.innerHTML = '<div style="padding:24px;text-align:center;opacity:0.7;">No verses found in this range.</div>';
+            return;
+        }
+        if (englishVerseCount === 0) {
+            body.innerHTML = '<div style="padding:24px;text-align:center;opacity:0.8;">Switch to an English Bible translation (e.g. LEB, BSB, ULT, WEB, KJV) to use English Split — or use <strong>NT Syntax Split</strong> for Greek!</div>';
+            return;
+        }
+
+        let lastShownV = -1;
+        body.innerHTML = `
+            <div class="lf-ps-card" style="padding:14px 16px;display:flex;flex-direction:column;gap:4px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid rgba(148,163,184,0.22);font-size:11px;opacity:0.78;">
+                    <span><strong>${allClauses.length} clauses</strong> across ${verses.length} verse${verses.length === 1 ? '' : 's'} &bull; Ready to edit in Flow mode after applying</span>
+                    <span>Indents = grammatical subordination depth</span>
+                </div>
+                ${allClauses.map((cl) => {
+                    const showV = cl.verse !== lastShownV;
+                    lastShownV = cl.verse;
+                    const indentPx = cl.level * 22;
+                    const sem = (applyLabels && cl.rel && SEMANTIC_STYLES[cl.rel]) ? SEMANTIC_STYLES[cl.rel] : null;
+                    return `
+                        <div style="margin-left:${indentPx}px;${cl.level > 0 ? 'border-left:2.5px solid #0d9488;padding-left:11px;' : ''}padding-top:3px;padding-bottom:3px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px;">
+                            <div style="font-family:Georgia,serif;font-size:15.5px;line-height:1.55;flex:1 1 240px;">
+                                ${showV ? `<span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:800;color:#d97706;margin-right:6px;">v${cl.verse}</span>` : ''}
+                                <span>${escapeHtml(cl.text)}</span>
+                            </div>
+                            <div style="display:inline-flex;align-items:center;gap:5px;flex-shrink:0;">
+                                ${sem ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;background:${sem.bg};color:${sem.text};border:1px solid ${sem.dot};"><span style="width:6px;height:6px;border-radius:999px;background:${sem.dot};"></span>${escapeHtml(cl.rel)}</span>` : ''}
+                                <span style="padding:1px 6px;border-radius:6px;font-size:9.5px;font-weight:700;background:rgba(148,163,184,0.16);opacity:0.82;">${escapeHtml(cl.note)}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+        `;
+    }
+
+    function applyEnglishSplitToEditor() {
+        const ed = getEditor();
+        const { bookNum, chapter, startVerse, endVerse, previewClauses, applyLabels } = engSplitState;
+        if (!ed || !previewClauses.length) {
+            showPowerToast('No verses to split in this range.', 2200);
+            return;
+        }
+
+        recordPhrasingUndoSnapshot(`English Split (${BOOK_NAMES[bookNum]} ${chapter}:${startVerse}-${endVerse})`);
+
+        // Turn Flow Mode ON so indents, subordination lines, and handles are immediately visible!
+        if (document.body.classList.contains('hide-text-flow') && typeof window.toggleTextFlowVisibility === 'function') {
+            window.toggleTextFlowVisibility(true);
+        }
+
+        const bName = BOOK_NAMES[bookNum] || '';
+        const clausesByVerse = new Map();
+        previewClauses.forEach((cl) => {
+            if (!clausesByVerse.has(cl.verse)) clausesByVerse.set(cl.verse, []);
+            clausesByVerse.get(cl.verse).push(cl);
+        });
+
+        const editorVerses = readChapterVersesFromEditor(bookNum, chapter).filter((v) => v.verse >= startVerse && v.verse <= endVerse);
+        let appliedVerses = 0;
+        let appliedClauses = 0;
+
+        editorVerses.forEach((vObj) => {
+            const targetClauses = clausesByVerse.get(vObj.verse);
+            if (!targetClauses || !targetClauses.length || !vObj.blocks.length) return;
+
+            // Preserve any existing exegetical notes across prior blocks of this verse
+            const preservedNotes = [];
+            vObj.blocks.forEach((b) => {
+                if (b.dataset && b.dataset.exegeticalNotes && b.dataset.exegeticalNotes.trim()) {
+                    preservedNotes.push(b.dataset.exegeticalNotes.trim());
+                }
+            });
+
+            const anchor = vObj.blocks[0];
+            const parent = anchor.parentNode;
+            const frag = document.createDocumentFragment();
+
+            targetClauses.forEach((cl, idx) => {
+                const div = document.createElement('div');
+                div.dataset.bookNum = String(bookNum);
+                div.dataset.bookName = bName;
+                div.dataset.chapterNum = String(chapter);
+                div.dataset.verseNum = String(vObj.verse);
+                div.dataset.edited = 'true';
+                div.textContent = cl.text;
+
+                if (idx === 0 && preservedNotes.length > 0) {
+                    div.dataset.exegeticalNotes = preservedNotes.join('<hr style="margin:6px 0;opacity:0.25;">');
+                }
+
+                if (cl.level > 0) {
+                    div.style.marginLeft = `${(cl.level * 1.5).toFixed(1)}rem`;
+                    div.classList.add('has-indent');
+                }
+                if (applyLabels && cl.rel && SEMANTIC_STYLES[cl.rel]) {
+                    const s = SEMANTIC_STYLES[cl.rel];
+                    div.dataset.relation = cl.rel;
+                    div.dataset.relDot = s.dot;
+                    div.dataset.relBg = s.bg;
+                    div.dataset.relText = s.text;
+                }
+                frag.appendChild(div);
+            });
+
+            parent.insertBefore(frag, anchor);
+            vObj.blocks.forEach((oldBlk) => oldBlk.remove());
+            appliedVerses++;
+            appliedClauses += targetClauses.length;
+        });
+
+        if (typeof window.refreshDocumentBlockAttributes === 'function') window.refreshDocumentBlockAttributes();
+        if (typeof window.syncOverlayControls === 'function') window.syncOverlayControls();
+        if (typeof window.decorateEditorWithOtInNtBadges === 'function') window.decorateEditorWithOtInNtBadges();
+        if (typeof window.scheduleSaveActiveProjectData === 'function') window.scheduleSaveActiveProjectData();
+
+        closeEnglishSplitModal();
+        showPowerToast(`Applied English Split: ${appliedVerses}v → ${appliedClauses} clauses (⌘/Ctrl+Z to undo)`, 2800);
+    }
+
+    function resetEnglishSplitRangeInEditor() {
+        const ed = getEditor();
+        const { bookNum, chapter, startVerse, endVerse } = engSplitState;
+        if (!ed) return;
+
+        recordPhrasingUndoSnapshot(`Reset Split (${BOOK_NAMES[bookNum]} ${chapter}:${startVerse}-${endVerse})`);
+        const bName = BOOK_NAMES[bookNum] || '';
+        const editorVerses = readChapterVersesFromEditor(bookNum, chapter).filter((v) => v.verse >= startVerse && v.verse <= endVerse);
+
+        editorVerses.forEach((vObj) => {
+            if (!vObj.blocks.length) return;
+            const preservedNotes = [];
+            vObj.blocks.forEach((b) => {
+                if (b.dataset && b.dataset.exegeticalNotes && b.dataset.exegeticalNotes.trim()) {
+                    preservedNotes.push(b.dataset.exegeticalNotes.trim());
+                }
+            });
+            const anchor = vObj.blocks[0];
+            const div = document.createElement('div');
+            div.dataset.bookNum = String(bookNum);
+            div.dataset.bookName = bName;
+            div.dataset.chapterNum = String(chapter);
+            div.dataset.verseNum = String(vObj.verse);
+            div.dataset.verseHead = 'true';
+            div.dataset.edited = 'true';
+            div.textContent = vObj.text;
+            if (preservedNotes.length > 0) {
+                div.dataset.exegeticalNotes = preservedNotes.join('<hr style="margin:6px 0;opacity:0.25;">');
+            }
+            anchor.parentNode.insertBefore(div, anchor);
+            vObj.blocks.forEach((b) => b.remove());
+        });
+
+        if (typeof window.refreshDocumentBlockAttributes === 'function') window.refreshDocumentBlockAttributes();
+        if (typeof window.syncOverlayControls === 'function') window.syncOverlayControls();
+        if (typeof window.decorateEditorWithOtInNtBadges === 'function') window.decorateEditorWithOtInNtBadges();
+        if (typeof window.scheduleSaveActiveProjectData === 'function') window.scheduleSaveActiveProjectData();
+
+        recomputeAndRenderEnglishSplitPreview();
+        showPowerToast('Reset selected verses to unsplit lines', 1800);
+    }
+
+    function openEnglishSplitModal(explicitBookNum = null, explicitChapter = null, explicitStartV = null, explicitEndV = null) {
+        const ref = (explicitBookNum && explicitChapter)
+            ? { bookNum: parseInt(explicitBookNum, 10), chapter: parseInt(explicitChapter, 10), verse: parseInt(explicitStartV || 1, 10) }
+            : getActiveVisibleRef();
+
+        if (getCorpusTypeSafe() === 'srgnt') {
+            showPowerToast('Switch to an English Bible (LEB, BSB, ULT, WEB, KJV) for English Split — or use NT Syntax Split for Greek!', 3200);
+            return;
+        }
+
+        const chapVerses = readChapterVersesFromEditor(ref.bookNum, ref.chapter);
+        const maxV = chapVerses.length ? chapVerses[chapVerses.length - 1].verse : 30;
+
+        // If the top jump box already has a verse range for this exact book/chapter (e.g. "2 Peter 1:1-5"), pre-fill it!
+        let defaultStart = 1;
+        let defaultEnd = maxV;
+        if (!explicitStartV && !explicitEndV) {
+            const topRefInput = document.getElementById('passageRefInput');
+            const topVal = topRefInput ? topRefInput.value.trim() : '';
+            if (topVal && /:/.test(topVal) && typeof window.parseScriptureReference === 'function') {
+                const parsed = window.parseScriptureReference(topVal);
+                if (parsed && parsed.bookNum === ref.bookNum && parsed.chapter === ref.chapter) {
+                    defaultStart = Math.max(1, Math.min(maxV, parsed.startVerse || 1));
+                    defaultEnd = Math.max(defaultStart, Math.min(maxV, parsed.endVerse < 200 ? parsed.endVerse : maxV));
+                }
+            }
+        }
+
+        engSplitState.bookNum = ref.bookNum;
+        engSplitState.chapter = ref.chapter;
+        engSplitState.maxVerse = maxV;
+        engSplitState.startVerse = explicitStartV ? Math.max(1, Math.min(maxV, parseInt(explicitStartV, 10))) : defaultStart;
+        engSplitState.endVerse = explicitEndV ? Math.max(engSplitState.startVerse, Math.min(maxV, parseInt(explicitEndV, 10))) : defaultEnd;
+
+        const ov = ensureEnglishSplitModalDom();
+        ov.querySelector('#lfEngSplitStartV').max = String(maxV);
+        ov.querySelector('#lfEngSplitEndV').max = String(maxV);
+        ov.querySelector('#lfEngSplitStartV').value = String(engSplitState.startVerse);
+        ov.querySelector('#lfEngSplitEndV').value = String(engSplitState.endVerse);
+        ov.classList.add('open');
+
+        recomputeAndRenderEnglishSplitPreview();
+    }
+
+    function closeEnglishSplitModal() {
+        const ov = document.getElementById('lfEnglishSplitOverlay');
+        if (ov) ov.classList.remove('open');
+    }
+
+    window.openEnglishSplitModal = openEnglishSplitModal;
+    window.closeEnglishSplitModal = closeEnglishSplitModal;
+
+    // Wire Study Dock `Brief` tab (injects `NT Syntax Split` & `English Split` right beside `Cantillation Split`!) & wire `Tools -> Auto-Split Clauses` to open English Split Studio
+    function installNtSyntaxSplitEntryPoints() {
+        // 1. Upgrade Tools -> Auto-Split Clauses so clicking it opens the English Split Studio (with verse range & live preview)
+        if (typeof window.autoSplitPassageClauses === 'function' && !window.autoSplitPassageClauses.__lfEngModalEnhanced) {
+            const enhanced = function () {
+                const ref = getActiveVisibleRef();
+                openEnglishSplitModal(ref.bookNum, ref.chapter);
             };
-            enhanced.__lfNtEnhanced = true;
+            enhanced.__lfEngModalEnhanced = true;
             window.autoSplitPassageClauses = enhanced;
         }
 
@@ -4068,6 +4496,28 @@
                 }
             });
             cantBtn.parentElement.insertBefore(btn, cantBtn.nextSibling);
+            if (!cantBtn.parentElement.querySelector('#lfDockEnglishSplitBtn')) {
+                const eBtn = document.createElement('button');
+                eBtn.type = 'button';
+                eBtn.id = 'lfDockEnglishSplitBtn';
+                eBtn.className = cantBtn.className;
+                eBtn.style.cssText = cantBtn.style.cssText;
+                eBtn.textContent = 'English Split';
+                eBtn.title = 'Split English clauses across any OT/NT verse range using the 7 English grammatical rules';
+                eBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const dockInput = (dock || cantBtn.closest('section, aside, div')).querySelector('input[type="text"]');
+                    const val = dockInput ? dockInput.value.trim() : '';
+                    const parsed = (val && typeof window.parseScriptureReference === 'function') ? window.parseScriptureReference(val) : null;
+                    if (parsed) {
+                        openEnglishSplitModal(parsed.bookNum, parsed.chapter, parsed.startVerse, parsed.endVerse < 200 ? parsed.endVerse : null);
+                    } else {
+                        openEnglishSplitModal();
+                    }
+                });
+                btn.parentElement.insertBefore(eBtn, btn.nextSibling);
+            }
         };
 
         tryInjectDockPill();

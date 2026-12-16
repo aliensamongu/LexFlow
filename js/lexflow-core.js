@@ -7089,66 +7089,889 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             syncOverlayControls();
         }
 
-        function autoSplitPassageClauses() {
-            if (!editor) return;
-            const anchorBlk = findTopVisibleVerseBlock() || findViewportAnchorBlock();
-            if (!anchorBlk) return;
+        /* =========================================================================
+           7-RULE ENGLISH GRAMMATICAL AUTO-SPLIT PHRASING ENGINE
+           1. Prepositions (except 'of' — genitive)
+           2. Appositives
+           3. Participles along with their modifiers
+           4. Non-complementary Infinitives (excludes complementary/verb-completion infinitives)
+           5. Relative Clauses (excludes substantival relatives like "those who", "the one who", "all that")
+           6. Lists (comma-separated series & correlatives)
+           7. Coordinate Conjunctions (and, but, or, nor, yet, so)
+           ========================================================================= */
+        const LF_SPLIT_MULTI_WORD_PREPS = [
+            'in the midst of', 'in the presence of', 'in the sight of', 'into the midst of',
+            'in accordance with', 'for the sake of', 'on behalf of', 'in front of',
+            'in spite of', 'by means of', 'as far as', 'according to', 'because of',
+            'instead of', 'apart from', 'away from', 'out of', 'along with', 'together with',
+            'prior to', 'contrary to', 'due to', 'next to', 'near to', 'close to',
+            'up to', 'down to', 'as for', 'as to', 'from among', 'from before', 'from under', 'from within'
+        ];
 
-            const bookNum = anchorBlk.dataset.bookNum || '1';
-            const chapNum = anchorBlk.dataset.chapterNum || '1';
+        const LF_SPLIT_PROTECTED_IDIOMS = [
+            'once and for all', 'forever and ever', 'ever and ever', 'from time to time',
+            'day by day', 'face to face', 'one by one', 'little by little', 'side by side',
+            'hand in hand', 'more and more', 'again and again', 'now and then', 'here and there',
+            'to and fro', 'up and down', 'in and out', 'back and forth', 'by and by'
+        ];
 
-            const chapBlocks = Array.from(editor.querySelectorAll(
-                `div[data-book-num="${bookNum}"][data-chapter-num="${chapNum}"]:not(.lex-chapter-banner)`
-            ));
-            if (chapBlocks.length === 0) return;
+        const LF_SPLIT_SINGLE_PREPS = new Set([
+            'in', 'into', 'on', 'upon', 'onto', 'for', 'from', 'to', 'toward', 'towards',
+            'with', 'without', 'by', 'through', 'throughout', 'among', 'amongst', 'between',
+            'against', 'before', 'after', 'under', 'underneath', 'beneath', 'over', 'above',
+            'around', 'about', 'concerning', 'regarding', 'unto', 'until', 'till', 'since',
+            'beyond', 'beside', 'besides', 'near', 'at', 'within', 'across', 'along',
+            'amid', 'amidst', 'behind', 'below', 'during', 'except', 'inside', 'outside', 'via'
+        ]); // Explicitly excludes 'of' (genitive)
+
+        const LF_SPLIT_PARTICLE_PRONE_PREPS = new Set([
+            'in', 'out', 'up', 'down', 'off', 'on', 'over', 'away', 'back', 'forth', 'around', 'by', 'through'
+        ]);
+
+        const LF_SPLIT_COORD_CONJS = new Set(['and', 'but', 'or', 'nor', 'yet', 'so']);
+
+        const LF_SPLIT_DETERMINERS = new Set([
+            'the', 'a', 'an', 'this', 'that', 'these', 'those', 'my', 'our', 'your', 'his', 'her', 'its', 'their',
+            'every', 'any', 'some', 'no', 'all', 'each', 'both', 'many', 'much', 'few', 'several', 'certain', 'such', 'other', 'another', 'own'
+        ]);
+
+        const LF_SPLIT_PRONOUNS = new Set([
+            'i', 'me', 'you', 'he', 'him', 'she', 'her', 'it', 'we', 'us', 'they', 'them',
+            'myself', 'yourself', 'yourselves', 'himself', 'herself', 'itself', 'ourselves', 'themselves',
+            'everyone', 'anyone', 'someone', 'nobody', 'nothing', 'everything', 'anything', 'something',
+            'whoever', 'whomever', 'whatever', 'whosoever', 'none', 'one', 'ones', 'whom', 'which', 'who'
+        ]);
+
+        const LF_SPLIT_BE_AND_AUX = new Set([
+            'am', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
+            'have', 'has', 'had', 'do', 'does', 'did',
+            'will', 'shall', 'would', 'should', 'can', 'could', 'may', 'might', 'must'
+        ]);
+
+        const LF_SPLIT_NON_PARTICIPLE_ING = new Set([
+            'king', 'thing', 'nothing', 'anything', 'something', 'everything', 'morning', 'evening',
+            'beginning', 'offering', 'blessing', 'dwelling', 'building', 'understanding', 'meaning',
+            'feeling', 'spring', 'ring', 'wing', 'sing', 'bring', 'string', 'sling', 'sting',
+            'lightning', 'offspring', 'wedding', 'clothing', 'everlasting', 'ceiling', 'sibling',
+            'footing', 'heading', 'timing', 'meeting', 'greeting', 'warning', 'during', 'according',
+            'concerning', 'regarding', 'including', 'excluding', 'following', 'surrounding'
+        ]);
+
+        const LF_SPLIT_PARTICIPLE_MOD_ADVERBS = new Set([
+            'not', 'never', 'always', 'still', 'already', 'now', 'also', 'even', 'only', 'just',
+            'thus', 'so', 'well', 'once', 'long', 'ever', 'all', 'having', 'being', 'thereby', 'hereafter'
+        ]);
+
+        const LF_SPLIT_COMMON_PAST_PARTICIPLES = new Set([
+            'loved', 'beloved', 'kept', 'called', 'delivered', 'designated', 'appointed', 'chosen',
+            'written', 'born', 'begotten', 'sent', 'given', 'made', 'known', 'seen', 'heard', 'found',
+            'led', 'driven', 'cast', 'slain', 'killed', 'bound', 'broken', 'spoken', 'taken', 'brought',
+            'hidden', 'forgiven', 'risen', 'fallen', 'clothed', 'crucified', 'filled', 'sanctified',
+            'justified', 'redeemed', 'saved', 'condemned', 'blessed', 'cursed', 'crowned', 'sealed',
+            'rooted', 'grounded', 'built', 'established', 'united', 'reconciled', 'washed', 'cleansed',
+            'poured', 'scattered', 'gathered', 'numbered', 'named', 'prepared', 'promised', 'preached',
+            'proclaimed', 'revealed', 'taught', 'trained', 'tested', 'tried', 'tempted', 'troubled',
+            'persecuted', 'afflicted', 'oppressed', 'humbled', 'exalted', 'glorified', 'raised', 'seated',
+            'buried', 'pierced', 'wounded', 'crushed', 'torn', 'sworn', 'sown', 'grown', 'shown',
+            'drawn', 'thrown', 'held', 'laid', 'set', 'put', 'left', 'sold', 'told', 'paid', 'said',
+            'entrusted', 'dedicated', 'consecrated', 'anointed', 'ordained', 'destined', 'predestined',
+            'created', 'formed', 'fashioned', 'marked', 'counted', 'reckoned', 'credited', 'declared',
+            'judged', 'convicted', 'healed', 'restored', 'renewed', 'transformed', 'conformed', 'changed',
+            'adopted', 'grafted', 'planted', 'refined', 'purified', 'perfected', 'completed', 'finished',
+            'fulfilled', 'accomplished', 'obtained', 'received', 'accepted', 'rejected', 'despised',
+            'hated', 'mocked', 'betrayed', 'arrested', 'seized', 'imprisoned', 'chained', 'stoned',
+            'sacrificed', 'destroyed', 'devoured', 'consumed', 'burned', 'withered', 'overcome',
+            'conquered', 'defeated', 'subdued', 'amazed', 'astonished', 'burdened', 'anchored', 'fixed',
+            'founded', 'supported', 'upheld', 'sustained', 'strengthened', 'empowered', 'equipped',
+            'dressed', 'arrayed', 'adorned', 'wrapped', 'covered', 'veiled', 'protected', 'guarded',
+            'preserved', 'reserved', 'honored', 'praised', 'manifested', 'exposed', 'opened', 'closed',
+            'divided', 'separated', 'joined', 'connected', 'attached', 'married', 'betrothed', 'abandoned',
+            'forsaken', 'forgotten', 'remembered', 'recorded', 'done', 'gone', 'begun', 'sung',
+            'hung', 'struck', 'stricken', 'smitten', 'beaten', 'eaten', 'forbidden', 'shaken', 'stolen',
+            'woven', 'trodden', 'bitten', 'lifted', 'offered', 'suffered', 'moved', 'stirred', 'compelled'
+        ]);
+
+        const LF_SPLIT_COMPLEMENTARY_INF_TRIGGERS = new Set([
+            'want', 'wants', 'wanted', 'wanting', 'wish', 'wishes', 'wished', 'wishing',
+            'desire', 'desires', 'desired', 'desiring', 'long', 'longs', 'longed', 'longing',
+            'hope', 'hopes', 'hoped', 'hoping', 'expect', 'expects', 'expected', 'expecting',
+            'plan', 'plans', 'planned', 'planning', 'intend', 'intends', 'intended', 'intending',
+            'mean', 'means', 'meant', 'try', 'tries', 'tried', 'trying',
+            'attempt', 'attempts', 'attempted', 'seek', 'seeks', 'sought', 'seeking',
+            'strive', 'strives', 'strove', 'striving', 'endeavor', 'endeavors', 'endeavored',
+            'begin', 'begins', 'began', 'begun', 'beginning', 'start', 'starts', 'started',
+            'continue', 'continues', 'continued', 'continuing', 'cease', 'ceases', 'ceased', 'stop', 'stopped',
+            'fail', 'fails', 'failed', 'refuse', 'refuses', 'refused', 'decline', 'declined',
+            'choose', 'chooses', 'chose', 'chosen', 'decide', 'decides', 'decided',
+            'determine', 'determines', 'determined', 'resolve', 'resolved', 'agree', 'agreed',
+            'consent', 'consented', 'promise', 'promises', 'promised', 'vow', 'vowed', 'swear', 'swore',
+            'dare', 'dares', 'dared', 'fear', 'fears', 'feared', 'hesitate', 'hesitated',
+            'learn', 'learns', 'learned', 'forget', 'forgets', 'forgot', 'forgotten',
+            'remember', 'remembers', 'remembered', 'manage', 'managed', 'happen', 'happened',
+            'seem', 'seems', 'seemed', 'appear', 'appears', 'appeared', 'tend', 'tends', 'tended',
+            'claim', 'claims', 'claimed', 'pretend', 'pretended', 'deserve', 'deserves', 'deserved',
+            'need', 'needs', 'needed', 'ought', 'have', 'has', 'had', 'used', 'going', 'about',
+            'tell', 'tells', 'told', 'ask', 'asks', 'asked', 'beg', 'begs', 'begged',
+            'urge', 'urges', 'urged', 'encourage', 'encourages', 'encouraged', 'encouraging',
+            'exhort', 'exhorts', 'exhorted', 'warn', 'warns', 'warned',
+            'command', 'commands', 'commanded', 'order', 'orders', 'ordered',
+            'instruct', 'instructs', 'instructed', 'teach', 'teaches', 'taught', 'teaching',
+            'persuade', 'persuaded', 'compel', 'compelled', 'force', 'forced',
+            'cause', 'causes', 'caused', 'allow', 'allows', 'allowed', 'permit', 'permits', 'permitted',
+            'forbid', 'forbids', 'forbade', 'help', 'helps', 'helped', 'enable', 'enables', 'enabled',
+            'empower', 'empowered', 'invite', 'invited', 'call', 'calls', 'called',
+            'summon', 'summoned', 'appoint', 'appointed', 'remind', 'reminds', 'reminded',
+            'beseech', 'besought', 'implore', 'implored', 'entreat', 'entreated', 'charge', 'charged',
+            'consider', 'considers', 'considered', 'count', 'counted', 'deem', 'deemed', 'suppose',
+            'able', 'unable', 'worthy', 'unworthy', 'ready', 'willing', 'unwilling', 'eager', 'anxious',
+            'afraid', 'ashamed', 'glad', 'happy', 'pleased', 'delighted', 'careful', 'quick', 'slow',
+            'free', 'bound', 'fitting', 'proper', 'right', 'good', 'better', 'best', 'hard', 'difficult',
+            'easy', 'impossible', 'possible', 'necessary', 'essential', 'lawful', 'unlawful',
+            'effort', 'necessity', 'authority', 'power', 'time', 'zeal', 'opportunity', 'reason', 'way', 'privilege', 'how'
+        ]);
+
+        const LF_SPLIT_BASE_VERBS = new Set([
+            'be', 'have', 'do', 'say', 'go', 'get', 'make', 'know', 'think', 'take', 'see', 'come', 'want',
+            'look', 'use', 'find', 'give', 'tell', 'work', 'call', 'try', 'ask', 'need', 'feel', 'become',
+            'leave', 'put', 'mean', 'keep', 'let', 'begin', 'seem', 'help', 'talk', 'turn', 'start', 'show',
+            'hear', 'play', 'run', 'move', 'live', 'believe', 'hold', 'bring', 'happen', 'write', 'provide',
+            'sit', 'stand', 'lose', 'pay', 'meet', 'include', 'continue', 'set', 'learn', 'change', 'lead',
+            'understand', 'watch', 'follow', 'stop', 'create', 'speak', 'read', 'allow', 'add', 'spend',
+            'grow', 'open', 'walk', 'win', 'offer', 'remember', 'love', 'consider', 'appear', 'buy', 'wait',
+            'serve', 'die', 'send', 'expect', 'build', 'stay', 'fall', 'cut', 'reach', 'kill', 'remain',
+            'save', 'remind', 'encourage', 'contend', 'exhort', 'preach', 'proclaim', 'teach', 'baptize',
+            'pray', 'praise', 'worship', 'bless', 'curse', 'forgive', 'heal', 'cleanse', 'sanctify',
+            'justify', 'redeem', 'deliver', 'destroy', 'judge', 'condemn', 'reign', 'rule', 'inherit',
+            'enter', 'depart', 'return', 'arise', 'rise', 'ascend', 'descend', 'dwell', 'abide', 'obey',
+            'trust', 'hope', 'rejoice', 'weep', 'mourn', 'repent', 'confess', 'deny', 'testify', 'witness',
+            'bear', 'endure', 'suffer', 'perish', 'eat', 'drink', 'sleep', 'wake', 'cast', 'throw', 'pour',
+            'fill', 'bind', 'loose', 'break', 'tear', 'burn', 'wash', 'anoint', 'crown', 'honor', 'glorify',
+            'exalt', 'humble', 'submit', 'resist', 'fight', 'strive', 'labor', 'harvest', 'reap', 'sow',
+            'plant', 'water', 'gather', 'scatter', 'divide', 'separate', 'unite', 'reconcile', 'restore',
+            'renew', 'transform', 'conform', 'equip', 'strengthen', 'establish', 'guard', 'protect',
+            'preserve', 'receive', 'accept', 'reject', 'despise', 'hate', 'fear', 'revere', 'declare',
+            'announce', 'reveal', 'manifest', 'fulfill', 'accomplish', 'complete', 'finish', 'obtain',
+            'attain', 'possess', 'share', 'partake', 'intercede', 'mediate', 'atone', 'repay', 'reward',
+            'punish', 'avenge', 'rescue', 'free', 'release', 'ransom', 'sell', 'present', 'dedicate',
+            'consecrate', 'commit', 'entrust', 'command', 'order', 'warn', 'rebuke', 'correct',
+            'discipline', 'train', 'instruct', 'guide', 'direct', 'prepare', 'form', 'observe', 'supply', 'supplement', 'bestow', 'apply', 'multiply', 'confirm', 'stumble', 'escape', 'lack'
+        ]);
+
+        const LF_SPLIT_SUBSTANTIVAL_REL_ANTECEDENTS = new Set([
+            'those', 'he', 'she', 'him', 'her', 'they', 'them', 'one', 'ones', 'all',
+            'everyone', 'anyone', 'someone', 'none', 'any', 'some', 'many', 'few', 'each',
+            'everybody', 'anybody', 'somebody', 'nobody', 'everything', 'anything', 'something', 'nothing',
+            'that', 'things', 'man', 'person', 'people', 'woman', 'child'
+        ]);
+
+        const LF_SPLIT_REPORTING_VERBS = new Set([
+            'know', 'knows', 'knew', 'knowing', 'say', 'says', 'said', 'saying', 'tell', 'tells', 'told',
+            'believe', 'believes', 'believed', 'see', 'sees', 'saw', 'hear', 'hears', 'heard',
+            'think', 'thinks', 'thought', 'remind', 'reminds', 'reminded', 'testify', 'testifies', 'testified',
+            'confess', 'confesses', 'confessed', 'swear', 'swore', 'pray', 'prays', 'prayed',
+            'hope', 'hopes', 'hoped', 'fear', 'fears', 'feared', 'consider', 'considers', 'considered',
+            'remember', 'remembers', 'remembered', 'understand', 'understands', 'understood',
+            'declare', 'declares', 'declared', 'write', 'wrote', 'written', 'show', 'shows', 'showed',
+            'prove', 'proves', 'proved', 'realize', 'realized', 'recognize', 'recognized', 'learn', 'learned',
+            'persuaded', 'convinced', 'sure', 'certain', 'aware', 'glad', 'thankful'
+        ]);
+
+        const LF_SPLIT_FINITE_VERBS = new Set([
+            ...LF_SPLIT_BE_AND_AUX,
+            'said', 'spoke', 'went', 'came', 'gave', 'took', 'made', 'knew', 'saw', 'heard', 'stood',
+            'sat', 'fell', 'rose', 'cried', 'sent', 'built', 'kept', 'led', 'held', 'told', 'found',
+            'considered', 'slipped', 'change', 'deny', 'rejoice', 'pray', 'give', 'love', 'loved',
+            'hated', 'believed', 'trusted', 'walked', 'lived', 'died', 'wrote', 'read', 'preached',
+            'taught', 'answered', 'asked', 'called', 'blessed', 'cursed', 'saved', 'destroyed',
+            'forgave', 'healed', 'raised', 'seated', 'filled', 'poured', 'brought', 'carried', 'bore'
+        ]);
+
+        const LF_SPLIT_NON_ADVERB_LY = new Set([
+            'only', 'holy', 'early', 'daily', 'lovely', 'friendly', 'heavenly', 'earthly', 'godly', 'ungodly',
+            'manly', 'kingly', 'deadly', 'bodily', 'ghostly', 'lively', 'lonely', 'lowly', 'silly', 'folly',
+            'belly', 'ally', 'rally', 'tally', 'family', 'supply', 'apply', 'reply', 'multiply'
+        ]);
+
+        const LF_SPLIT_NON_PP_ED = new Set([
+            'indeed', 'need', 'seed', 'feed', 'heed', 'weed', 'speed', 'greed', 'creed', 'bleed',
+            'breed', 'steed', 'reed', 'deed', 'bed', 'red', 'shed', 'sled', 'wed', 'wicked',
+            'naked', 'sacred', 'hatred', 'kindred', 'hundred', 'beloved'
+        ]);
+
+        const LF_SPLIT_CLAUSE_RESUME_OPENERS = new Set([
+            'i', 'we', 'you', 'he', 'she', 'they', 'it', 'there', 'here',
+            'even', 'as', 'when', 'while', 'if', 'unless', 'although', 'though',
+            'because', 'since', 'that', 'then', 'now', 'therefore', 'thus',
+            'behold', 'lo', 'truly', 'surely', 'indeed', 'let', 'may'
+        ]);
+
+        function splitEnglishVerseByGrammarRules(rawText) {
+            const textStr = String(rawText || '').trim();
+            if (!textStr) return [];
+
+            // Tokenize preserving exact surface punctuation
+            const tokens = [];
+            const rawMatches = textStr.match(/\S+/g) || [];
+            for (let i = 0; i < rawMatches.length; i++) {
+                const raw = rawMatches[i];
+                const leadM = raw.match(/^["“'‘(\[^]+/);
+                const lead = leadM ? leadM[0] : '';
+                const trailM = raw.match(/[.,;:!?—–"”'’)\]]+$/);
+                const trail = trailM ? trailM[0] : '';
+                const coreEnd = trail ? (raw.length - trail.length) : raw.length;
+                const clean = raw.slice(lead.length, Math.max(lead.length, coreEnd));
+                const lower = clean.toLowerCase().replace(/[^a-z'-]/g, '');
+                tokens.push({
+                    raw,
+                    clean,
+                    lower,
+                    hasComma: trail.includes(','),
+                    hasSemiColon: /[;:—]/.test(trail),
+                    hasSentEnd: /[.?!]/.test(trail),
+                    isCap: Boolean(clean && /[A-Z]/.test(clean[0]))
+                });
+            }
+
+            const n = tokens.length;
+            if (n < 3) return [{ text: textStr, level: 0, kind: 'main', relation: '' }];
+
+            const lows = tokens.map(t => t.lower);
+            const isLyAdv = (w) => w && w.length >= 5 && w.endsWith('ly') && !LF_SPLIT_NON_ADVERB_LY.has(w);
+
+            const isInfinitiveAt = (idx) => {
+                if (idx >= n - 1 || lows[idx] !== 'to') return false;
+                const nxt = tokens[idx + 1];
+                const nl = nxt.lower;
+                if (!nl || LF_SPLIT_DETERMINERS.has(nl) || LF_SPLIT_PRONOUNS.has(nl) || LF_SPLIT_SINGLE_PREPS.has(nl) || nl === 'of') return false;
+                if (nxt.isCap && !LF_SPLIT_BASE_VERBS.has(nl)) return false;
+                if (isLyAdv(nl) && idx + 2 < n && LF_SPLIT_BASE_VERBS.has(lows[idx + 2])) return true;
+                if (LF_SPLIT_BASE_VERBS.has(nl)) return true;
+                if (idx + 2 < n && !nxt.hasComma && !nxt.hasSentEnd) {
+                    const n2 = lows[idx + 2];
+                    if (['me','you','him','her','us','them','it','the','a','an','his','our','your','my','their','this','that','all','for','in','with','against','into','out','up','down','away','back'].includes(n2)) {
+                        if (!nl.endsWith('s') && !nl.endsWith('ness') && !nl.endsWith('tion') && !nl.endsWith('ment')) return true;
+                    }
+                }
+                return false;
+            };
+
+            const isComplementaryInfinitive = (toIdx) => {
+                if (toIdx >= 2 && lows[toIdx - 2] === 'in' && lows[toIdx - 1] === 'order') return false;
+                if (toIdx >= 2 && lows[toIdx - 2] === 'so' && lows[toIdx - 1] === 'as') return false;
+                for (let back = 1; back <= 5; back++) {
+                    const bi = toIdx - back;
+                    if (bi < 0) break;
+                    const bt = tokens[bi];
+                    if (bt.hasComma || bt.hasSemiColon || bt.hasSentEnd) break;
+                    const bl = bt.lower;
+                    if (LF_SPLIT_SINGLE_PREPS.has(bl) && bl !== 'about') break;
+                    if (LF_SPLIT_COORD_CONJS.has(bl)) break;
+                    if (LF_SPLIT_COMPLEMENTARY_INF_TRIGGERS.has(bl)) return true;
+                }
+                return false;
+            };
+
+            const isPresentParticipleAt = (idx) => {
+                const low = lows[idx];
+                if (!low || low.length < 5 || !low.endsWith('ing') || LF_SPLIT_NON_PARTICIPLE_ING.has(low) || idx === 0) return false;
+                const prev = tokens[idx - 1];
+                const pl = prev.lower;
+                if (!prev.hasComma && (LF_SPLIT_DETERMINERS.has(pl) || ['great','new','good','evil','holy','true','first','last','living','everlasting'].includes(pl))) return false;
+                if (!prev.hasComma && (LF_SPLIT_SINGLE_PREPS.has(pl) || pl === 'of')) return false;
+                let j = idx - 1, steps = 0;
+                while (j >= 0 && steps < 3 && !tokens[j].hasComma && !tokens[j].hasSemiColon) {
+                    const jl = lows[j];
+                    if (['am','is','are','was','were','be','been','keep','keeps','kept','continue','continued','begin','began','stop','stopped','cease','ceased'].includes(jl)) {
+                        return false;
+                    }
+                    if (LF_SPLIT_PARTICIPLE_MOD_ADVERBS.has(jl) || isLyAdv(jl)) {
+                        j--; steps++; continue;
+                    }
+                    break;
+                }
+                return true;
+            };
+
+            const isPastParticipleClauseAt = (idx) => {
+                const t = tokens[idx];
+                const low = t.lower;
+                const isPpWord = LF_SPLIT_COMMON_PAST_PARTICIPLES.has(low) || (low.length >= 5 && low.endsWith('ed') && !LF_SPLIT_NON_PP_ED.has(low));
+                if (!isPpWord || idx === 0) return false;
+
+                let modStart = idx;
+                while (modStart > 0 && !tokens[modStart - 1].hasComma && !tokens[modStart - 1].hasSemiColon) {
+                    const ml = lows[modStart - 1];
+                    if (['not','never','already','always','still','once','newly','well','long','also','even'].includes(ml) || isLyAdv(ml)) {
+                        modStart--;
+                    } else break;
+                }
+                if (modStart === 0) return false;
+                const before = tokens[modStart - 1];
+                const bl = before.lower;
+
+                if (!before.hasComma && (LF_SPLIT_BE_AND_AUX.has(bl) || ['having','get','gets','got'].includes(bl))) return false;
+                if (!before.hasComma && LF_SPLIT_DETERMINERS.has(bl)) return false;
+                if (!before.hasComma && (LF_SPLIT_PRONOUNS.has(bl) || ['who','which','that','what'].includes(bl))) return false;
+
+                if (before.hasComma || before.hasSemiColon) return true;
+
+                if (!before.isCap && !LF_SPLIT_COORD_CONJS.has(bl) && !LF_SPLIT_SINGLE_PREPS.has(bl) && bl !== 'of') {
+                    const hasNpHead = (modStart - 2 >= 0 && (LF_SPLIT_DETERMINERS.has(lows[modStart - 2]) || LF_SPLIT_SINGLE_PREPS.has(lows[modStart - 2]) || lows[modStart - 2] === 'of')) ||
+                                      (modStart - 3 >= 0 && LF_SPLIT_DETERMINERS.has(lows[modStart - 3]));
+                    if (hasNpHead && LF_SPLIT_COMMON_PAST_PARTICIPLES.has(low)) {
+                        const nxtLow = (idx + 1 < n) ? lows[idx + 1] : '';
+                        if (idx === n - 1 || t.hasComma || t.hasSentEnd || LF_SPLIT_SINGLE_PREPS.has(nxtLow) || ['of','once','long','forever','together','down','up','out','away','back','there','here'].includes(nxtLow) || isLyAdv(nxtLow)) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            };
+
+            // Protect indivisible idioms and multi-word prepositions / purpose openers
+            const protectedBreaks = new Set();
+            const multiPrepStarts = new Map();
+            const multiOpenerStarts = new Map();
+
+            const matchPhraseAt = (i, wordsArr) => {
+                if (i + wordsArr.length > n) return false;
+                for (let k = 0; k < wordsArr.length; k++) {
+                    if (lows[i + k] !== wordsArr[k]) return false;
+                }
+                return true;
+            };
+
+            LF_SPLIT_PROTECTED_IDIOMS.forEach(idiom => {
+                const iw = idiom.split(' ');
+                for (let i = 0; i <= n - iw.length; i++) {
+                    if (matchPhraseAt(i, iw)) {
+                        for (let k = i + 1; k < i + iw.length; k++) protectedBreaks.add(k);
+                    }
+                }
+            });
+
+            const sortedMultiPreps = LF_SPLIT_MULTI_WORD_PREPS.slice().sort((a, b) => b.split(' ').length - a.split(' ').length);
+            sortedMultiPreps.forEach(mp => {
+                const mw = mp.split(' ');
+                for (let i = 0; i <= n - mw.length; i++) {
+                    if (!protectedBreaks.has(i) && matchPhraseAt(i, mw)) {
+                        multiPrepStarts.set(i, mw.length);
+                        for (let k = i + 1; k < i + mw.length; k++) protectedBreaks.add(k);
+                    }
+                }
+            });
+
+            const multiOpeners = [
+                [['in', 'order', 'to'], 'infinitive'],
+                [['so', 'as', 'to'], 'infinitive'],
+                [['in', 'order', 'that'], 'subord'],
+                [['so', 'that'], 'subord'],
+                [['but', 'also'], 'coord'],
+                [['and', 'also'], 'coord'],
+                [['and', 'yet'], 'coord'],
+                [['and', 'then'], 'coord'],
+                [['and', 'so'], 'coord'],
+                [['or', 'else'], 'coord']
+            ];
+            multiOpeners.forEach(([mw, mkind]) => {
+                for (let i = 0; i <= n - mw.length; i++) {
+                    if (matchPhraseAt(i, mw)) {
+                        multiOpenerStarts.set(i, { len: mw.length, kind: mkind });
+                        for (let k = i + 1; k < i + mw.length; k++) protectedBreaks.add(k);
+                    }
+                }
+            });
+
+            const breaks = new Map();
+            const addBreak = (idx, kind, priority = 1, relation = '', subKind = '') => {
+                if (idx <= 0 || idx >= n || protectedBreaks.has(idx)) return;
+                const existing = breaks.get(idx);
+                if (!existing || priority > existing.priority) {
+                    breaks.set(idx, { kind, priority, relation, subKind });
+                }
+            };
+
+            // 0. Sentence & major clause punctuation
+            for (let i = 1; i < n; i++) {
+                if (tokens[i - 1].hasSentEnd || tokens[i - 1].hasSemiColon) {
+                    addBreak(i, tokens[i - 1].hasSentEnd ? 'sentence' : 'major', 10);
+                }
+            }
+
+            // Rule 6: Lists (3+ comma-separated items or 2+ short items followed by ", and/or/nor")
+            const segments = [];
+            let segStart = 0;
+            for (let i = 0; i < n; i++) {
+                if (tokens[i].hasComma || tokens[i].hasSemiColon || tokens[i].hasSentEnd || i === n - 1) {
+                    segments.push({ s: segStart, e: i, hasComma: tokens[i].hasComma });
+                    segStart = i + 1;
+                }
+            }
+            let sIdx = 0;
+            while (sIdx < segments.length) {
+                const run = [segments[sIdx]];
+                let k = sIdx + 1;
+                while (k < segments.length) {
+                    const prevSeg = run[run.length - 1];
+                    const curSeg = segments[k];
+                    if (!prevSeg.hasComma) break;
+                    const curLen = curSeg.e - curSeg.s + 1;
+                    const curFirst = lows[curSeg.s];
+                    const maxItemLen = ['and', 'or', 'nor'].includes(curFirst) ? 5 : 4;
+                    if (curLen <= maxItemLen) {
+                        let hasFinite = false;
+                        for (let x = curSeg.s; x <= curSeg.e; x++) {
+                            if (LF_SPLIT_FINITE_VERBS.has(lows[x])) { hasFinite = true; break; }
+                        }
+                        if (!hasFinite || curLen <= 3) {
+                            run.push(curSeg);
+                            k++;
+                            if (['and', 'or', 'nor'].includes(curFirst)) break;
+                            continue;
+                        }
+                    }
+                    break;
+                }
+                if (run.length >= 3) {
+                    let nonPrepItems = 0;
+                    for (let r = 1; r < run.length; r++) {
+                        const fl = lows[run[r].s];
+                        if (!LF_SPLIT_SINGLE_PREPS.has(fl) && !['who','which','that','although','though','because'].includes(fl)) {
+                            nonPrepItems++;
+                        }
+                    }
+                    if (nonPrepItems >= 2) {
+                        for (let r = 1; r < run.length; r++) {
+                            addBreak(run[r].s, 'list', 6, 'Series');
+                        }
+                    }
+                    sIdx = k;
+                } else {
+                    sIdx++;
+                }
+            }
+
+            // Helper: when a prepositional phrase is closed by a comma and a clause resumes,
+            // break after that comma so the resumed clause returns to the parent indent level
+            const checkPrepCommaClose = (prepStartIdx) => {
+                if (protectedBreaks.has(prepStartIdx)) return;
+                let k = prepStartIdx + (multiPrepStarts.get(prepStartIdx) || 1);
+                while (k < n) {
+                    if (tokens[k].hasSentEnd || tokens[k].hasSemiColon) return;
+                    if (tokens[k].hasComma) {
+                        const nxtIdx = k + 1;
+                        if (nxtIdx >= n) return;
+                        const nxtLow = lows[nxtIdx];
+                        let looksLikeClause = LF_SPLIT_CLAUSE_RESUME_OPENERS.has(nxtLow)
+                            || LF_SPLIT_BE_AND_AUX.has(nxtLow)
+                            || LF_SPLIT_FINITE_VERBS.has(nxtLow)
+                            || LF_SPLIT_BASE_VERBS.has(nxtLow);
+                        if (!looksLikeClause) {
+                            for (let scan = nxtIdx; scan < Math.min(n, nxtIdx + 6); scan++) {
+                                const sl = lows[scan];
+                                if (LF_SPLIT_BE_AND_AUX.has(sl) || LF_SPLIT_FINITE_VERBS.has(sl) || (sl.length >= 4 && sl.endsWith('ed') && !LF_SPLIT_NON_PP_ED.has(sl))) {
+                                    looksLikeClause = true;
+                                    break;
+                                }
+                                if (tokens[scan].hasComma || tokens[scan].hasSemiColon || tokens[scan].hasSentEnd) break;
+                            }
+                        }
+                        if (looksLikeClause) {
+                            addBreak(nxtIdx, 'prepResume', 3);
+                        }
+                        return;
+                    }
+                    if (k > prepStartIdx && !protectedBreaks.has(k) && (LF_SPLIT_SINGLE_PREPS.has(lows[k]) || LF_SPLIT_COORD_CONJS.has(lows[k]) || multiPrepStarts.has(k))) {
+                        return;
+                    }
+                    k++;
+                }
+            };
+
+            // Sentence-initial prepositional phrase closed by a comma (e.g. "In the beginning, God created...")
+            if (multiPrepStarts.has(0) || (LF_SPLIT_SINGLE_PREPS.has(lows[0]) && !isInfinitiveAt(0))) {
+                checkPrepCommaClose(0);
+            }
+
+            // Main pass: Rules 1, 2, 3, 4, 5, 7
+            for (let i = 1; i < n; i++) {
+                if (protectedBreaks.has(i)) continue;
+                const t = tokens[i];
+                const low = t.lower;
+                const prev = tokens[i - 1];
+                const pl = prev.lower;
+
+                if (multiOpenerStarts.has(i)) {
+                    const mo = multiOpenerStarts.get(i);
+                    if (mo.kind === 'infinitive') addBreak(i, 'infinitive', 8, 'Purpose');
+                    else if (mo.kind === 'coord') addBreak(i, 'coord', 7, 'Coordinate');
+                    else addBreak(i, 'subord', 7, 'Purpose');
+                    continue;
+                }
+
+                if (multiPrepStarts.has(i)) {
+                    addBreak(i, 'prep', 7);
+                    checkPrepCommaClose(i);
+                    continue;
+                }
+
+                // Rule 7: Coordinate Conjunctions
+                if (LF_SPLIT_COORD_CONJS.has(low)) {
+                    if (low === 'so') {
+                        if (prev.hasComma || prev.hasSemiColon) addBreak(i, 'coord', 7, 'Result');
+                    } else {
+                        const rel = (low === 'but' || low === 'yet') ? 'Contrary' : 'Coordinate';
+                        let nxtSub = '';
+                        if (i + 1 < n) {
+                            const nl = lows[i + 1];
+                            if (LF_SPLIT_COMMON_PAST_PARTICIPLES.has(nl) || isPresentParticipleAt(i + 1)) nxtSub = 'participle';
+                            else if (['who', 'whom', 'whose', 'which'].includes(nl)) nxtSub = 'relative';
+                            else if (LF_SPLIT_SINGLE_PREPS.has(nl) && !isInfinitiveAt(i + 1)) nxtSub = 'prep';
+                        }
+                        addBreak(i, 'coord', 7, rel, nxtSub);
+                    }
+                    continue;
+                }
+
+                // Rule 5: Relative Clauses UNLESS Substantivals
+                if (['who', 'whom', 'whose', 'which', 'where', 'wherein', 'whereby', 'whereof', 'whereupon'].includes(low)) {
+                    if (!prev.hasComma && (LF_SPLIT_SINGLE_PREPS.has(pl) || pl === 'of')) {
+                        addBreak(i - 1, 'relative', 8);
+                        protectedBreaks.add(i);
+                        continue;
+                    }
+                    if (!prev.hasComma && LF_SPLIT_SUBSTANTIVAL_REL_ANTECEDENTS.has(pl)) continue;
+                    if (!prev.hasComma && i >= 2 && pl === 'one' && ['the','no','each','every','any','some'].includes(lows[i - 2])) continue;
+                    addBreak(i, 'relative', 7);
+                    continue;
+                }
+
+                if (low === 'that') {
+                    if (!prev.hasComma && !LF_SPLIT_SUBSTANTIVAL_REL_ANTECEDENTS.has(pl) && !LF_SPLIT_SINGLE_PREPS.has(pl) && pl !== 'of' && !LF_SPLIT_REPORTING_VERBS.has(pl) && !LF_SPLIT_DETERMINERS.has(pl) && !LF_SPLIT_PRONOUNS.has(pl)) {
+                        const nxtLow = (i + 1 < n) ? lows[i + 1] : '';
+                        const looksRelFollow = LF_SPLIT_BE_AND_AUX.has(nxtLow) || LF_SPLIT_PRONOUNS.has(nxtLow) || LF_SPLIT_FINITE_VERBS.has(nxtLow) || ['not','never','always'].includes(nxtLow) || (nxtLow.endsWith('s') && !['this','his','us','as','is','was'].includes(nxtLow));
+                        if (looksRelFollow) {
+                            let repNearby = false;
+                            for (let x = Math.max(0, i - 3); x < i; x++) {
+                                if (LF_SPLIT_REPORTING_VERBS.has(lows[x])) { repNearby = true; break; }
+                            }
+                            if (!repNearby) addBreak(i, 'relative', 5);
+                        }
+                    }
+                    continue;
+                }
+
+                // Rule 4: Non-complementary Infinitives
+                if (low === 'to' && isInfinitiveAt(i)) {
+                    if (!isComplementaryInfinitive(i)) {
+                        const bIdx = (i > 1 && pl === 'not' && !tokens[i - 2].hasComma) ? (i - 1) : i;
+                        addBreak(bIdx, 'infinitive', 7, 'Purpose');
+                    }
+                    continue;
+                }
+
+                // Rule 1: Single-word Prepositions (EXCEPT 'of')
+                if (LF_SPLIT_SINGLE_PREPS.has(low)) {
+                    if (LF_SPLIT_PARTICLE_PRONE_PREPS.has(low) && !prev.hasComma) {
+                        const nxtT = (i + 1 < n) ? tokens[i + 1] : null;
+                        const nxtL = nxtT ? nxtT.lower : '';
+                        const isAfterVerb = LF_SPLIT_FINITE_VERBS.has(pl) || LF_SPLIT_BASE_VERBS.has(pl) || pl.endsWith('ed') || pl.endsWith('ing');
+                        const noNpAfter = !nxtT || t.hasComma || t.hasSemiColon || t.hasSentEnd || LF_SPLIT_COORD_CONJS.has(nxtL) || ['who','which','that','when','while','because','if','although','though'].includes(nxtL) || isLyAdv(nxtL);
+                        if (isAfterVerb && noNpAfter) continue;
+                    }
+                    if (low === 'about' && i + 1 < n && lows[i + 1] === 'to' && isInfinitiveAt(i + 1)) continue;
+                    const rel = (low === 'by' || low === 'through') ? 'Means/Manner' : '';
+                    addBreak(i, 'prep', 6, rel);
+                    checkPrepCommaClose(i);
+                    continue;
+                }
+
+                // Rule 3: Participles along with their modifiers
+                if (isPresentParticipleAt(i) || isPastParticipleClauseAt(i)) {
+                    let bIdx = i;
+                    while (bIdx > 1 && !tokens[bIdx - 1].hasComma && !tokens[bIdx - 1].hasSemiColon && !tokens[bIdx - 1].hasSentEnd) {
+                        const ml = lows[bIdx - 1];
+                        if (LF_SPLIT_PARTICIPLE_MOD_ADVERBS.has(ml) || isLyAdv(ml)) bIdx--;
+                        else break;
+                    }
+                    addBreak(bIdx, 'participle', 6);
+                    continue;
+                }
+
+                // Rule 2: Appositives (comma-set-off noun phrase with no finite verb)
+                if (prev.hasComma && !LF_SPLIT_SINGLE_PREPS.has(low) && low !== 'of' && !LF_SPLIT_COORD_CONJS.has(low) && !['although','though','because','since','if','unless','while','when','whereas','for','who','whom','whose','which','that'].includes(low)) {
+                    let endK = i;
+                    while (endK < n - 1 && !tokens[endK].hasComma && !tokens[endK].hasSemiColon && !tokens[endK].hasSentEnd) {
+                        const nl = lows[endK + 1];
+                        if (LF_SPLIT_COORD_CONJS.has(nl) || ['who','whom','whose','which','that'].includes(nl)) break;
+                        endK++;
+                    }
+                    let hasFiniteVerb = false;
+                    for (let x = i; x <= endK; x++) {
+                        if (LF_SPLIT_FINITE_VERBS.has(lows[x])) { hasFiniteVerb = true; break; }
+                    }
+                    const spanLen = endK - i + 1;
+                    const startsWithSubjOrAdv = ['i','we','you','he','she','they','it','there','now','then','therefore','thus','however','moreover','indeed','truly','surely','behold','lo'].includes(low);
+                    const isCoordAdjPair = (i >= 2 && LF_SPLIT_DETERMINERS.has(lows[i - 2]) && !LF_SPLIT_DETERMINERS.has(low) && !t.isCap && spanLen <= 2);
+                    if (!hasFiniteVerb && !startsWithSubjOrAdv && !isCoordAdjPair && spanLen <= 8) {
+                        if (['a','an','the','my','our','your','his','her','its','their','one'].includes(low) || t.isCap || spanLen >= 2) {
+                            addBreak(i, 'appositive', 6, 'Apposition');
+                            if (tokens[endK].hasComma && endK + 1 < n && !LF_SPLIT_COORD_CONJS.has(lows[endK + 1])) {
+                                addBreak(endK + 1, 'resume', 4);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Prevent stranded coordinators ("and" + break at i+1 -> "and kept" / "and who deny" / "and in Christ")
+            // and stranded multi-word subordinators ("so that" + "through these" -> "so that through these")
+            const sortedBreakIdxs = Array.from(breaks.keys()).sort((a, b) => a - b);
+            sortedBreakIdxs.forEach(idx => {
+                if (!breaks.has(idx)) return;
+                const b = breaks.get(idx);
+                if (b.kind === 'coord' && breaks.has(idx + 1)) {
+                    b.subKind = breaks.get(idx + 1).kind;
+                    breaks.delete(idx + 1);
+                } else if (b.kind === 'subord' && multiOpenerStarts.has(idx)) {
+                    const spanLen = multiOpenerStarts.get(idx).len || 2;
+                    if (breaks.has(idx + spanLen)) {
+                        breaks.delete(idx + spanLen);
+                    }
+                }
+            });
+
+            if (breaks.has(1) && (LF_SPLIT_COORD_CONJS.has(lows[0]) || LF_SPLIT_BE_AND_AUX.has(lows[0]) || ['for','now','then','yet','but','and','although','though','because','if','when','while'].includes(lows[0]))) {
+                breaks.delete(1);
+            }
+
+            // Assemble chunks with clean parallel / subordinate indentation levels
+            const cutPoints = [0, ...Array.from(breaks.keys()).sort((a, b) => a - b), n];
+            const chunks = [];
+            let curLevel = 0;
+            let prepParentLevel = 0;
+            const lastKindLevel = {};
+
+            for (let ci = 0; ci < cutPoints.length - 1; ci++) {
+                const s = cutPoints[ci];
+                const e = cutPoints[ci + 1];
+                const pieceText = tokens.slice(s, e).map(tk => tk.raw).join(' ').trim();
+                if (!pieceText) continue;
+
+                if (ci === 0) {
+                    chunks.push({ text: pieceText, level: 0, kind: 'main', relation: '' });
+                    curLevel = 0;
+                    prepParentLevel = 0;
+                    lastKindLevel.main = 0;
+                    continue;
+                }
+
+                const binfo = breaks.get(s) || { kind: 'subord', relation: '', subKind: '' };
+                const kind = binfo.kind;
+                const subKind = binfo.subKind || '';
+                const rel = binfo.relation || '';
+                const prevChunk = chunks[chunks.length - 1] || { kind: 'main' };
+                let lvl = curLevel;
+
+                if (kind === 'sentence') {
+                    lvl = 0;
+                    prepParentLevel = 0;
+                    Object.keys(lastKindLevel).forEach(k => delete lastKindLevel[k]);
+                } else if (kind === 'major' || kind === 'resume') {
+                    lvl = 0;
+                    prepParentLevel = 0;
+                } else if (kind === 'prepResume') {
+                    lvl = prepParentLevel;
+                } else if (kind === 'coord') {
+                    if (subKind && lastKindLevel[subKind] !== undefined) {
+                        lvl = lastKindLevel[subKind];
+                    } else if (subKind) {
+                        lvl = Math.max(1, curLevel);
+                        lastKindLevel[subKind] = lvl;
+                    } else {
+                        lvl = curLevel;
+                    }
+                } else if (kind === 'list') {
+                    lvl = (lastKindLevel.list !== undefined) ? lastKindLevel.list : Math.max(1, curLevel);
+                    lastKindLevel.list = lvl;
+                } else if (kind === 'appositive') {
+                    lvl = curLevel < 2 ? Math.min(3, curLevel + 1) : curLevel;
+                    lastKindLevel.appositive = lvl;
+                } else if (kind === 'prep') {
+                    if (prevChunk.kind === 'prep') {
+                        lvl = curLevel;
+                    } else {
+                        prepParentLevel = curLevel;
+                        lvl = Math.min(3, curLevel + 1);
+                    }
+                    lastKindLevel.prep = lvl;
+                } else if (kind === 'participle') {
+                    if (lastKindLevel.participle !== undefined) {
+                        lvl = lastKindLevel.participle;
+                    } else {
+                        lvl = Math.min(3, Math.max(1, curLevel + (prevChunk.kind === 'prep' ? 0 : 1)));
+                        lastKindLevel.participle = lvl;
+                    }
+                } else if (kind === 'infinitive') {
+                    lvl = (prevChunk.kind === 'infinitive') ? curLevel : Math.min(3, curLevel + 1);
+                    lastKindLevel.infinitive = lvl;
+                } else if (kind === 'relative') {
+                    lvl = (prevChunk.kind === 'relative') ? curLevel : Math.min(3, curLevel + 1);
+                    lastKindLevel.relative = lvl;
+                } else {
+                    lvl = Math.min(3, curLevel + 1);
+                }
+
+                curLevel = lvl;
+                chunks.push({ text: pieceText, level: lvl, kind: subKind || kind, relation: rel });
+            }
+
+            return chunks;
+        }
+        window.splitEnglishVerseByGrammarRules = splitEnglishVerseByGrammarRules;
+
+        function autoSplitPassageClauses(opts = {}) {
+            const ed = editor || document.getElementById('flowEditor');
+            if (!ed) return { splitVerseCount: 0, totalClauses: 0 };
+
+            let bookNum = opts && opts.bookNum ? String(opts.bookNum) : '';
+            let chapNum = opts && opts.chapter ? String(opts.chapter) : '';
+            let bookName = '';
+
+            if (!bookNum || !chapNum) {
+                const anchorBlk = findTopVisibleVerseBlock() || findViewportAnchorBlock();
+                if (anchorBlk && anchorBlk.dataset && anchorBlk.dataset.bookNum) {
+                    bookNum = anchorBlk.dataset.bookNum;
+                    chapNum = anchorBlk.dataset.chapterNum || '1';
+                    bookName = anchorBlk.dataset.bookName || '';
+                } else {
+                    const firstVerseBlk = ed.querySelector('div[data-book-num][data-verse-num]:not(.lex-chapter-banner)');
+                    if (firstVerseBlk) {
+                        bookNum = firstVerseBlk.dataset.bookNum;
+                        chapNum = firstVerseBlk.dataset.chapterNum || '1';
+                        bookName = firstVerseBlk.dataset.bookName || '';
+                    }
+                }
+            }
+            if (!bookNum) return { splitVerseCount: 0, totalClauses: 0 };
+            if (!chapNum) chapNum = '1';
+
+            const startV = opts && opts.startVerse ? parseInt(opts.startVerse, 10) : 1;
+            const endV = opts && opts.endVerse ? parseInt(opts.endVerse, 10) : 9999;
+            const applyLabels = (opts && typeof opts.applyLabels === 'boolean') ? opts.applyLabels : true;
+
+            const chapBlocks = Array.from(ed.querySelectorAll(
+                `div[data-book-num="${bookNum}"][data-chapter-num="${chapNum}"]:not(.lex-chapter-banner):not(.lex-thought-spacer)`
+            )).filter(blk => {
+                const vn = parseInt(blk.dataset.verseNum || '0', 10);
+                return vn >= startV && vn <= endV;
+            });
+            if (chapBlocks.length === 0) return { splitVerseCount: 0, totalClauses: 0 };
+            if (!bookName) bookName = chapBlocks[0].dataset.bookName || '';
 
             if (isTextFlowHidden) toggleTextFlowVisibility(true);
 
-            // Split verses that are still single unsplit lines into natural clauses and indent subordinate clauses
-            const clauseSplitRegex = /(?<=;|—|:)\s+|(?<=,)\s+(?=(?:and|but|for|because|so\s+that|in\s+order\s+that|therefore|yet|though|who|which|that|where|when)\b)|\s+(?=(?:because|so\s+that|in\s+order\s+that|therefore)\b)/i;
-            const subordinateStartRegex = /^(?:because|for|so\s+that|in\s+order\s+that|that|who|which|where|when|if|since|although|though|by|through|to\s+[a-z]+)\b/i;
-
+            // Group blocks by verseNum so English Split ALWAYS cleanly applies the 7 English rules,
+            // even if the chapter was previously split by NT Syntax Split or an earlier Auto-Split!
+            const verseGroups = [];
+            const groupByVerse = new Map();
             chapBlocks.forEach(blk => {
-                // Skip blocks the user already split or indented
-                if (blk.dataset.splitVerse === 'true' || parseFloat(blk.style.marginLeft || '0') > 0) return;
-                const rawText = (blk.textContent || '').trim();
-                if (rawText.length < 40) return;
+                const vNum = blk.dataset.verseNum || '';
+                if (!groupByVerse.has(vNum)) {
+                    const arr = [];
+                    groupByVerse.set(vNum, arr);
+                    verseGroups.push({ vNum, blocks: arr });
+                }
+                groupByVerse.get(vNum).push(blk);
+            });
 
-                const parts = rawText.split(clauseSplitRegex).map(s => s.trim()).filter(Boolean);
+            let splitVerseCount = 0;
+            let totalClauses = 0;
+
+            verseGroups.forEach(({ blocks }) => {
+                if (!blocks || blocks.length === 0) return;
+                const headBlk = blocks[0];
+
+                // Combine verse text across existing split lines (stripping inline badges) and preserve any exegetical notes
+                const combinedParts = [];
+                const preservedNotes = [];
+                blocks.forEach(b => {
+                    const clone = b.cloneNode(true);
+                    clone.querySelectorAll('.ot-in-nt-inline-badge, .lf-cf-inline-badge, .lf-inline-list-spacer').forEach(n => n.remove());
+                    const t = (clone.textContent || '').trim();
+                    if (t) combinedParts.push(t);
+                    if (b.dataset.exegeticalNotes && b.dataset.exegeticalNotes.trim()) {
+                        preservedNotes.push(b.dataset.exegeticalNotes.trim());
+                    }
+                });
+                const rawText = combinedParts.join(' ').replace(/\s+/g, ' ').trim();
+                if (rawText.length < 10) return;
+
+                // Apply the 7 English grammatical rules on English text (leave raw Greek/Hebrew untouched)
+                if (!/[A-Za-z]{2,}/.test(rawText)) return;
+
+                const parts = splitEnglishVerseByGrammarRules(rawText);
+                if (!parts || parts.length === 0) return;
+
+                // Remove old continuation blocks from prior splits before inserting the fresh 7-rule split
+                for (let k = 1; k < blocks.length; k++) {
+                    blocks[k].remove();
+                }
+
+                headBlk.textContent = parts[0].text;
+                headBlk.style.marginLeft = '';
+                headBlk.classList.remove('has-indent', 'attach-down', 'parallel-indent', 'parallel-align-custom');
+                delete headBlk.dataset.relation;
+                delete headBlk.dataset.relDot;
+                delete headBlk.dataset.relBg;
+                delete headBlk.dataset.relText;
+                delete headBlk.dataset.splitVerse;
+                delete headBlk.dataset.splitVerseEnd;
+                delete headBlk.dataset.verseCont;
+                delete headBlk.dataset.parallelAlign;
+                headBlk.dataset.edited = 'true';
+                if (preservedNotes.length > 0) {
+                    headBlk.dataset.exegeticalNotes = preservedNotes.join('<hr style="margin:6px 0;opacity:0.25;">');
+                }
+
+                totalClauses += parts.length;
                 if (parts.length <= 1) return;
+                splitVerseCount++;
 
-                blk.textContent = parts[0];
-                blk.dataset.edited = 'true';
-                let insertAfter = blk;
-                let currentIndent = 0;
-
+                let insertAfter = headBlk;
                 for (let i = 1; i < parts.length; i++) {
-                    const pText = parts[i];
+                    const piece = parts[i];
                     const newDiv = document.createElement('div');
-                    newDiv.dataset.bookNum = blk.dataset.bookNum;
-                    newDiv.dataset.bookName = blk.dataset.bookName;
-                    newDiv.dataset.chapterNum = blk.dataset.chapterNum;
-                    newDiv.dataset.verseNum = blk.dataset.verseNum;
+                    newDiv.dataset.bookNum = headBlk.dataset.bookNum;
+                    newDiv.dataset.bookName = headBlk.dataset.bookName;
+                    newDiv.dataset.chapterNum = headBlk.dataset.chapterNum;
+                    newDiv.dataset.verseNum = headBlk.dataset.verseNum;
                     newDiv.dataset.edited = 'true';
-                    newDiv.textContent = pText;
+                    newDiv.textContent = piece.text;
 
-                    const cleanStart = pText.replace(/^[“"'‘’\s]+/, '');
-                    if (subordinateStartRegex.test(cleanStart)) {
-                        currentIndent = Math.min(3.0, currentIndent + 1.5);
-                    } else if (/^(?:and|then|so|but)\b/i.test(cleanStart)) {
-                        currentIndent = Math.max(0, currentIndent);
-                    }
-                    if (currentIndent > 0) {
-                        newDiv.style.marginLeft = `${currentIndent}rem`;
+                    const indentRem = (piece.level || 0) * 1.5;
+                    if (indentRem > 0) {
+                        newDiv.style.marginLeft = `${indentRem}rem`;
+                        newDiv.classList.add('has-indent');
                     }
 
-                    // Auto-apply semantic relation if a clear hinge word is at the start of the split clause
-                    const hinge = detectClauseHingeSuggestion(pText);
-                    if (hinge) {
-                        newDiv.dataset.relation = hinge.relation;
-                        newDiv.dataset.relDot = hinge.dot;
-                        newDiv.dataset.relBg = hinge.bg;
-                        newDiv.dataset.relText = hinge.text;
+                    if (applyLabels) {
+                        const relName = piece.relation || '';
+                        if (relName && typeof semanticPresetMap !== 'undefined' && semanticPresetMap[relName]) {
+                            const preset = semanticPresetMap[relName];
+                            newDiv.dataset.relation = relName;
+                            newDiv.dataset.relDot = preset.dot;
+                            newDiv.dataset.relBg = preset.bg;
+                            newDiv.dataset.relText = preset.text;
+                        } else {
+                            const hinge = detectClauseHingeSuggestion(piece.text);
+                            if (hinge) {
+                                newDiv.dataset.relation = hinge.relation;
+                                newDiv.dataset.relDot = hinge.dot;
+                                newDiv.dataset.relBg = hinge.bg;
+                                newDiv.dataset.relText = hinge.text;
+                            }
+                        }
                     }
 
                     insertAfter.parentNode.insertBefore(newDiv, insertAfter.nextSibling);
@@ -7158,8 +7981,16 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
 
             refreshDocumentBlockAttributes();
             syncOverlayControls();
+            if (typeof window.decorateEditorWithOtInNtBadges === 'function') window.decorateEditorWithOtInNtBadges();
             scheduleSaveActiveProjectData();
+
+            if (globalSaveStatus) {
+                globalSaveStatus.textContent = `English Split (7 Rules): ${bookName || 'Ch.'} ${chapNum} (${splitVerseCount}v)`;
+                setTimeout(() => { globalSaveStatus.textContent = 'Auto-saved'; }, 3000);
+            }
+            return { splitVerseCount, totalClauses };
         }
+        window.runEnglishGrammarAutoSplit = autoSplitPassageClauses;
 
         let lastStudiedWordContext = null;
 
