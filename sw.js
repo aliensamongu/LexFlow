@@ -5,7 +5,7 @@
  * Google Fonts) so LexFlow launches and runs 100% offline.
  * ============================================================================ */
 
-const SHELL_CACHE = 'lexflow-shell-v10';
+const SHELL_CACHE = 'lexflow-shell-v11';
 const RUNTIME_CACHE = 'lexflow-runtime-v1';
 
 const APP_SHELL_URLS = [
@@ -24,7 +24,7 @@ const APP_SHELL_URLS = [
     './js/lexflow-phase2-dock.js?v=6',
     './js/lexflow-phase3-exegesis.js',
     './js/lexflow-phase4-export.js?v=2',
-    './js/lexflow-tablet-mode.js?v=13',
+    './js/lexflow-tablet-mode.js?v=15',
     './js/lexflow-fix.js',
     './js/lexflow-church-fathers.js?v=3',
     './js/lexflow-bible-maps.js?v=3',
@@ -135,7 +135,7 @@ self.addEventListener('fetch', (event) => {
                 const cachedExact = await cache.match(req);
                 const cachedNoSearch = cachedExact || (await cache.match(req, { ignoreSearch: true }));
 
-                const networkFetch = fetch(req)
+                const networkFetch = fetch(req, { cache: 'no-cache' })
                     .then((netRes) => {
                         if (netRes && netRes.ok) {
                             cache.put(req, netRes.clone());
