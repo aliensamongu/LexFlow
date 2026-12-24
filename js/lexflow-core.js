@@ -10,6 +10,12 @@
         let lastSelectedBlock = null;
         let currentCorpusType = localStorage.getItem('lexflow_activeCorpus') || 'emtv';
         let isTextFlowHidden = true;
+        let isSubordinationArrowsHidden = false;
+        let isRelationLabelsHidden = false;
+        try {
+            isSubordinationArrowsHidden = localStorage.getItem('lexflow_hide_sub_arrows') === 'true';
+            isRelationLabelsHidden = localStorage.getItem('lexflow_hide_rel_labels') === 'true';
+        } catch (e) {}
         let projectModifiedChapters = { emtv: {}, srgnt: {} };
         let saveDebounceTimer = null;
         let wordCountDebounceTimer = null;
@@ -963,8 +969,8 @@ async function loadSelectedTextFromMenu() {
             }
             if (label) {
                 label.textContent = isTextFlowHidden
-                    ? 'Text Flow, Lines & Labels: Hidden'
-                    : 'Text Flow, Lines & Labels: Shown';
+                    ? 'Text Flow: Hidden'
+                    : 'Text Flow: Shown';
             }
 
             refreshDocumentBlockAttributes();
@@ -986,6 +992,7 @@ async function loadSelectedTextFromMenu() {
             } else {
                 syncOverlayControls();
             }
+            if (typeof syncFlowVisualToggleUI === 'function') syncFlowVisualToggleUI();
             if (typeof updateSettingsModalBadges === 'function') updateSettingsModalBadges();
 	if (persistNow) {
         if (typeof markExplicitUserModification === 'function') markExplicitUserModification();
@@ -993,6 +1000,232 @@ async function loadSelectedTextFromMenu() {
 
 	}
     }
+
+        function ensureFlowVisualToggleStyles() {
+            if (document.getElementById('lfFlowVisualTogglesCss')) return;
+            const style = document.createElement('style');
+            style.id = 'lfFlowVisualTogglesCss';
+            style.textContent = `
+                body.hide-sub-arrows #flowEditor .has-indent::before,
+                body.hide-sub-arrows #flowEditor .has-indent::after,
+                body.hide-sub-arrows #flowEditor .sub-cont::before,
+                body.hide-sub-arrows #flowEditor .sub-cont::after,
+                body.hide-sub-arrows #flowEditor .sub-has-next::before,
+                body.hide-sub-arrows #flowEditor .sub-has-next::after,
+                body.hide-sub-arrows #flowEditor .attach-down::before,
+                body.hide-sub-arrows #flowEditor .attach-down::after,
+                body.hide-sub-arrows #flowEditor .attach-cont::before,
+                body.hide-sub-arrows #flowEditor .attach-cont::after,
+                body.hide-sub-arrows #flowEditor .attach-has-next::before,
+                body.hide-sub-arrows #flowEditor .attach-has-next::after {
+                    display: none !important;
+                    content: none !important;
+                    opacity: 0 !important;
+                    border: none !important;
+                    background: transparent !important;
+                }
+                body.hide-relation-labels #controlsOverlay .clause-semantic-anchor,
+                body.hide-relation-labels #controlsOverlay .semantic-rel-pill,
+                body.hide-relation-labels #controlsOverlay .semantic-dot-btn,
+                body.hide-relation-labels #controlsOverlay .hinge-suggest-pill {
+                    display: none !important;
+                    pointer-events: none !important;
+                }
+            `;
+            document.head.appendChild(style);
+        }
+
+        function ensureFlowVisualToggleButtonsDOM() {
+            // 1. Thought Flow Toolbar (auto-injects on index.html or any page without static pills)
+            const tfBtn = document.getElementById('toggleTextFlowCheckbox');
+            if (tfBtn && tfBtn.parentElement && !document.getElementById('toggleSubArrowsBtn')) {
+                const arrowsBtn = document.createElement('button');
+                arrowsBtn.type = 'button';
+                arrowsBtn.id = 'toggleSubArrowsBtn';
+                arrowsBtn.setAttribute('aria-pressed', 'true');
+                arrowsBtn.className = 'glass-control inline-flex items-center space-x-1.5 cursor-pointer select-none px-2.5 py-1.5 text-sky-700 dark:text-sky-300 font-bold';
+                arrowsBtn.title = 'Show or hide subordination arrows & connector lines while keeping indented text flow';
+                arrowsBtn.innerHTML = '<i class="fa-solid fa-code-branch text-sky-500 text-[11px]"></i><span id="toggleSubArrowsLabel">Arrows: On</span>';
+                arrowsBtn.onmousedown = (e) => e.preventDefault();
+                arrowsBtn.onclick = () => toggleSubordinationArrowsVisibility();
+
+                const labelsBtn = document.createElement('button');
+                labelsBtn.type = 'button';
+                labelsBtn.id = 'toggleRelLabelsBtn';
+                labelsBtn.setAttribute('aria-pressed', 'true');
+                labelsBtn.className = 'glass-control inline-flex items-center space-x-1.5 cursor-pointer select-none px-2.5 py-1.5 text-amber-700 dark:text-amber-300 font-bold';
+                labelsBtn.title = 'Show or hide semantic relation pills (Purpose, Ground, Result) & label dots';
+                labelsBtn.innerHTML = '<i class="fa-solid fa-tags text-amber-500 text-[11px]"></i><span id="toggleRelLabelsLabel">Labels: On</span>';
+                labelsBtn.onmousedown = (e) => e.preventDefault();
+                labelsBtn.onclick = () => toggleRelationLabelsVisibility();
+
+                tfBtn.parentElement.insertBefore(arrowsBtn, tfBtn.nextSibling);
+                tfBtn.parentElement.insertBefore(labelsBtn, arrowsBtn.nextSibling);
+            }
+
+            // 2. Tools Sidebar fallback injection
+            const focusBtn = document.getElementById('focusModeBtn');
+            if (focusBtn && focusBtn.parentElement && !document.getElementById('sidebarSubArrowsBadge')) {
+                const sbArr = document.createElement('button');
+                sbArr.type = 'button';
+                sbArr.className = 'glass-control w-full text-sky-700 dark:text-sky-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between cursor-pointer';
+                sbArr.title = 'Show or hide subordination arrows while preserving pure indented text flow';
+                sbArr.innerHTML = '<span class="flex items-center space-x-2.5"><i class="fa-solid fa-code-branch text-sky-500 w-4 text-center"></i><span>Subordination Arrows</span></span><span id="sidebarSubArrowsBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300">Shown</span>';
+                sbArr.onclick = () => toggleSubordinationArrowsVisibility();
+
+                const sbLbl = document.createElement('button');
+                sbLbl.type = 'button';
+                sbLbl.className = 'glass-control w-full text-amber-700 dark:text-amber-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between cursor-pointer';
+                sbLbl.title = 'Show or hide semantic relation pills & label dots';
+                sbLbl.innerHTML = '<span class="flex items-center space-x-2.5"><i class="fa-solid fa-tags text-amber-500 w-4 text-center"></i><span>Relation Labels</span></span><span id="sidebarRelLabelsBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">Shown</span>';
+                sbLbl.onclick = () => toggleRelationLabelsVisibility();
+
+                focusBtn.parentElement.insertBefore(sbArr, focusBtn.nextSibling);
+                focusBtn.parentElement.insertBefore(sbLbl, sbArr.nextSibling);
+            }
+
+            // 3. Settings Modal fallback injection
+            const tfSettingsBadge = document.getElementById('settingsTextFlowStateBadge');
+            const tfSettingsCard = tfSettingsBadge ? tfSettingsBadge.closest('button') : null;
+            if (tfSettingsCard && tfSettingsCard.parentElement && !document.getElementById('settingsSubArrowsStateBadge')) {
+                const setArr = document.createElement('button');
+                setArr.type = 'button';
+                setArr.className = 'glass-control p-3 flex items-center justify-between text-left cursor-pointer';
+                setArr.innerHTML = '<div><div class="font-bold text-gray-800 dark:text-gray-100">Subordination Arrows</div><div class="text-[11px] text-gray-500 dark:text-gray-400">Connector lines &amp; arrows (keeps indents)</div></div><span id="settingsSubArrowsStateBadge" class="px-2.5 py-1 rounded-full font-bold bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300">Shown</span>';
+                setArr.onclick = () => toggleSubordinationArrowsVisibility();
+
+                const setLbl = document.createElement('button');
+                setLbl.type = 'button';
+                setLbl.className = 'glass-control p-3 flex items-center justify-between text-left cursor-pointer';
+                setLbl.innerHTML = '<div><div class="font-bold text-gray-800 dark:text-gray-100">Relation Labels</div><div class="text-[11px] text-gray-500 dark:text-gray-400">Semantic pills (Purpose, Ground, Result)</div></div><span id="settingsRelLabelsStateBadge" class="px-2.5 py-1 rounded-full font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">Shown</span>';
+                setLbl.onclick = () => toggleRelationLabelsVisibility();
+
+                tfSettingsCard.parentElement.insertBefore(setArr, tfSettingsCard.nextSibling);
+                tfSettingsCard.parentElement.insertBefore(setLbl, setArr.nextSibling);
+            }
+        }
+
+        function syncFlowVisualToggleUI() {
+            ensureFlowVisualToggleStyles();
+            document.body.classList.toggle('hide-sub-arrows', isSubordinationArrowsHidden);
+            document.body.classList.toggle('hide-relation-labels', isRelationLabelsHidden);
+
+            const arrowsBtn = document.getElementById('toggleSubArrowsBtn');
+            const arrowsLbl = document.getElementById('toggleSubArrowsLabel');
+            if (arrowsBtn) {
+                arrowsBtn.setAttribute('aria-pressed', String(!isSubordinationArrowsHidden));
+                arrowsBtn.className = !isSubordinationArrowsHidden
+                    ? 'glass-control inline-flex items-center space-x-1.5 cursor-pointer select-none px-2.5 py-1.5 text-sky-700 dark:text-sky-300 font-bold'
+                    : 'glass-control inline-flex items-center space-x-1.5 cursor-pointer select-none px-2.5 py-1.5 text-gray-500 dark:text-gray-400 font-semibold opacity-80';
+            }
+            if (arrowsLbl) {
+                arrowsLbl.textContent = isSubordinationArrowsHidden ? 'Arrows: Off' : 'Arrows: On';
+            }
+
+            const labelsBtn = document.getElementById('toggleRelLabelsBtn');
+            const labelsLbl = document.getElementById('toggleRelLabelsLabel');
+            if (labelsBtn) {
+                labelsBtn.setAttribute('aria-pressed', String(!isRelationLabelsHidden));
+                labelsBtn.className = !isRelationLabelsHidden
+                    ? 'glass-control inline-flex items-center space-x-1.5 cursor-pointer select-none px-2.5 py-1.5 text-amber-700 dark:text-amber-300 font-bold'
+                    : 'glass-control inline-flex items-center space-x-1.5 cursor-pointer select-none px-2.5 py-1.5 text-gray-500 dark:text-gray-400 font-semibold opacity-80';
+            }
+            if (labelsLbl) {
+                labelsLbl.textContent = isRelationLabelsHidden ? 'Labels: Off' : 'Labels: On';
+            }
+
+            const sbArrows = document.getElementById('sidebarSubArrowsBadge');
+            if (sbArrows) {
+                sbArrows.textContent = isSubordinationArrowsHidden ? 'Hidden' : 'Shown';
+                sbArrows.className = isSubordinationArrowsHidden
+                    ? 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-200 dark:bg-zinc-800 text-gray-600 dark:text-gray-400'
+                    : 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300';
+            }
+            const sbLabels = document.getElementById('sidebarRelLabelsBadge');
+            if (sbLabels) {
+                sbLabels.textContent = isRelationLabelsHidden ? 'Hidden' : 'Shown';
+                sbLabels.className = isRelationLabelsHidden
+                    ? 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-200 dark:bg-zinc-800 text-gray-600 dark:text-gray-400'
+                    : 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300';
+            }
+
+            const tabArrows = document.getElementById('lfTabActArrows');
+            if (tabArrows) {
+                tabArrows.classList.toggle('lf-act-teal', !isSubordinationArrowsHidden);
+                const sp = tabArrows.querySelector('span');
+                if (sp) sp.textContent = isSubordinationArrowsHidden ? 'Arrows: Off' : 'Arrows: On';
+            }
+            const tabLabels = document.getElementById('lfTabActLabels');
+            if (tabLabels) {
+                tabLabels.classList.toggle('lf-act-amber', !isRelationLabelsHidden);
+                const sp = tabLabels.querySelector('span');
+                if (sp) sp.textContent = isRelationLabelsHidden ? 'Labels: Off' : 'Labels: On';
+            }
+
+            if (typeof updateSettingsModalBadges === 'function') updateSettingsModalBadges();
+        }
+
+        function toggleSubordinationArrowsVisibility(showArrows, persistNow = true) {
+            if (typeof showArrows !== 'boolean') {
+                showArrows = isSubordinationArrowsHidden;
+            }
+            isSubordinationArrowsHidden = !showArrows;
+            try { localStorage.setItem('lexflow_hide_sub_arrows', String(isSubordinationArrowsHidden)); } catch (e) {}
+            syncFlowVisualToggleUI();
+            if (persistNow) {
+                if (typeof markExplicitUserModification === 'function') markExplicitUserModification();
+                if (typeof saveUniversalProfileState === 'function') saveUniversalProfileState();
+            }
+        }
+
+        function toggleRelationLabelsVisibility(showLabels, persistNow = true) {
+            if (typeof showLabels !== 'boolean') {
+                showLabels = isRelationLabelsHidden;
+            }
+            isRelationLabelsHidden = !showLabels;
+            try { localStorage.setItem('lexflow_hide_rel_labels', String(isRelationLabelsHidden)); } catch (e) {}
+            syncFlowVisualToggleUI();
+            if (persistNow) {
+                if (typeof markExplicitUserModification === 'function') markExplicitUserModification();
+                if (typeof saveUniversalProfileState === 'function') saveUniversalProfileState();
+            }
+        }
+
+        function injectTabletFlowVisualPills() {
+            const bar = document.getElementById('lfTabletActionBar');
+            if (!bar || document.getElementById('lfTabActArrows')) return;
+            const handlesBtn = document.getElementById('lfTabActHandles');
+            const insertBeforeEl = handlesBtn || bar.lastElementChild;
+
+            const arrowsBtn = document.createElement('button');
+            arrowsBtn.type = 'button';
+            arrowsBtn.id = 'lfTabActArrows';
+            arrowsBtn.className = 'lf-tab-act-btn lf-flow-only-act';
+            arrowsBtn.title = 'Show or hide subordination arrows while keeping indented text flow';
+            arrowsBtn.innerHTML = '<i class="fa-solid fa-code-branch text-[11px]"></i><span>Arrows: On</span>';
+            arrowsBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleSubordinationArrowsVisibility();
+            });
+
+            const labelsBtn = document.createElement('button');
+            labelsBtn.type = 'button';
+            labelsBtn.id = 'lfTabActLabels';
+            labelsBtn.className = 'lf-tab-act-btn lf-flow-only-act';
+            labelsBtn.title = 'Show or hide semantic relation label pills';
+            labelsBtn.innerHTML = '<i class="fa-solid fa-tags text-[11px]"></i><span>Labels: On</span>';
+            labelsBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleRelationLabelsVisibility();
+            });
+
+            bar.insertBefore(arrowsBtn, insertBeforeEl);
+            bar.insertBefore(labelsBtn, insertBeforeEl);
+            syncFlowVisualToggleUI();
+        }
+
+        window.toggleSubordinationArrowsVisibility = toggleSubordinationArrowsVisibility;
+        window.toggleRelationLabelsVisibility = toggleRelationLabelsVisibility;
 
         let wasOriginalLoadedBeforeParallel = false;
 
@@ -9545,6 +9778,11 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
         }
 
         document.addEventListener('DOMContentLoaded', async () => {
+            ensureFlowVisualToggleButtonsDOM();
+            syncFlowVisualToggleUI();
+            injectTabletFlowVisualPills();
+            setTimeout(injectTabletFlowVisualPills, 600);
+            setTimeout(injectTabletFlowVisualPills, 1500);
             initBibleHubSelects();
             populateProjectsMenu();
             updateCorpusUIButtons();
@@ -10850,7 +11088,7 @@ function showContextMenu(x, y) {
                 const isParallel = block.classList.contains('parallel-indent') || /^(\.+|\^|…)/.test(text);
                 const isAttachedDown = block.classList.contains('attach-down');
                 let relation = '';
-                if (block.dataset.relation) {
+                if (block.dataset.relation && !isRelationLabelsHidden) {
                     const relName = block.dataset.relation;
                     const preset = semanticPresetMap[relName];
                     const dotCol = block.dataset.relDot || (preset ? preset.dot : '#f97316');
@@ -10861,7 +11099,7 @@ function showContextMenu(x, y) {
                 const verseNum = block.dataset.verseNum ? `<span style="font-size: 11px; font-weight: bold; color: #d97706; background: #fef3c7; padding: 2px 5px; border-radius: 4px; margin-right: 6px;">v${block.dataset.verseNum}</span>` : '';
 
                 let borderLeftStyle = '';
-                if (isAttachedDown || (marginLeftRem > 0 && !isParallel)) {
+                if (!isSubordinationArrowsHidden && (isAttachedDown || (marginLeftRem > 0 && !isParallel))) {
                     const styleType = isAttachedDown ? 'dashed' : 'solid';
                     borderLeftStyle = `border-left: 2.5px ${styleType} #9ca3af; padding-left: 1rem;`;
                 }
@@ -12798,6 +13036,8 @@ function showContextMenu(x, y) {
                     bibleOrderUpdatedAt: bibleOrderUpdatedAt || 0,
                     preferredBible: getPreferredBibleVersion(),
                     isTextFlowHidden: !!isTextFlowHidden,
+                    isSubordinationArrowsHidden: !!isSubordinationArrowsHidden,
+                    isRelationLabelsHidden: !!isRelationLabelsHidden,
                     isHingeWordGuideActive: !!isHingeWordGuideActive,
                     isSubordinateHoverFocusEnabled: !!isSubordinateHoverFocusEnabled,
                     activeCorpus: currentCorpusType || 'emtv',
@@ -12824,6 +13064,8 @@ function showContextMenu(x, y) {
                     localStorage.setItem('lexflow_bible_order_updated_at_v1', String(bundle.settings.bibleOrderUpdatedAt || 0));
                 }
                 localStorage.setItem('lexflow_text_flow_hidden', String(bundle.settings.isTextFlowHidden));
+                localStorage.setItem('lexflow_hide_sub_arrows', String(!!bundle.settings.isSubordinationArrowsHidden));
+                localStorage.setItem('lexflow_hide_rel_labels', String(!!bundle.settings.isRelationLabelsHidden));
                 localStorage.setItem('lexflow_hinge_guide', String(bundle.settings.isHingeWordGuideActive));
                 localStorage.setItem('lexflow_sub_focus', String(bundle.settings.isSubordinateHoverFocusEnabled));
                 if (currentSignedInAccount && currentSignedInAccount.accountId) {
@@ -12918,6 +13160,12 @@ function showContextMenu(x, y) {
             }
             if (typeof s.isTextFlowHidden === 'boolean') {
                 toggleTextFlowVisibility(!s.isTextFlowHidden, false);
+            }
+            if (typeof s.isSubordinationArrowsHidden === 'boolean') {
+                toggleSubordinationArrowsVisibility(!s.isSubordinationArrowsHidden, false);
+            }
+            if (typeof s.isRelationLabelsHidden === 'boolean') {
+                toggleRelationLabelsVisibility(!s.isRelationLabelsHidden, false);
             }
             if (typeof s.isHingeWordGuideActive === 'boolean') {
                 isHingeWordGuideActive = s.isHingeWordGuideActive;
@@ -13978,6 +14226,8 @@ function showContextMenu(x, y) {
             `);
             try { db.run(`ALTER TABLE lexflow_user_settings ADD COLUMN bible_order_json TEXT`); } catch (e) {}
             try { db.run(`ALTER TABLE lexflow_user_settings ADD COLUMN bible_order_updated_at INTEGER DEFAULT 0`); } catch (e) {}
+            try { db.run(`ALTER TABLE lexflow_user_settings ADD COLUMN is_sub_arrows_hidden INTEGER DEFAULT 0`); } catch (e) {}
+            try { db.run(`ALTER TABLE lexflow_user_settings ADD COLUMN is_rel_labels_hidden INTEGER DEFAULT 0`); } catch (e) {}
         }
 
         async function persistSqlBinaryToStorage() {
@@ -14059,8 +14309,8 @@ function showContextMenu(x, y) {
                             account_id, border_color, theme, ot_version, is_text_flow_hidden,
                             is_hinge_guide_active, is_sub_focus_enabled, active_corpus,
                             active_project_key, custom_relations_json, bible_order_json,
-                            bible_order_updated_at, updated_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                            bible_order_updated_at, is_sub_arrows_hidden, is_rel_labels_hidden, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                         [
                             acctId,
                             s.borderColor || '#3b82f6',
@@ -14074,6 +14324,8 @@ function showContextMenu(x, y) {
                             JSON.stringify(s.customRelations || []),
                             JSON.stringify(normalizeBibleVersionOrder(s.bibleVersionOrder || bibleVersionOrder)),
                             Number(s.bibleOrderUpdatedAt || bibleOrderUpdatedAt || 0),
+                            s.isSubordinationArrowsHidden ? 1 : 0,
+                            s.isRelationLabelsHidden ? 1 : 0,
                             now
                         ]
                     );
@@ -14144,7 +14396,7 @@ function showContextMenu(x, y) {
             if (!lexFlowSqlDb || !lexFlowSqlEngineReady) return directBundle;
             try {
                 const safeAcct = String(acctId).replace(/'/g, "''");
-                const setRes = lexFlowSqlDb.exec(`SELECT border_color, theme, ot_version, is_text_flow_hidden, is_hinge_guide_active, is_sub_focus_enabled, active_corpus, active_project_key, custom_relations_json, updated_at, bible_order_json, bible_order_updated_at FROM lexflow_user_settings WHERE account_id = '${safeAcct}'`);
+                const setRes = lexFlowSqlDb.exec(`SELECT border_color, theme, ot_version, is_text_flow_hidden, is_hinge_guide_active, is_sub_focus_enabled, active_corpus, active_project_key, custom_relations_json, updated_at, bible_order_json, bible_order_updated_at, is_sub_arrows_hidden, is_rel_labels_hidden FROM lexflow_user_settings WHERE account_id = '${safeAcct}'`);
                 if (!setRes || !setRes.length || !setRes[0].values.length) return directBundle;
                 const row = setRes[0].values[0];
                 let customRels = [];
@@ -14180,6 +14432,8 @@ function showContextMenu(x, y) {
                         theme: row[1] || 'light',
                         otVersion: row[2] || 'BSB',
                         isTextFlowHidden: Boolean(row[3]),
+                        isSubordinationArrowsHidden: Boolean(row[12]),
+                        isRelationLabelsHidden: Boolean(row[13]),
                         isHingeWordGuideActive: Boolean(row[4]),
                         isSubordinateHoverFocusEnabled: Boolean(row[5]),
                         activeCorpus: row[6] || 'emtv',
@@ -14546,6 +14800,20 @@ function showContextMenu(x, y) {
                 tfBadge.className = isTextFlowHidden
                     ? 'px-2.5 py-1 rounded-full font-bold bg-gray-200 dark:bg-zinc-800 text-gray-700 dark:text-gray-300'
                     : 'px-2.5 py-1 rounded-full font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300';
+            }
+            const arrBadge = document.getElementById('settingsSubArrowsStateBadge');
+            if (arrBadge) {
+                arrBadge.textContent = isSubordinationArrowsHidden ? 'Hidden' : 'Shown';
+                arrBadge.className = isSubordinationArrowsHidden
+                    ? 'px-2.5 py-1 rounded-full font-bold bg-gray-200 dark:bg-zinc-800 text-gray-700 dark:text-gray-300'
+                    : 'px-2.5 py-1 rounded-full font-bold bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300';
+            }
+            const lblBadge = document.getElementById('settingsRelLabelsStateBadge');
+            if (lblBadge) {
+                lblBadge.textContent = isRelationLabelsHidden ? 'Hidden' : 'Shown';
+                lblBadge.className = isRelationLabelsHidden
+                    ? 'px-2.5 py-1 rounded-full font-bold bg-gray-200 dark:bg-zinc-800 text-gray-700 dark:text-gray-300'
+                    : 'px-2.5 py-1 rounded-full font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300';
             }
             const sfBadge = document.getElementById('settingsSubFocusStateBadge');
             if (sfBadge) {
