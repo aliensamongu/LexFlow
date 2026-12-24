@@ -253,6 +253,22 @@
                         <span id="subFocusModeBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-200 dark:bg-zinc-800 text-gray-600 dark:text-gray-400">Off</span>
                     </button>
 
+                    <button type="button" onclick="toggleSubordinationArrowsVisibility()" class="glass-control w-full text-sky-700 dark:text-sky-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between cursor-pointer" title="Show or hide subordination arrows while preserving pure indented text flow">
+                        <span class="flex items-center space-x-2.5">
+                            <i class="fa-solid fa-code-branch text-sky-500 w-4 text-center"></i>
+                            <span>Subordination Arrows</span>
+                        </span>
+                        <span id="sidebarSubArrowsBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300">Shown</span>
+                    </button>
+
+                    <button type="button" onclick="toggleRelationLabelsVisibility()" class="glass-control w-full text-amber-700 dark:text-amber-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between cursor-pointer" title="Show or hide semantic relation pills &amp; label dots">
+                        <span class="flex items-center space-x-2.5">
+                            <i class="fa-solid fa-tags text-amber-500 w-4 text-center"></i>
+                            <span>Relation Labels</span>
+                        </span>
+                        <span id="sidebarRelLabelsBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">Shown</span>
+                    </button>
+
                     <button type="button" onclick="toggleTheme()" id="themeToggleBtn" class="glass-control w-full text-gray-700 dark:text-gray-200 text-xs font-semibold px-3.5 py-2.5 flex items-center space-x-2.5">
                         <i id="themeIcon" class="fa-solid fa-sun text-amber-500 w-4 text-center"></i>
                         <span>Toggle Light / Dark Glass</span>
@@ -384,7 +400,15 @@
                             <span id="toggleTextFlowTrack" class="relative inline-block w-9 h-5 bg-gray-300/80 dark:bg-zinc-600 rounded-full transition-colors duration-200">
                                 <span id="toggleTextFlowKnob" class="absolute top-[2px] left-[2px] bg-white border border-gray-300 rounded-full h-4 w-4 transition-transform duration-200 translate-x-0"></span>
                             </span>
-                            <span id="toggleTextFlowLabel" class="ms-2 text-xs font-bold text-indigo-700 dark:text-indigo-300">Text Flow, Lines &amp; Labels: Hidden</span>
+                            <span id="toggleTextFlowLabel" class="ms-2 text-xs font-bold text-indigo-700 dark:text-indigo-300">Text Flow: Hidden</span>
+                        </button>
+                        <button type="button" id="toggleSubArrowsBtn" onmousedown="event.preventDefault();" onclick="toggleSubordinationArrowsVisibility()" aria-pressed="true" class="glass-control inline-flex items-center space-x-1.5 cursor-pointer select-none px-2.5 py-1.5 text-sky-700 dark:text-sky-300 font-bold" title="Show or hide subordination arrows &amp; connector lines while keeping indented text flow">
+                            <i class="fa-solid fa-code-branch text-sky-500 text-[11px]"></i>
+                            <span id="toggleSubArrowsLabel">Arrows: On</span>
+                        </button>
+                        <button type="button" id="toggleRelLabelsBtn" onmousedown="event.preventDefault();" onclick="toggleRelationLabelsVisibility()" aria-pressed="true" class="glass-control inline-flex items-center space-x-1.5 cursor-pointer select-none px-2.5 py-1.5 text-amber-700 dark:text-amber-300 font-bold" title="Show or hide semantic relation pills (Purpose, Ground, Result) &amp; label dots">
+                            <i class="fa-solid fa-tags text-amber-500 text-[11px]"></i>
+                            <span id="toggleRelLabelsLabel">Labels: On</span>
                         </button>
                         <button onclick="indentLine()" class="glass-control px-3 py-1.5 text-gray-700 dark:text-gray-200 font-semibold">Indent →</button>
                         <button onclick="outdentLine()" class="glass-control px-3 py-1.5 text-gray-700 dark:text-gray-200 font-semibold">← Outdent</button>
@@ -913,6 +937,22 @@
                                 <div class="text-[11px] text-gray-500 dark:text-gray-400">Indents, subordination lines &amp; pills</div>
                             </div>
                             <span id="settingsTextFlowStateBadge" class="px-2.5 py-1 rounded-full font-bold bg-gray-200 dark:bg-zinc-800 text-gray-700 dark:text-gray-300">Hidden</span>
+                        </button>
+
+                        <button type="button" onclick="toggleSubordinationArrowsVisibility()" class="glass-control p-3 flex items-center justify-between text-left cursor-pointer">
+                            <div>
+                                <div class="font-bold text-gray-800 dark:text-gray-100">Subordination Arrows</div>
+                                <div class="text-[11px] text-gray-500 dark:text-gray-400">Connector lines &amp; arrows (keeps indents)</div>
+                            </div>
+                            <span id="settingsSubArrowsStateBadge" class="px-2.5 py-1 rounded-full font-bold bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300">Shown</span>
+                        </button>
+
+                        <button type="button" onclick="toggleRelationLabelsVisibility()" class="glass-control p-3 flex items-center justify-between text-left cursor-pointer">
+                            <div>
+                                <div class="font-bold text-gray-800 dark:text-gray-100">Relation Labels</div>
+                                <div class="text-[11px] text-gray-500 dark:text-gray-400">Semantic pills (Purpose, Ground, Result)</div>
+                            </div>
+                            <span id="settingsRelLabelsStateBadge" class="px-2.5 py-1 rounded-full font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">Shown</span>
                         </button>
 
                         <button type="button" onclick="toggleSubordinateHoverFocusMode()" class="glass-control p-3 flex items-center justify-between text-left cursor-pointer">
@@ -2487,7 +2527,7 @@
     <!-- SCRIPT ENGINE -->
 
     <!-- MODULAR LEXFLOW CORE & FEATURE SCRIPTS -->
-    <script src="./js/lexflow-core.js?v=7"></script>
+    <script src="./js/lexflow-core.js?v=8"></script>
     <script src="./js/lexflow-search-analytics.js?v=1"></script>
     <!-- =========================================================================
          LEXFLOW BETA: NEXT-GEN SYNTAX SEARCH, SIMPLIFIED QUERY ENGINE &
@@ -6227,7 +6267,7 @@
     <script src="./js/lexflow-phase2-dock.js?v=6"></script>
     <script src="./js/lexflow-phase3-exegesis.js"></script>
     <script src="./js/lexflow-phase4-export.js?v=2"></script>
-    <script src="./js/lexflow-tablet-mode.js?v=14"></script>
+    <script src="./js/lexflow-tablet-mode.js?v=15"></script>
     <script src="./js/lexflow-fix.js"></script>
     <script src="./js/lexflow-church-fathers.js?v=3"></script>
     <script src="./js/lexflow-bible-maps.js?v=3"></script>
