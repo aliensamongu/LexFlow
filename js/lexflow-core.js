@@ -455,7 +455,7 @@
 
             document.addEventListener('click', (e) => {
                 if (!menu.classList.contains('open')) return;
-                if (e.target && e.target.closest && (e.target.closest('#lfBiblePickerMenu') || e.target.closest('#lfBiblePickerBtn'))) return;
+                if (e.target && e.target.closest && (e.target.closest('#lfBiblePickerMenu') || e.target.closest('#lfBiblePickerBtn') || e.target.closest('#lfStudioBibleBtn'))) return;
                 closePreferredBiblePickerMenu();
             });
             document.addEventListener('keydown', (e) => {
@@ -468,8 +468,17 @@
             return menu;
         }
 
-        function positionBiblePickerMenu() {
-            const btn = document.getElementById('lfBiblePickerBtn');
+        let lastBiblePickerAnchorEl = null;
+        function positionBiblePickerMenu(anchorOverride = null) {
+            if (anchorOverride && anchorOverride.getBoundingClientRect) {
+                lastBiblePickerAnchorEl = anchorOverride;
+            }
+            const nativeBtn = document.getElementById('lfBiblePickerBtn');
+            const studioBtn = document.getElementById('lfStudioBibleBtn');
+            let btn = lastBiblePickerAnchorEl;
+            if (!btn || !btn.isConnected || btn.getBoundingClientRect().width === 0) {
+                btn = (nativeBtn && nativeBtn.getBoundingClientRect().width > 0) ? nativeBtn : (studioBtn || nativeBtn);
+            }
             const menu = document.getElementById('lfBiblePickerMenu');
             if (!btn || !menu) return;
             const r = btn.getBoundingClientRect();
@@ -486,11 +495,13 @@
             const btnLbl = document.getElementById('lfBiblePickerBtnLabel');
             const btnStar = document.getElementById('lfBiblePickerBtnStar');
             const meta = BIBLE_VERSION_MAP[activeCode] || BIBLE_VERSION_CATALOG[0];
+            const isPref = (activeCode === getPreferredBibleVersion());
             if (btnLbl && meta) btnLbl.textContent = meta.label;
-            if (btnStar) {
-                const isPref = (activeCode === getPreferredBibleVersion());
-                btnStar.style.display = isPref ? 'inline' : 'none';
-            }
+            if (btnStar) btnStar.style.display = isPref ? 'inline' : 'none';
+            const stLbl = document.getElementById('lfStudioBibleLabel');
+            const stStar = document.getElementById('lfStudioBibleStar');
+            if (stLbl) stLbl.textContent = activeCode || 'BSB';
+            if (stStar) stStar.style.display = isPref ? 'inline' : 'none';
         }
 
         function reorderBibleVersionList(fromIdx, toIdx, autoLoadIfTopChanged = true) {
@@ -709,12 +720,13 @@
 
         function togglePreferredBiblePickerMenu(ev) {
             if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+            const anchorEl = (ev && ev.currentTarget && ev.currentTarget.getBoundingClientRect) ? ev.currentTarget : null;
             const menu = ensureBiblePickerMenuDom();
             if (menu.classList.contains('open')) {
                 closePreferredBiblePickerMenu();
             } else {
                 renderPreferredBiblePickerList();
-                positionBiblePickerMenu();
+                positionBiblePickerMenu(anchorEl);
                 menu.classList.add('open');
             }
         }
@@ -881,6 +893,14 @@ async function loadSelectedTextFromMenu() {
             }
         }
 
+        function isNonVerseEditorNode(el) {
+            return !el ||
+                el.classList.contains('lex-chapter-banner') ||
+                el.classList.contains('lex-section-heading') ||
+                el.classList.contains('lex-para-break') ||
+                (el.dataset && el.dataset.lfUiOnly === 'true');
+        }
+
         function findTopVisibleVerseBlock() {
             const mainEl = document.querySelector('main');
             if (!editor || !mainEl || editor.children.length === 0) return null;
@@ -905,13 +925,13 @@ async function loadSelectedTextFromMenu() {
                 }
             }
 
-            for (let i = idx; i < Math.min(total, idx + 25); i++) {
-                if (!allChildren[i].classList.contains('lex-chapter-banner')) {
+            for (let i = idx; i < Math.min(total, idx + 30); i++) {
+                if (!isNonVerseEditorNode(allChildren[i])) {
                     return allChildren[i];
                 }
             }
             for (let i = idx - 1; i >= 0; i--) {
-                if (!allChildren[i].classList.contains('lex-chapter-banner')) {
+                if (!isNonVerseEditorNode(allChildren[i])) {
                     return allChildren[i];
                 }
             }
@@ -3173,6 +3193,9 @@ async function loadSelectedTextFromMenu() {
 
             for (let i = 0; i < children.length; i++) {
                 const el = children[i];
+                if (el.classList.contains('lex-section-heading') || el.classList.contains('lex-para-break') || (el.dataset && el.dataset.lfUiOnly === 'true')) {
+                    continue;
+                }
                 if (el.classList.contains('lex-chapter-banner')) {
                     flushChapter();
                     currentChapKey = `${el.dataset.bookNum}_${el.dataset.chapterNum}`;
@@ -6222,7 +6245,7 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             const matches = (el) =>
                 el &&
                 el.dataset &&
-                !el.classList.contains('lex-chapter-banner') &&
+                !isNonVerseEditorNode(el) &&
                 parseInt(el.dataset.bookNum, 10) === bTarget &&
                 parseInt(el.dataset.chapterNum, 10) === cTarget &&
                 parseInt(el.dataset.verseNum, 10) === vTarget;
@@ -6253,8 +6276,16 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
                     ? 0
                     : parseInt((el.dataset && el.dataset.verseNum) || '0', 10);
                 const ord = (eb * 1000000) + (ec * 1000) + ev;
-                if (ord === targetOrd && !el.classList.contains('lex-chapter-banner')) {
-                    return collectContiguous(el);
+                if (ord === targetOrd) {
+                    if (!isNonVerseEditorNode(el)) {
+                        return collectContiguous(el);
+                    }
+                    let walk = el.nextElementSibling;
+                    let guard = 0;
+                    while (walk && isNonVerseEditorNode(walk) && guard++ < 6) walk = walk.nextElementSibling;
+                    if (matches(walk)) return collectContiguous(walk);
+                    lo = mid + 1;
+                    continue;
                 }
                 if (ord < targetOrd) lo = mid + 1;
                 else hi = mid - 1;
@@ -9627,6 +9658,9 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
 
             for (let i = 0; i < children.length; i++) {
                 const block = children[i];
+                if (block.classList.contains('lex-section-heading') || block.classList.contains('lex-para-break') || (block.dataset && block.dataset.lfUiOnly === 'true')) {
+                    continue;
+                }
                 if (block.classList.contains('lex-chapter-banner')) {
                     if (prevBlock && prevBlock.dataset.splitVerse === 'true') {
                         prevBlock.dataset.splitVerseEnd = 'true';
@@ -9712,6 +9746,10 @@ let activeGreekLexiconSource = 'thayers'; // 'thayers' | 'abbott'
             let prevKey = '';
             let cur = startEl;
             while (cur && !cur.classList.contains('lex-chapter-banner')) {
+                if (cur.classList.contains('lex-section-heading') || cur.classList.contains('lex-para-break') || (cur.dataset && cur.dataset.lfUiOnly === 'true')) {
+                    cur = cur.nextElementSibling;
+                    continue;
+                }
                 if (cur.classList.contains('lex-thought-spacer') || cur.dataset.thoughtSpacer === 'true') {
                     if ((cur.textContent || '').replace(/\u200B/g, '').trim().length > 0) {
                         cur.classList.remove('lex-thought-spacer');
@@ -11064,7 +11102,7 @@ function showContextMenu(x, y) {
                 });
             } else {
                 blocks = Array.from(editor.children).filter(b => {
-                    if (b.classList.contains('lex-chapter-banner') || b.textContent.trim().length === 0) return false;
+                    if (isNonVerseEditorNode(b) || b.textContent.trim().length === 0) return false;
                     return parseFloat(b.style.marginLeft || '0') > 0 || b.dataset.relation || b.dataset.splitVerse === 'true' || b.classList.contains('attach-down');
                 });
                 if (blocks.length === 0) {
@@ -11410,7 +11448,7 @@ function showContextMenu(x, y) {
 
             if (total <= 180) {
                 return Array.from(allChildren).filter(
-                    b => !b.classList.contains('lex-chapter-banner') && b.textContent.trim().length > 0
+                    b => !isNonVerseEditorNode(b) && b.textContent.trim().length > 0
                 );
             }
 
@@ -11439,7 +11477,7 @@ function showContextMenu(x, y) {
                 const child = allChildren[i];
                 const r = child.getBoundingClientRect();
                 if (r.top > maxScreenY && visible.length > 25) break;
-                if (!child.classList.contains('lex-chapter-banner') && child.textContent.trim().length > 0) {
+                if (!isNonVerseEditorNode(child) && child.textContent.trim().length > 0) {
                     visible.push(child);
                 }
             }
@@ -13038,6 +13076,7 @@ function showContextMenu(x, y) {
                     isTextFlowHidden: !!isTextFlowHidden,
                     isSubordinationArrowsHidden: !!isSubordinationArrowsHidden,
                     isRelationLabelsHidden: !!isRelationLabelsHidden,
+                    studioPrefs: (typeof window.getLexFlowStudioPrefs === 'function') ? window.getLexFlowStudioPrefs() : null,
                     isHingeWordGuideActive: !!isHingeWordGuideActive,
                     isSubordinateHoverFocusEnabled: !!isSubordinateHoverFocusEnabled,
                     activeCorpus: currentCorpusType || 'emtv',
@@ -13166,6 +13205,9 @@ function showContextMenu(x, y) {
             }
             if (typeof s.isRelationLabelsHidden === 'boolean') {
                 toggleRelationLabelsVisibility(!s.isRelationLabelsHidden, false);
+            }
+            if (s.studioPrefs && typeof window.applyLexFlowStudioPrefs === 'function') {
+                window.applyLexFlowStudioPrefs(s.studioPrefs, false);
             }
             if (typeof s.isHingeWordGuideActive === 'boolean') {
                 isHingeWordGuideActive = s.isHingeWordGuideActive;
