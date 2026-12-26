@@ -5,7 +5,7 @@
  * Google Fonts) so LexFlow launches and runs 100% offline.
  * ============================================================================ */
 
-const SHELL_CACHE = 'lexflow-shell-v26';
+const SHELL_CACHE = 'lexflow-shell-v27';
 const RUNTIME_CACHE = 'lexflow-runtime-v1';
 
 const APP_SHELL_URLS = [
@@ -34,7 +34,7 @@ const APP_SHELL_URLS = [
     './js/lexflow-textual-criticism.js?v=2',
     './js/lexflow-vocab-sheet.js?v=2',
     './js/lexflow-exegetical-coach.js?v=1',
-    './js/lexflow-studio-ui.js?v=7'
+    './js/lexflow-studio-ui.js?v=8'
 ];
 
 const CDN_PRECACHE_URLS = [
@@ -130,29 +130,23 @@ self.addEventListener('fetch', (event) => {
 
     const urlObj = new URL(req.url);
 
-    // 1. Same-origin app shell & ./js/* modules: Stale-While-Revalidate + resilient offline navigation fallback
+    // 1. Same-origin app shell & ./js/* modules: Network-First (instant updates on tablet/phone!) with offline cache fallback
     if (urlObj.origin === self.location.origin) {
         event.respondWith(
             caches.open(SHELL_CACHE).then(async (cache) => {
-                const cachedExact = await cache.match(req);
-                const cachedNoSearch = cachedExact || (await cache.match(req, { ignoreSearch: true }));
-
-                const networkFetch = fetch(req, { cache: 'no-cache' })
-                    .then((netRes) => {
-                        if (netRes && netRes.ok) {
-                            cache.put(req, netRes.clone());
-                        }
-                        return netRes;
-                    })
-                    .catch(() => null);
-
-                if (cachedNoSearch) {
-                    event.waitUntil(networkFetch);
-                    return cachedNoSearch;
+                try {
+                    const fresh = await fetch(req, { cache: 'no-cache' });
+                    if (fresh && fresh.ok) {
+                        cache.put(req, fresh.clone());
+                        return fresh;
+                    }
+                } catch (e) {
+                    // Offline or flaky network — fall back seamlessly to cache below
                 }
 
-                const fresh = await networkFetch;
-                if (fresh) return fresh;
+                const cachedExact = await cache.match(req);
+                const cachedNoSearch = cachedExact || (await cache.match(req, { ignoreSearch: true }));
+                if (cachedNoSearch) return cachedNoSearch;
 
                 // Offline navigation fallback (handles opening root / or /index.html or /beta.html)
                 if (req.mode === 'navigate') {
