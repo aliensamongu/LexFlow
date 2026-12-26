@@ -150,23 +150,28 @@
             backdrop-filter: none !important;
             -webkit-backdrop-filter: none !important;
         }
-        html.lf-tablet-turbo .glass-panel {
+        html.lf-tablet-turbo:not(.lf-studio-active) .glass-panel {
             background: rgba(255, 255, 255, 0.98) !important;
             box-shadow: 0 3px 12px rgba(15, 23, 42, 0.08) !important;
             transition: none !important;
         }
-        html.dark.lf-tablet-turbo .glass-panel {
+        html.dark.lf-tablet-turbo:not(.lf-studio-active) .glass-panel {
             background: rgba(24, 24, 27, 0.98) !important;
             box-shadow: 0 3px 14px rgba(0, 0, 0, 0.45) !important;
         }
-        html.lf-tablet-turbo .glass-subpanel,
-        html.lf-tablet-turbo .glass-control:not(.lf-turbo-on) {
+        html.lf-tablet-turbo:not(.lf-studio-active) .glass-subpanel,
+        html.lf-tablet-turbo:not(.lf-studio-active) .glass-control:not(.lf-turbo-on) {
             background: rgba(248, 250, 252, 0.98) !important;
             transition: none !important;
         }
-        html.dark.lf-tablet-turbo .glass-subpanel,
-        html.dark.lf-tablet-turbo .glass-control:not(.lf-turbo-on) {
+        html.dark.lf-tablet-turbo:not(.lf-studio-active) .glass-subpanel,
+        html.dark.lf-tablet-turbo:not(.lf-studio-active) .glass-control:not(.lf-turbo-on) {
             background: rgba(39, 39, 42, 0.98) !important;
+        }
+        html.lf-tablet-turbo.lf-studio-active .glass-panel,
+        html.lf-tablet-turbo.lf-studio-active .glass-subpanel,
+        html.lf-tablet-turbo.lf-studio-active .glass-control {
+            transition: none !important;
         }
         #lfTabletTurboBtn.lf-turbo-on {
             background: #059669 !important;
@@ -337,6 +342,11 @@
             background: rgba(17, 24, 39, 0.99) !important;
             border-color: rgba(96, 165, 250, 0.55) !important;
         }
+        html.lf-studio-active.lf-is-portrait.lf-portrait-split-bottom #parallelOriginalPane:not(.hidden) {
+            background: var(--lf-studio-page-bg) !important;
+            border-color: var(--lf-studio-border) !important;
+            color: var(--lf-studio-ink) !important;
+        }
         html.lf-is-portrait.lf-portrait-split-bottom body.lf-parallel-open main {
             padding-bottom: calc(var(--lf-parallel-sheet-h, 46dvh) + 32px) !important;
         }
@@ -480,7 +490,7 @@
            C. CLEAN WRAPPING HEADER, SIDEBAR OVERLAY & STUDY DOCK SHEET
            ===================================================================== */
         @media (max-width: 1220px) {
-            header {
+            html:not(.lf-studio-active) header {
                 margin-left: 8px !important;
                 margin-right: 8px !important;
                 margin-top: 8px !important;
@@ -523,10 +533,10 @@
             header > div:not(:first-child) > div.glass-control > div.w-px, header .lf-kbd { display: none !important; }
         }
 
-        html.lf-touch-device header { padding: 8px 10px !important; gap: 8px !important; }
-        html.lf-touch-device header button,
-        html.lf-touch-device header .lf-mode-pill,
-        html.lf-touch-device header select { white-space: nowrap !important; min-height: 36px; }
+        html.lf-touch-device:not(.lf-studio-active) header { padding: 8px 10px !important; gap: 8px !important; }
+        html.lf-touch-device:not(.lf-studio-active) header button,
+        html.lf-touch-device:not(.lf-studio-active) header .lf-mode-pill,
+        html.lf-touch-device:not(.lf-studio-active) header select { white-space: nowrap !important; min-height: 36px; }
         html.lf-touch-device .lf-kbd { display: none !important; }
 
         @media (max-width: 1180px) {
@@ -783,38 +793,38 @@
         #lfTopMoreBtn, #lfTabletAccountBtn, #lfHeaderSwipeGrip, #lfHeaderBackdrop,
         #lfBottomBarCollapseBtn, #lfBottomBarExpandChip { display: none; }
 
-        html.lf-touch-device #lfTopMoreBtn,
-        html.lf-touch-device #lfTabletAccountBtn,
-        html.lf-touch-device #sidebarToggleBtn {
+        html.lf-touch-device:not(.lf-studio-active) #lfTopMoreBtn,
+        html.lf-touch-device:not(.lf-studio-active) #lfTabletAccountBtn,
+        html.lf-touch-device:not(.lf-studio-active) #sidebarToggleBtn {
             display: inline-flex !important;
             align-items: center;
             gap: 5px;
             width: auto !important;
         }
-        html.lf-touch-device #lfTabletAccountBtn {
+        html.lf-touch-device:not(.lf-studio-active) #lfTabletAccountBtn {
             margin-left: auto !important;
         }
-        html.lf-touch-device #topAccountStatusLabel {
+        html.lf-touch-device:not(.lf-studio-active) #topAccountStatusLabel {
             display: inline !important;
         }
 
-        /* Compact single-row header by default with bottom pull-down grab pill */
-        html.lf-touch-device header {
+        /* Compact single-row header by default with bottom pull-down grab pill (legacy non-Studio mode only) */
+        html.lf-touch-device:not(.lf-studio-active) header {
             position: relative !important;
             padding: 6px 10px 14px 10px !important;
             gap: 6px !important;
             touch-action: pan-x !important;
         }
-        html.lf-touch-device:not(.lf-top-expanded) header > div:not(:first-child) > div.glass-control { display: none !important; }
-        html.lf-touch-device:not(.lf-top-expanded) header > div:first-child > button:not(#sidebarToggleBtn):not(#lfTopMoreBtn):not(#lfTabletAccountBtn) { display: none !important; }
-        html.lf-touch-device:not(.lf-top-expanded) header > div:first-child {
+        html.lf-touch-device:not(.lf-studio-active):not(.lf-top-expanded) header > div:not(:first-child) > div.glass-control { display: none !important; }
+        html.lf-touch-device:not(.lf-studio-active):not(.lf-top-expanded) header > div:first-child > button:not(#sidebarToggleBtn):not(#lfTopMoreBtn):not(#lfTabletAccountBtn) { display: none !important; }
+        html.lf-touch-device:not(.lf-studio-active):not(.lf-top-expanded) header > div:first-child {
             width: 100% !important;
             flex: 1 1 100% !important;
             justify-content: flex-start !important;
         }
 
-        /* Pull-down / Swipe-up native grab pill along the bottom edge of <header> */
-        html.lf-touch-device #lfHeaderSwipeGrip {
+        /* Pull-down / Swipe-up native grab pill along the bottom edge of <header> (legacy non-Studio mode only) */
+        html.lf-touch-device:not(.lf-studio-active) #lfHeaderSwipeGrip {
             display: flex !important;
             align-items: center;
             justify-content: center;
@@ -840,8 +850,8 @@
             background: rgba(79, 70, 229, 0.72);
         }
 
-        /* Expanded Top Drawer floats OVER the page (position: fixed -> ZERO reflow of 31,000 verses!) */
-        html.lf-touch-device.lf-top-expanded #lfHeaderBackdrop {
+        /* Expanded Top Drawer floats OVER the page (legacy non-Studio mode only) */
+        html.lf-touch-device:not(.lf-studio-active).lf-top-expanded #lfHeaderBackdrop {
             display: block !important;
             position: fixed;
             inset: 0;
@@ -849,7 +859,7 @@
             background: rgba(15, 23, 42, 0.36);
             touch-action: none;
         }
-        html.lf-touch-device.lf-top-expanded header {
+        html.lf-touch-device:not(.lf-studio-active).lf-top-expanded header {
             position: fixed !important;
             top: calc(6px + env(safe-area-inset-top, 0px)) !important;
             left: 8px !important;
@@ -935,6 +945,50 @@
 
         /* Hide Flow-only buttons in the bottom bar when Flow Mode is OFF */
         body.hide-text-flow .lf-flow-only-act { display: none !important; }
+
+        /* Studio UI Desktop Parity on Tablet & Phone:
+           - In Read / Research mode, keep the screen 100% clean like Desktop (no floating bottom bar covering Scripture!)
+           - In Flow mode, skin-match the compact touch bar to the active Studio skin (Forest Sanctuary, Parchment, etc.) */
+        html.lf-studio-active body.hide-text-flow #lfTabletActionBar,
+        html.lf-studio-active body.hide-text-flow #lfTabletActionBar.visible,
+        html.lf-studio-active body.hide-text-flow #lfBottomBarExpandChip {
+            display: none !important;
+        }
+        html.lf-studio-active #lfTabletActionBar {
+            background: var(--lf-studio-bar-bg) !important;
+            border-color: var(--lf-studio-border) !important;
+            color: var(--lf-studio-ink) !important;
+            box-shadow: 0 10px 28px rgba(2, 6, 23, 0.28) !important;
+        }
+        html.lf-studio-active #lfTabletActionBar .lf-tab-act-btn {
+            color: var(--lf-studio-ink);
+            background: rgba(148, 163, 184, 0.14);
+            border-color: var(--lf-studio-border);
+        }
+        html.lf-studio-active #lfTabletActionBar .lf-tab-act-btn.lf-act-primary,
+        html.lf-studio-active #lfTabletActionBar .lf-tab-act-btn.lf-act-teal,
+        html.lf-studio-active #lfTabletActionBar .lf-tab-act-btn.lf-act-edit-on {
+            background: var(--lf-studio-accent);
+            border-color: var(--lf-studio-accent);
+            color: #ffffff !important;
+        }
+        html.lf-studio-active #lfBottomBarExpandChip {
+            background: var(--lf-studio-bar-bg) !important;
+            border-color: var(--lf-studio-border) !important;
+            color: var(--lf-studio-ink) !important;
+        }
+        html.lf-studio-active #lfLongPressLexPopover {
+            background: var(--lf-studio-page-bg) !important;
+            border-color: var(--lf-studio-border) !important;
+            color: var(--lf-studio-ink) !important;
+        }
+        html.lf-studio-active #lfLongPressLexPopover .lf-lp-word {
+            color: var(--lf-studio-heading) !important;
+        }
+        html.lf-studio-active #lfLongPressLexPopover .lf-lp-btn.lf-lp-primary {
+            background: var(--lf-studio-accent) !important;
+            border-color: var(--lf-studio-accent) !important;
+        }
 
         .lf-tab-act-btn {
             display: inline-flex;
@@ -1080,14 +1134,14 @@
            F. NATIVE 2-FINGER TEXT PINCH-TO-ZOOM (REFLOWS TEXT LIKE KINDLE/LOGOS)
            ===================================================================== */
         html.lf-touch-device #flowEditor > p,
-        html.lf-touch-device #flowEditor > div:not(.lex-chapter-banner),
+        html.lf-touch-device #flowEditor > div:not(.lex-chapter-banner):not(.lex-section-heading),
         html.lf-touch-device #flowEditor > blockquote {
-            font-size: calc(1.15rem * var(--lf-zoom-main, 1)) !important;
+            font-size: calc(var(--lf-studio-font-size, 1.15rem) * var(--lf-zoom-main, 1)) !important;
         }
         html.lf-touch-device #flowEditor > .lex-chapter-banner {
             font-size: calc(1.05rem * var(--lf-zoom-main, 1)) !important;
         }
-        html.lf-touch-device body.hide-text-flow #flowEditor > div[data-verse-head="true"]::before {
+        html.lf-touch-device:not(.lf-layout-paragraph) body.hide-text-flow #flowEditor > div[data-verse-head="true"]::before {
             font-size: calc(0.75rem * var(--lf-zoom-main, 1)) !important;
         }
 
@@ -1102,7 +1156,7 @@
         }
 
         html.lf-touch-device #lfLxxDrawer .lf-lxx-grk {
-            font-size: calc(17.5px * var(--lf-zoom-lxx, 1)) !important;
+            font-size: calc(var(--lf-lxx-font-size, 18px) * var(--lf-zoom-lxx, 1)) !important;
         }
         html.lf-touch-device #lfLxxDrawer .lf-lxx-gloss-inline {
             font-size: calc(10.5px * var(--lf-zoom-lxx, 1)) !important;
@@ -3160,6 +3214,7 @@
 
     function injectCompactTopMenuToggle() {
         if (!state.isTouch) return;
+        if (window.__lfStudioUiLoaded || document.documentElement.classList.contains('lf-studio-active')) return;
         const header = document.querySelector('header');
         const leftGroup = header && header.firstElementChild;
         if (!leftGroup) return;
@@ -3314,9 +3369,9 @@
 
     function installModeAndResearchSync() {
         document.addEventListener('click', (e) => {
-            const pill = e.target && e.target.closest && e.target.closest('.lf-mode-pill, [data-mode="read"], [data-mode="flow"], [data-mode="research"]');
+            const pill = e.target && e.target.closest && e.target.closest('.lf-mode-pill, [data-mode="read"], [data-mode="flow"], [data-mode="research"], [data-st-mode="read"], [data-st-mode="flow"], [data-st-mode="research"]');
             if (!pill) return;
-            const mode = (pill.dataset && pill.dataset.mode) || (pill.textContent || '').trim().toLowerCase();
+            const mode = (pill.dataset && (pill.dataset.mode || pill.dataset.stMode)) || (pill.textContent || '').trim().toLowerCase();
 
             if (mode.includes('read')) {
                 state.handlesEnabled = false;

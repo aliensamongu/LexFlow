@@ -2387,6 +2387,10 @@
     }
 
     function setPhoneUnifiedBarsCollapsed(collapsed) {
+        if (window.__lfStudioUiLoaded || document.documentElement.classList.contains('lf-studio-active')) {
+            document.documentElement.classList.remove('lf-phone-bars-collapsed');
+            return;
+        }
         phoneBarsCollapsed = Boolean(collapsed);
         if (isPhoneViewport()) {
             document.documentElement.classList.toggle('lf-phone-bars-collapsed', phoneBarsCollapsed);
@@ -2426,6 +2430,10 @@
 
     function initPhoneUnifiedSwipeBar() {
         ensureMobilePhoneAndCursorStyles();
+        if (window.__lfStudioUiLoaded || document.documentElement.classList.contains('lf-studio-active')) {
+            document.documentElement.classList.remove('lf-phone-bars-collapsed');
+            return;
+        }
 
         // 1. Slim top bar (visible ONLY on phone when collapsed) with 1-tap 66-Book & Chapter pickers!
         if (!document.getElementById('lfPhoneUnifiedHandleBar')) {
@@ -2535,6 +2543,10 @@
             }, { passive: true });
         }
         window.addEventListener('resize', () => {
+            if (window.__lfStudioUiLoaded || document.documentElement.classList.contains('lf-studio-active')) {
+                document.documentElement.classList.remove('lf-phone-bars-collapsed');
+                return;
+            }
             if (isPhoneViewport()) {
                 document.documentElement.classList.toggle('lf-phone-bars-collapsed', phoneBarsCollapsed);
                 hideRedundantHeaderPillOnPhone();
