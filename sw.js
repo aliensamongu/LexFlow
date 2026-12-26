@@ -5,7 +5,7 @@
  * Google Fonts) so LexFlow launches and runs 100% offline.
  * ============================================================================ */
 
-const SHELL_CACHE = 'lexflow-shell-v24';
+const SHELL_CACHE = 'lexflow-shell-v26';
 const RUNTIME_CACHE = 'lexflow-runtime-v1';
 
 const APP_SHELL_URLS = [
@@ -24,17 +24,17 @@ const APP_SHELL_URLS = [
     './js/lexflow-phase2-dock.js?v=6',
     './js/lexflow-phase3-exegesis.js',
     './js/lexflow-phase4-export.js?v=2',
-    './js/lexflow-tablet-mode.js?v=15',
+    './js/lexflow-tablet-mode.js?v=16',
     './js/lexflow-fix.js',
     './js/lexflow-church-fathers.js?v=3',
     './js/lexflow-bible-maps.js?v=3',
-    './js/lexflow-power-suite.js?v=15',
+    './js/lexflow-power-suite.js?v=16',
     './js/lexflow-liturgical-plan.js?v=3',
     './js/lexflow-luther-insights.js?v=4',
     './js/lexflow-textual-criticism.js?v=2',
     './js/lexflow-vocab-sheet.js?v=2',
     './js/lexflow-exegetical-coach.js?v=1',
-    './js/lexflow-studio-ui.js?v=5'
+    './js/lexflow-studio-ui.js?v=7'
 ];
 
 const CDN_PRECACHE_URLS = [
