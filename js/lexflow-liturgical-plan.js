@@ -937,8 +937,10 @@
             const el = kids[i];
             if (isNodeInDevotionalRange(el, range)) {
                 el.classList.add('lf-dev-visible');
+                el.hidden = false;
             } else {
                 el.classList.remove('lf-dev-visible');
+                el.hidden = true;
             }
         }
         document.body.classList.add('lf-devotional-focus-mode');
@@ -1200,7 +1202,11 @@
 
         const ed = document.getElementById('flowEditor');
         if (ed) {
-            ed.querySelectorAll('.lf-dev-visible').forEach((el) => el.classList.remove('lf-dev-visible'));
+            const kids = ed.children;
+            for (let i = 0; i < kids.length; i++) {
+                kids[i].classList.remove('lf-dev-visible');
+                kids[i].hidden = false;
+            }
         }
         if (typeof window.syncOverlayControls === 'function') {
             window.syncOverlayControls();

@@ -834,7 +834,8 @@
             /* =================================================================
                READING LAYOUT: PARAGRAPH MODE, SECTION HEADINGS & VERSE NUMBERS
                ================================================================= */
-            #flowEditor > .lex-section-heading {
+            body:not(.lf-devotional-focus-mode) #flowEditor > .lex-section-heading,
+            body.lf-devotional-focus-mode #flowEditor > .lex-section-heading.lf-dev-visible {
                 display: block !important;
                 width: 100% !important;
                 clear: both !important;
@@ -855,16 +856,21 @@
                 display: none;
             }
 
-            /* Paragraph Flow (Active strictly in Read Mode across Desktop, Tablet & Phone — never turns headings inline!) */
-            html.lf-studio-active.lf-layout-paragraph body.hide-text-flow #flowEditor > div[data-verse-num]:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break),
-            html.lf-studio-active.lf-touch-device.lf-layout-paragraph body.hide-text-flow #flowEditor > div[data-verse-num]:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break) {
+            /* Paragraph Flow (Active strictly in Read Mode across Desktop, Tablet & Phone —
+               explicitly scoped so out-of-range verses in Reading Plan Focus Mode NEVER match!) */
+            html.lf-studio-active.lf-layout-paragraph body.hide-text-flow:not(.lf-devotional-focus-mode) #flowEditor > div[data-verse-num]:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break),
+            html.lf-studio-active.lf-touch-device.lf-layout-paragraph body.hide-text-flow:not(.lf-devotional-focus-mode) #flowEditor > div[data-verse-num]:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break),
+            html.lf-studio-active.lf-layout-paragraph body.hide-text-flow.lf-devotional-focus-mode #flowEditor > div[data-verse-num].lf-dev-visible:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break),
+            html.lf-studio-active.lf-touch-device.lf-layout-paragraph body.hide-text-flow.lf-devotional-focus-mode #flowEditor > div[data-verse-num].lf-dev-visible:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break) {
                 display: inline !important;
                 margin: 0 !important;
                 padding: 0 !important;
                 border: none !important;
             }
-            html.lf-studio-active.lf-layout-paragraph body.hide-text-flow #flowEditor > div[data-verse-num]:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break)::after,
-            html.lf-studio-active.lf-touch-device.lf-layout-paragraph body.hide-text-flow #flowEditor > div[data-verse-num]:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break)::after {
+            html.lf-studio-active.lf-layout-paragraph body.hide-text-flow:not(.lf-devotional-focus-mode) #flowEditor > div[data-verse-num]:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break)::after,
+            html.lf-studio-active.lf-touch-device.lf-layout-paragraph body.hide-text-flow:not(.lf-devotional-focus-mode) #flowEditor > div[data-verse-num]:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break)::after,
+            html.lf-studio-active.lf-layout-paragraph body.hide-text-flow.lf-devotional-focus-mode #flowEditor > div[data-verse-num].lf-dev-visible:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break)::after,
+            html.lf-studio-active.lf-touch-device.lf-layout-paragraph body.hide-text-flow.lf-devotional-focus-mode #flowEditor > div[data-verse-num].lf-dev-visible:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break)::after {
                 content: " ";
             }
             html.lf-studio-active.lf-layout-paragraph body.hide-text-flow #flowEditor > div[data-verse-head="true"]:not(.lex-section-heading)::before,
@@ -879,7 +885,8 @@
                 margin-left: 2px !important;
                 opacity: 0.85;
             }
-            html.lf-layout-paragraph body.hide-text-flow #flowEditor > .lex-para-break {
+            html.lf-layout-paragraph body.hide-text-flow:not(.lf-devotional-focus-mode) #flowEditor > .lex-para-break,
+            html.lf-layout-paragraph body.hide-text-flow.lf-devotional-focus-mode #flowEditor > .lex-para-break.lf-dev-visible {
                 display: block !important;
                 height: 0.85em !important;
                 width: 100% !important;
@@ -904,13 +911,9 @@
             }
 
             /* Ironclad Devotional Reading Plan Focus Guard:
-               Ensures Paragraph Mode & Section Headings NEVER reveal out-of-range verses on Desktop, Tablet, or Phone! */
-            html.lf-studio-active body.lf-devotional-focus-mode #flowEditor > *:not(.lf-dev-visible),
-            html.lf-studio-active.lf-touch-device body.lf-devotional-focus-mode #flowEditor > *:not(.lf-dev-visible),
-            html.lf-studio-active.lf-layout-paragraph body.hide-text-flow.lf-devotional-focus-mode #flowEditor > div[data-verse-num]:not(.lf-dev-visible),
-            html.lf-studio-active.lf-touch-device.lf-layout-paragraph body.hide-text-flow.lf-devotional-focus-mode #flowEditor > div[data-verse-num]:not(.lf-dev-visible),
-            html.lf-studio-active.lf-layout-paragraph body.hide-text-flow.lf-devotional-focus-mode #flowEditor > .lex-para-break:not(.lf-dev-visible),
-            html.lf-studio-active body.lf-devotional-focus-mode #flowEditor > .lex-section-heading:not(.lf-dev-visible) {
+               Guarantees out-of-range verses, headings & breaks NEVER appear in Reading Plan Focus Mode */
+            body.lf-devotional-focus-mode #flowEditor > *:not(.lf-dev-visible),
+            body.lf-devotional-focus-mode #flowEditor > [hidden] {
                 display: none !important;
             }
             html.lf-studio-active body.lf-devotional-focus-mode #flowEditor > .lf-dev-visible {
@@ -1145,7 +1148,8 @@
                     max-width: none !important;
                 }
                 #lfStudioChapSelect {
-                    width: 72px !important;
+                    width: auto !important;
+                    min-width: 82px !important;
                     flex-shrink: 0;
                 }
                 #lfStudioDrawer {
@@ -1225,7 +1229,8 @@
                     min-width: 78px;
                 }
                 #lfStudioChapSelect {
-                    width: 58px !important;
+                    width: auto !important;
+                    min-width: 68px !important;
                 }
                 #lfStudioPrevBook,
                 #lfStudioNextBook {
