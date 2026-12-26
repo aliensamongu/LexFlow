@@ -755,8 +755,17 @@
         const st = document.createElement('style');
         st.id = 'lfDevotionalFocusStyles';
         st.textContent = `
-            body.lf-devotional-focus-mode #flowEditor > *:not(.lf-dev-visible) {
+            body.lf-devotional-focus-mode #flowEditor > *:not(.lf-dev-visible),
+            html.lf-studio-active body.lf-devotional-focus-mode #flowEditor > *:not(.lf-dev-visible),
+            html.lf-studio-active.lf-touch-device body.lf-devotional-focus-mode #flowEditor > *:not(.lf-dev-visible),
+            html.lf-studio-active.lf-layout-paragraph body.hide-text-flow.lf-devotional-focus-mode #flowEditor > div[data-verse-num]:not(.lf-dev-visible),
+            html.lf-studio-active.lf-touch-device.lf-layout-paragraph body.hide-text-flow.lf-devotional-focus-mode #flowEditor > div[data-verse-num]:not(.lf-dev-visible),
+            html.lf-studio-active.lf-layout-paragraph body.hide-text-flow.lf-devotional-focus-mode #flowEditor > .lex-para-break:not(.lf-dev-visible),
+            html.lf-studio-active body.lf-devotional-focus-mode #flowEditor > .lex-section-heading:not(.lf-dev-visible) {
                 display: none !important;
+            }
+            html.lf-tablet-turbo body.lf-devotional-focus-mode #flowEditor > .lf-dev-visible {
+                content-visibility: visible !important;
             }
             body.lf-devotional-focus-mode #flowEditor {
                 min-height: 0 !important;
@@ -908,10 +917,14 @@
         if (el.classList.contains('lex-chapter-banner')) {
             return true;
         }
-        const v = parseInt(el.dataset.verseNum || '0', 10);
+        const v = parseInt(el.dataset.verseNum || el.dataset.anchorVerse || '0', 10);
         if (!v) return false;
         if (c === range.startChap && v < range.startVerse) return false;
         if (c === range.endChap && v > range.endVerse) return false;
+        // Skip leading paragraph break right before the very first verse of the reading
+        if (el.classList.contains('lex-para-break') && c === range.startChap && v === range.startVerse) {
+            return false;
+        }
         return true;
     }
 
@@ -1142,7 +1155,10 @@
         const stickyBar = document.getElementById('lfPowerQuickBar');
         if (!mainEl) return;
         if (topBar) {
-            const clearance = stickyBar ? (stickyBar.getBoundingClientRect().bottom + 10) : (mainEl.getBoundingClientRect().top + 90);
+            const stickyVisible = Boolean(stickyBar && stickyBar.offsetParent !== null && !stickyBar.closest('#lfStudioDrawer'));
+            const clearance = stickyVisible
+                ? (stickyBar.getBoundingClientRect().bottom + 10)
+                : (mainEl.getBoundingClientRect().top + 12);
             const delta = topBar.getBoundingClientRect().top - clearance;
             if (Math.abs(delta) > 2) mainEl.scrollTop += delta;
         } else {

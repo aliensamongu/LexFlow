@@ -903,6 +903,20 @@
                 content: none !important;
             }
 
+            /* Ironclad Devotional Reading Plan Focus Guard:
+               Ensures Paragraph Mode & Section Headings NEVER reveal out-of-range verses on Desktop, Tablet, or Phone! */
+            html.lf-studio-active body.lf-devotional-focus-mode #flowEditor > *:not(.lf-dev-visible),
+            html.lf-studio-active.lf-touch-device body.lf-devotional-focus-mode #flowEditor > *:not(.lf-dev-visible),
+            html.lf-studio-active.lf-layout-paragraph body.hide-text-flow.lf-devotional-focus-mode #flowEditor > div[data-verse-num]:not(.lf-dev-visible),
+            html.lf-studio-active.lf-touch-device.lf-layout-paragraph body.hide-text-flow.lf-devotional-focus-mode #flowEditor > div[data-verse-num]:not(.lf-dev-visible),
+            html.lf-studio-active.lf-layout-paragraph body.hide-text-flow.lf-devotional-focus-mode #flowEditor > .lex-para-break:not(.lf-dev-visible),
+            html.lf-studio-active body.lf-devotional-focus-mode #flowEditor > .lex-section-heading:not(.lf-dev-visible) {
+                display: none !important;
+            }
+            html.lf-studio-active body.lf-devotional-focus-mode #flowEditor > .lf-dev-visible {
+                content-visibility: visible !important;
+            }
+
             /* =================================================================
                APPEARANCE, READING LAYOUT & SKINS POPOVER (#lfStudioAppearancePopover)
                ================================================================= */
@@ -1557,8 +1571,9 @@
             drawer.insertBefore(header, closeHandle);
         }
 
-        // 2. Move Thought Flow Document toolbar card into unified drawer
-        const tfToolbar = document.getElementById('thoughtFlowToolbarCard') || document.querySelector('#wordProcessorPane > .sticky');
+        // 2. Move Thought Flow Document toolbar card into unified drawer (strictly match the Thought Flow bar, never reading plan banners!)
+        const tfToolbar = document.getElementById('thoughtFlowToolbarCard')
+            || Array.from(document.querySelectorAll('#wordProcessorPane > .sticky')).find((el) => el.querySelector('#toggleTextFlowCheckbox'));
         if (tfToolbar && tfToolbar.parentElement !== drawer) {
             tfToolbar.classList.add('lf-docked-flow-bar');
             tfToolbar.classList.remove('sticky', 'top-0', 'mb-6');
@@ -2240,8 +2255,9 @@
             const bookNum = (topBlk && parseInt(topBlk.dataset.bookNum, 10)) || window.currentRenderedBookNum || 1;
             const chapNum = (topBlk && parseInt(topBlk.dataset.chapterNum, 10)) || 1;
 
-            // Hydrate current chapter + immediate next chapter for smooth scrolling
-            const targets = [chapNum, chapNum + 1];
+            // Hydrate current chapter (+ next chapter when not in single-passage devotional focus mode)
+            const inDevFocus = document.body.classList.contains('lf-devotional-focus-mode');
+            const targets = inDevFocus ? [chapNum] : [chapNum, chapNum + 1];
             for (const c of targets) {
                 const ed = document.getElementById('flowEditor');
                 if (!ed || !ed.querySelector(`div[data-book-num="${bookNum}"][data-chapter-num="${c}"]`)) continue;
