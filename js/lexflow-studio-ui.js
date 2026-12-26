@@ -326,12 +326,14 @@
                 --lf-studio-max-width: 860px;
             }
 
-            /* Apply skin background & text tokens cleanly */
-            html.lf-studio-active body {
+            /* Apply skin background & text tokens cleanly across Desktop, Tablet & Phone */
+            html.lf-studio-active body,
+            html.lf-studio-active.lf-touch-device body {
                 background: var(--lf-studio-app-bg) !important;
-                color: var(--lf-studio-ink);
+                color: var(--lf-studio-ink) !important;
             }
-            html.lf-studio-active #wordProcessorPane {
+            html.lf-studio-active #wordProcessorPane,
+            html.lf-studio-active.lf-touch-device #wordProcessorPane {
                 position: relative;
                 background: var(--lf-studio-page-bg) !important;
                 border-color: var(--lf-studio-border) !important;
@@ -339,6 +341,18 @@
                 -webkit-backdrop-filter: blur(var(--lf-studio-blur)) !important;
                 padding-top: 22px !important;
                 transition: background-color 0.2s ease, max-width 0.18s ease, border-color 0.2s ease, padding 0.18s ease;
+            }
+            html.lf-studio-active #toolsSidebar,
+            html.lf-studio-active.lf-touch-device #toolsSidebar {
+                background: var(--lf-studio-bar-bg) !important;
+                border-color: var(--lf-studio-border) !important;
+                color: var(--lf-studio-ink);
+            }
+            html.lf-studio-active #parallelOriginalPane,
+            html.lf-studio-active.lf-touch-device #parallelOriginalPane {
+                background: var(--lf-studio-page-bg) !important;
+                border-color: var(--lf-studio-border) !important;
+                color: var(--lf-studio-ink);
             }
             html.lf-studio-active.lf-pane-resizing #wordProcessorPane {
                 transition: none !important;
@@ -418,13 +432,15 @@
             #lfPaneWidthHud.visible {
                 opacity: 1;
             }
-            html.lf-studio-active #flowEditor {
+            html.lf-studio-active #flowEditor,
+            html.lf-studio-active.lf-touch-device #flowEditor {
                 font-family: var(--lf-studio-font) !important;
                 font-size: calc(var(--lf-studio-font-size) * var(--lf-zoom-main, 1)) !important;
                 line-height: var(--lf-studio-line-height) !important;
                 color: var(--lf-studio-ink) !important;
             }
-            html.lf-studio-active #flowEditor > div[data-verse-num] {
+            html.lf-studio-active #flowEditor > div[data-verse-num],
+            html.lf-studio-active.lf-touch-device #flowEditor > div[data-verse-num] {
                 color: var(--lf-studio-ink);
                 font-size: inherit !important;
                 line-height: inherit !important;
@@ -527,14 +543,19 @@
                 box-shadow: 0 3px 16px rgba(68, 46, 20, 0.08) !important;
             }
 
-            /* Suppress legacy duplicate phone/tablet collapse handles so there is strictly ONE unified control area */
+            /* Suppress legacy duplicate phone/tablet collapse handles & floating Bar pills so Desktop, Tablet & Phone share ONE unified control area */
             html.lf-studio-active #lfPhoneUnifiedHandleBar,
             html.lf-studio-active #lfPhoneExpandedSwipeUpBar,
             html.lf-studio-active #lfHeaderSwipeGrip,
             html.lf-studio-active #lfHeaderSwipePill,
             html.lf-studio-active #lfHeaderBackdrop,
             html.lf-studio-active #lfHeaderSpacer,
-            html.lf-studio-active #lfTopMoreBtn {
+            html.lf-studio-active #lfTopMoreBtn,
+            html.lf-studio-active #lfTabletAccountBtn,
+            html.lf-studio-active #lfBarToggleBtn,
+            html.lf-studio-active #lfMobileBarToggle,
+            html.lf-studio-active #lfTabletBarToggle,
+            html.lf-studio-active [data-lf-studio-suppressed="1"] {
                 display: none !important;
             }
 
@@ -689,13 +710,27 @@
                 display: flex !important;
             }
 
-            /* Flatten docked legacy toolbars so they look like ONE clean unified drawer (no nested cards!) */
-            #lfStudioDrawer > header,
-            #lfStudioDrawer > #thoughtFlowToolbarCard,
-            #lfStudioDrawer > .lf-docked-flow-bar,
-            #lfStudioDrawer > #lfPowerQuickBar {
+            /* Flatten docked legacy toolbars so they look like ONE clean unified drawer (never hidden or fixed-hijacked by tablet/phone scripts!) */
+            html.lf-studio-active #lfStudioDrawer > header,
+            html.lf-studio-active #lfStudioDrawer > header.glass-panel,
+            html.lf-studio-active #lfStudioDrawer > #thoughtFlowToolbarCard,
+            html.lf-studio-active #lfStudioDrawer > .lf-docked-flow-bar,
+            html.lf-studio-active #lfStudioDrawer > #lfPowerQuickBar,
+            html.lf-studio-active.lf-touch-device #lfStudioDrawer > header,
+            html.lf-studio-active.lf-touch-device #lfStudioDrawer > header.glass-panel,
+            html.lf-studio-active.lf-touch-device #lfStudioDrawer > #thoughtFlowToolbarCard,
+            html.lf-studio-active.lf-touch-device #lfStudioDrawer > .lf-docked-flow-bar,
+            html.lf-studio-active.lf-touch-device #lfStudioDrawer > #lfPowerQuickBar {
                 position: static !important;
                 top: auto !important;
+                left: auto !important;
+                right: auto !important;
+                transform: none !important;
+                opacity: 1 !important;
+                visibility: visible !important;
+                pointer-events: auto !important;
+                max-height: none !important;
+                height: auto !important;
                 margin: 0 !important;
                 padding: 6px 4px !important;
                 border-radius: 0 !important;
@@ -721,11 +756,16 @@
             #lfStudioDrawer > header #sidebarToggleBtn {
                 display: none !important;
             }
-            #lfStudioDrawer #thoughtFlowToolbarCard #lfFlowOpenBtn,
-            #lfStudioDrawer #thoughtFlowToolbarCard #lfLxxOpenBtn {
+            #lfStudioDrawer #lfFlowOpenBtn,
+            #lfStudioDrawer #lfLxxOpenBtn {
                 position: static !important;
                 top: auto !important;
                 right: auto !important;
+                bottom: auto !important;
+                left: auto !important;
+                z-index: auto !important;
+                margin: 0 !important;
+                box-shadow: none !important;
             }
 
             #lfStudioDrawerCloseHandle {
@@ -815,17 +855,20 @@
                 display: none;
             }
 
-            /* Paragraph Flow (Active strictly in Read Mode — never turns headings inline!) */
-            html.lf-layout-paragraph body.hide-text-flow #flowEditor > div[data-verse-num]:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break) {
+            /* Paragraph Flow (Active strictly in Read Mode across Desktop, Tablet & Phone — never turns headings inline!) */
+            html.lf-studio-active.lf-layout-paragraph body.hide-text-flow #flowEditor > div[data-verse-num]:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break),
+            html.lf-studio-active.lf-touch-device.lf-layout-paragraph body.hide-text-flow #flowEditor > div[data-verse-num]:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break) {
                 display: inline !important;
                 margin: 0 !important;
                 padding: 0 !important;
                 border: none !important;
             }
-            html.lf-layout-paragraph body.hide-text-flow #flowEditor > div[data-verse-num]:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break)::after {
+            html.lf-studio-active.lf-layout-paragraph body.hide-text-flow #flowEditor > div[data-verse-num]:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break)::after,
+            html.lf-studio-active.lf-touch-device.lf-layout-paragraph body.hide-text-flow #flowEditor > div[data-verse-num]:not(.lex-chapter-banner):not(.lex-section-heading):not(.lex-para-break)::after {
                 content: " ";
             }
-            html.lf-layout-paragraph body.hide-text-flow #flowEditor > div[data-verse-head="true"]:not(.lex-section-heading)::before {
+            html.lf-studio-active.lf-layout-paragraph body.hide-text-flow #flowEditor > div[data-verse-head="true"]:not(.lex-section-heading)::before,
+            html.lf-studio-active.lf-touch-device.lf-layout-paragraph body.hide-text-flow #flowEditor > div[data-verse-head="true"]:not(.lex-section-heading)::before {
                 position: static !important;
                 display: inline !important;
                 font-size: 0.64em !important;
@@ -1023,8 +1066,216 @@
                 padding: 0;
             }
 
-            @media (max-width: 780px) {
-                #lfStudioCommandBar .lf-st-hide-sm { display: none !important; }
+            /* =================================================================
+               TABLET & PHONE RESPONSIVE PARITY (MATCHES DESKTOP STUDIO DESIGN)
+               ================================================================= */
+            #lfStudioSidebarBackdrop {
+                display: none;
+                position: fixed;
+                inset: 0;
+                z-index: 2147483440;
+                background: rgba(2, 6, 23, 0.45);
+                backdrop-filter: blur(2px);
+                -webkit-backdrop-filter: blur(2px);
+            }
+            #lfStudioSidebarBackdrop.open {
+                display: block;
+            }
+
+            /* Respect safe-area notches on iPhone / iPad */
+            #lfStudioShell {
+                margin-top: max(8px, env(safe-area-inset-top));
+            }
+            #lfStudioZenPill {
+                top: max(10px, env(safe-area-inset-top));
+                right: max(12px, env(safe-area-inset-right));
+            }
+
+            /* 1. ALL Tablets (Portrait & Landscape) & Phones (<= 1180px):
+               Crisp 2-Row Unified Command Bar so Controls, Aa, Search, Settings & Bible picker are NEVER pushed off-screen! */
+            @media (max-width: 1180px) {
+                #lfStudioShell {
+                    margin: max(6px, env(safe-area-inset-top)) 8px 0 8px;
+                    border-radius: 14px;
+                }
+                #lfStudioCommandBar {
+                    flex-wrap: wrap !important;
+                    overflow-x: visible !important;
+                    gap: 6px;
+                    padding: 6px 8px;
+                }
+                #lfStudioCommandBar .lf-st-left {
+                    order: 1;
+                    gap: 5px;
+                }
+                #lfStudioCommandBar .lf-st-right {
+                    order: 2;
+                    margin-left: auto;
+                    gap: 4px;
+                }
+                #lfStudioCommandBar .lf-st-nav {
+                    order: 3;
+                    flex: 1 0 100%;
+                    width: 100%;
+                    justify-content: space-between;
+                    gap: 5px;
+                    padding-top: 6px;
+                    border-top: 1px solid var(--lf-studio-border);
+                }
+                #lfStudioCommandBar .lf-st-brand-text {
+                    display: none !important;
+                }
+                #lfStudioBookSelect {
+                    flex: 1 1 auto;
+                    min-width: 110px;
+                    max-width: none !important;
+                }
+                #lfStudioChapSelect {
+                    width: 72px !important;
+                    flex-shrink: 0;
+                }
+                #lfStudioDrawer {
+                    max-height: 56dvh;
+                    padding: 8px 10px 6px 10px;
+                    -webkit-overflow-scrolling: touch;
+                }
+                html.lf-studio-active #lfLxxDrawer {
+                    max-width: 100vw !important;
+                }
+            }
+
+            /* 2. Portrait Tablets & Phones (<= 900px): Hide secondary labels on Row 1 & use slide-over Tools Drawer */
+            @media (max-width: 900px) {
+                #lfStudioCommandBar .lf-st-hide-sm {
+                    display: none !important;
+                }
+                html.lf-studio-active #toolsSidebar:not(.sidebar-collapsed) {
+                    position: fixed !important;
+                    top: 0 !important;
+                    bottom: 0 !important;
+                    left: 0 !important;
+                    width: min(300px, 84vw) !important;
+                    max-width: 84vw !important;
+                    margin: 0 !important;
+                    border-radius: 0 18px 18px 0 !important;
+                    z-index: 2147483450 !important;
+                    box-shadow: 12px 0 36px rgba(2, 6, 23, 0.42) !important;
+                    padding-top: max(16px, env(safe-area-inset-top)) !important;
+                    padding-bottom: max(16px, env(safe-area-inset-bottom)) !important;
+                }
+            }
+
+            /* Keep "Controls" label visible on tablets (641px–900px) so it is unmistakable */
+            @media (max-width: 900px) and (min-width: 641px) {
+                #lfStudioCommandBar #lfStudioDrawerToggleBtn .lf-st-hide-sm {
+                    display: inline !important;
+                }
+            }
+
+            /* 3. Phone Specific Polish (<= 640px) */
+            @media (max-width: 640px) {
+                #lfStudioShell {
+                    margin: max(5px, env(safe-area-inset-top)) 6px 0 6px;
+                    border-radius: 13px;
+                }
+                #lfStudioCommandBar {
+                    padding: 5px 6px;
+                    gap: 5px;
+                }
+                #lfStudioCommandBar .lf-st-brand,
+                #lfStudioCommandBar #lfStudioWidthToggleBtn,
+                #lfStudioCommandBar .lf-st-divider {
+                    display: none !important;
+                }
+                #lfStudioCommandBar .lf-st-btn {
+                    height: 32px;
+                    padding: 0 7px;
+                    font-size: 11.5px;
+                    border-radius: 9px;
+                }
+                #lfStudioCommandBar .lf-st-btn-icon {
+                    width: 30px;
+                    padding: 0;
+                }
+                #lfStudioCommandBar .lf-st-seg button {
+                    height: 26px;
+                    padding: 0 7px;
+                    font-size: 11px;
+                }
+                #lfStudioCommandBar .lf-st-select {
+                    height: 32px;
+                    font-size: 12px;
+                    padding: 0 6px;
+                }
+                #lfStudioBookSelect {
+                    min-width: 78px;
+                }
+                #lfStudioChapSelect {
+                    width: 58px !important;
+                }
+                #lfStudioPrevBook,
+                #lfStudioNextBook {
+                    width: 26px !important;
+                }
+                #lfStudioPrevChap,
+                #lfStudioNextChap {
+                    width: 26px !important;
+                }
+
+                /* Reclaim full phone reading & Thought Flow canvas width (matching Desktop polish) */
+                html.lf-studio-active body > div.flex-1.flex.overflow-hidden {
+                    padding: 6px 6px max(8px, env(safe-area-inset-bottom)) 6px !important;
+                    gap: 6px !important;
+                }
+                html.lf-studio-active main {
+                    padding-right: 0 !important;
+                }
+                html.lf-studio-active #wordProcessorPane,
+                html.lf-studio-active.lf-touch-device #wordProcessorPane {
+                    max-width: 100% !important;
+                    width: 100% !important;
+                    margin-left: 0 !important;
+                    margin-right: 0 !important;
+                    padding: 14px 12px 24px 12px !important;
+                    border-radius: 14px !important;
+                }
+
+                /* Bottom-sheet Aa Reading & Theme Studio popover on Phone */
+                #lfStudioAppearancePopover {
+                    top: auto !important;
+                    left: 8px !important;
+                    right: 8px !important;
+                    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+                    width: auto !important;
+                    max-height: 82dvh !important;
+                    border-radius: 20px !important;
+                    -webkit-overflow-scrolling: touch;
+                }
+                #lfStudioAppearancePopover .lf-ap-toggle-btn,
+                #lfStudioAppearancePopover .lf-ap-skin-card,
+                #lfStudioAppearancePopover .lf-ap-chip {
+                    min-height: 34px;
+                }
+
+                /* Keep Research Mode split clean on narrow phone screens */
+                html.lf-studio-active #parallelOriginalPane:not(.hidden) {
+                    max-height: 44dvh !important;
+                    min-height: 200px !important;
+                }
+            }
+
+            /* Ultra-narrow phones (< 400px): keep Row 1 comfortably inside screen */
+            @media (max-width: 399px) {
+                #lfStudioCommandBar .lf-st-seg button {
+                    padding: 0 6px;
+                    font-size: 10.5px;
+                }
+                #lfStudioCommandBar .lf-st-btn-icon {
+                    width: 28px;
+                }
+                #lfStudioCommandBar .lf-st-btn {
+                    padding: 0 6px;
+                }
             }
         `;
         document.head.appendChild(st);
@@ -1157,14 +1408,14 @@
             shell.className = 'print:hidden select-none';
             shell.innerHTML = `
                 <div id="lfStudioCommandBar">
-                    <div class="lf-st-group">
+                    <div class="lf-st-group lf-st-left">
                         <button type="button" id="lfStudioToolsBtn" class="lf-st-btn" title="Open Tools Sidebar">
                             <i class="fa-solid fa-bars-staggered" style="color:var(--lf-studio-accent);"></i>
                             <span class="lf-st-hide-sm">Tools</span>
                         </button>
-                        <div style="display:inline-flex;align-items:center;gap:6px;padding:0 2px;">
+                        <div class="lf-st-brand" style="display:inline-flex;align-items:center;gap:6px;padding:0 2px;">
                             <img src="./lexflow-icon.png" alt="LexFlow" style="width:22px;height:22px;border-radius:6px;object-fit:cover;">
-                            <span class="lf-st-hide-sm" style="font-family:Inter,system-ui,sans-serif;font-weight:800;font-size:14px;letter-spacing:-0.02em;color:var(--lf-studio-ink);">LexFlow</span>
+                            <span class="lf-st-brand-text lf-st-hide-sm" style="font-family:Inter,system-ui,sans-serif;font-weight:800;font-size:14px;letter-spacing:-0.02em;color:var(--lf-studio-ink);">LexFlow</span>
                         </div>
                         <div class="lf-st-seg" id="lfStudioModeSeg" role="tablist" aria-label="Workspace Mode">
                             <button type="button" data-st-mode="read" class="active" title="Clean Scripture Reading Mode"><i class="fa-solid fa-book-open text-[10px]"></i><span>Read</span></button>
@@ -1173,7 +1424,7 @@
                         </div>
                     </div>
 
-                    <div class="lf-st-group">
+                    <div class="lf-st-group lf-st-nav">
                         <button type="button" id="lfStudioPrevBook" class="lf-st-btn lf-st-btn-icon" title="Previous Book">&laquo;</button>
                         <select id="lfStudioBookSelect" class="lf-st-select" style="max-width:136px;" title="Jump to any of the 66 books">${buildBooksOptionsHtml()}</select>
                         <button type="button" id="lfStudioNextBook" class="lf-st-btn lf-st-btn-icon" title="Next Book">&raquo;</button>
@@ -1189,7 +1440,7 @@
                         </button>
                     </div>
 
-                    <div class="lf-st-group">
+                    <div class="lf-st-group lf-st-right">
                         <button type="button" id="lfStudioSearchBtn" class="lf-st-btn lf-st-btn-icon" title="Search Scripture &amp; Syntax (44 Recipes)">
                             <i class="fa-solid fa-magnifying-glass text-[12px]" style="color:var(--lf-studio-accent);"></i>
                         </button>
@@ -1321,6 +1572,27 @@
             powerBar.style.top = '';
             drawer.insertBefore(powerBar, closeHandle);
         }
+
+        // 4. Dock floating Tagged LXX & Flowchart pills into the unified Controls drawer so they never cover Scripture at bottom-right
+        const dockTargetRow = document.getElementById('lfPowerBarLeft')
+            || drawer.querySelector(':scope > #lfPowerQuickBar')
+            || drawer.querySelector(':scope > .lf-docked-flow-bar')
+            || drawer;
+        ['lfLxxOpenBtn', 'lfFlowOpenBtn'].forEach((btnId) => {
+            const floatBtn = document.getElementById(btnId);
+            if (floatBtn && !drawer.contains(floatBtn)) {
+                floatBtn.style.position = 'static';
+                floatBtn.style.top = 'auto';
+                floatBtn.style.right = 'auto';
+                floatBtn.style.bottom = 'auto';
+                floatBtn.style.left = 'auto';
+                if (dockTargetRow === drawer) {
+                    drawer.insertBefore(floatBtn, closeHandle);
+                } else {
+                    dockTargetRow.appendChild(floatBtn);
+                }
+            }
+        });
 
         // Ensure proper visual order inside drawer: header -> flow toolbar -> power bar -> close handle
         const hEl = drawer.querySelector(':scope > header');
@@ -2286,11 +2558,92 @@
         }
     }
 
+    const LEGACY_HEADER_LOCK_CLASSES = [
+        'lf-phone-bars-collapsed',
+        'lf-header-collapsed',
+        'lf-mobile-header-hidden',
+        'lf-header-floating',
+        'lf-header-peek'
+    ];
+
+    function clearLegacyTouchHeaderLocks() {
+        const html = document.documentElement;
+        const body = document.body;
+        LEGACY_HEADER_LOCK_CLASSES.forEach((cls) => {
+            if (html.classList.contains(cls)) html.classList.remove(cls);
+            if (body && body.classList.contains(cls)) body.classList.remove(cls);
+        });
+    }
+
+    function suppressLegacyTouchHeaderToggles() {
+        clearLegacyTouchHeaderLocks();
+        // Suppress any floating legacy "^ Bar" / "Show Bar" / "Hide Bar" button injected by lexflow-tablet-mode.js
+        // (Studio UI owns the unified top bar + Zen pill on Desktop, Tablet & Phone)
+        const candidates = document.querySelectorAll('body > button, body > div > button');
+        candidates.forEach((btn) => {
+            if (!btn || btn.dataset.lfStudioSuppressed === '1' || btn.id === 'lfBottomBarExpandChip') return;
+            if (btn.closest('#lfStudioShell, #lfStudioZenPill, #lfStudioAppearancePopover, #toolsSidebar, #wordProcessorPane, #lfLxxDrawer, .fixed.inset-0')) return;
+            const txt = (btn.textContent || '').trim();
+            if (/^[\^⌃⌄v▲▼]?\s*(?:Bar|Show\s*Bar|Hide\s*Bar)$/i.test(txt)) {
+                btn.dataset.lfStudioSuppressed = '1';
+                if (btn.parentElement && btn.parentElement !== document.body && btn.parentElement.children.length === 1) {
+                    btn.parentElement.dataset.lfStudioSuppressed = '1';
+                }
+            }
+        });
+    }
+
+    function initMobileSidebarBackdrop() {
+        const sidebar = document.getElementById('toolsSidebar');
+        if (!sidebar) return;
+        let bd = document.getElementById('lfStudioSidebarBackdrop');
+        if (!bd) {
+            bd = document.createElement('div');
+            bd.id = 'lfStudioSidebarBackdrop';
+            bd.className = 'print:hidden';
+            document.body.appendChild(bd);
+            bd.addEventListener('click', () => {
+                if (!sidebar.classList.contains('sidebar-collapsed')) {
+                    if (typeof window.toggleToolsSidebar === 'function') window.toggleToolsSidebar();
+                    else sidebar.classList.add('sidebar-collapsed');
+                }
+            });
+        }
+        const syncBackdrop = () => {
+            const isNarrow = window.innerWidth <= 900;
+            const isOpen = !sidebar.classList.contains('sidebar-collapsed');
+            bd.classList.toggle('open', isNarrow && isOpen);
+        };
+        syncBackdrop();
+        new MutationObserver(syncBackdrop).observe(sidebar, { attributes: true, attributeFilter: ['class'] });
+        window.addEventListener('resize', syncBackdrop, { passive: true });
+    }
+
+    function bindDrawerTouchSwipeClose() {
+        const closeHandle = document.getElementById('lfStudioDrawerCloseHandle');
+        if (!closeHandle || closeHandle.__lfSwipeBound) return;
+        closeHandle.__lfSwipeBound = true;
+        let startY = 0;
+        closeHandle.addEventListener('touchstart', (e) => {
+            if (e.touches && e.touches.length === 1) startY = e.touches[0].clientY;
+        }, { passive: true });
+        closeHandle.addEventListener('touchmove', (e) => {
+            if (startY && e.touches && e.touches.length === 1 && (e.touches[0].clientY - startY) < -24) {
+                startY = 0;
+                setChromeState('compact');
+            }
+        }, { passive: true });
+        closeHandle.addEventListener('touchend', () => { startY = 0; }, { passive: true });
+    }
+
     function bootLexFlowStudioUI() {
         buildStudioChromeDOM();
         buildAppearancePopoverDOM();
         dockLegacyToolbarsIntoUnifiedDrawer();
         initPaneBorderDragHandles();
+        initMobileSidebarBackdrop();
+        bindDrawerTouchSwipeClose();
+        suppressLegacyTouchHeaderToggles();
         applyAllStudioVisuals();
         syncStudioNavLabels();
         injectStudioCardIntoSettingsModal();
@@ -2298,27 +2651,41 @@
         scrubCrossHighlightInNode(document.body);
         hydrateVisibleChapterStructure();
 
-        // Re-dock any late-injected toolbars (e.g. #thoughtFlowToolbarCard or #lfPowerQuickBar)
-        const dockTicks = [150, 450, 1000, 2200];
+        // Re-dock any late-injected toolbars & scrub legacy phone/tablet header classes
+        const dockTicks = [150, 450, 1000, 2200, 3800];
         dockTicks.forEach((ms) => setTimeout(() => {
             dockLegacyToolbarsIntoUnifiedDrawer();
+            suppressLegacyTouchHeaderToggles();
             syncStudioNavLabels();
             injectStudioCardIntoSettingsModal();
             injectLxxFontSizeAdjuster();
             scrubCrossHighlightInNode(document.body);
         }, ms));
 
+        // Guard html element against legacy tablet/phone scripts re-adding header collapse classes
+        new MutationObserver(() => {
+            clearLegacyTouchHeaderLocks();
+        }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+        window.addEventListener('resize', () => {
+            clearLegacyTouchHeaderLocks();
+            updateStudioWidthToggleBtnUI();
+        }, { passive: true });
+
         // Watch document.body for #lfLxxDrawer lazy creation/opening & normalize any "cross-highlight" UI labels
         new MutationObserver((mutations) => {
             if (document.getElementById('lfLxxDrawer') && !document.getElementById('lfLxxFontSizeControl')) {
                 injectLxxFontSizeAdjuster();
             }
+            let sawBodyChild = false;
             for (let i = 0; i < mutations.length; i++) {
+                if (mutations[i].target === document.body) sawBodyChild = true;
                 const added = mutations[i].addedNodes;
                 for (let j = 0; j < added.length; j++) {
                     scrubCrossHighlightInNode(added[j]);
                 }
             }
+            if (sawBodyChild) suppressLegacyTouchHeaderToggles();
         }).observe(document.body, { childList: true, subtree: true });
 
         // Watch for book renders & scrolling
