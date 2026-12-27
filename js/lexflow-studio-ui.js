@@ -360,32 +360,62 @@
             html.lf-studio-active #wordProcessorPane:not(.max-w-7xl) {
                 max-width: var(--lf-studio-max-width) !important;
             }
-            /* Expand borders to full width automatically in Flow Mode (or whenever Full Width is selected) so long indented clauses don't wrap early */
+            /* Expand borders to full width automatically in Flow Mode (or whenever Full Width is selected) so long indented clauses don't wrap early.
+               Preserve >= 56px left gutter across ALL desktop widths (Narrow, Balanced, Wide, Full & 1025-1180px) so Level-0 green parallel handles (-34px) & grip handles (-22px) never clip! */
+            @media (min-width: 641px) {
+                html.lf-studio-active body:not(.hide-text-flow) #wordProcessorPane,
+                html.lf-studio-active.lf-touch-device body:not(.hide-text-flow) #wordProcessorPane {
+                    padding-left: 56px !important;
+                    padding-right: 32px !important;
+                }
+            }
             html.lf-studio-active.lf-flow-auto-expand body:not(.hide-text-flow) #wordProcessorPane:not(.max-w-7xl) {
                 max-width: calc(100% - 8px) !important;
-                padding-left: 26px !important;
-                padding-right: 26px !important;
             }
             html.lf-studio-active.lf-width-full #wordProcessorPane:not(.max-w-7xl) {
                 max-width: calc(100% - 8px) !important;
-                padding-left: 28px !important;
-                padding-right: 28px !important;
+            }
+            html.lf-studio-active body:not(.hide-text-flow) #editorWrapper,
+            html.lf-studio-active body:not(.hide-text-flow) #controlsOverlay {
+                overflow: visible !important;
+            }
+            /* Keep green parallel-align handles clearly visible & draggable in Flow Mode on Desktop at EVERY width (narrow, balanced, wide & full width) */
+            html.lf-studio-active body:not(.hide-text-flow) #controlsOverlay .clause-parallel-handle {
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                visibility: visible !important;
+                opacity: 0.78 !important;
+                background: rgba(16, 185, 129, 0.52) !important;
+                border: 1px solid rgba(16, 185, 129, 0.85) !important;
+                color: #ecfdf5 !important;
+                pointer-events: auto !important;
+                z-index: 45 !important;
+            }
+            html.lf-studio-active body:not(.hide-text-flow) #controlsOverlay .clause-parallel-handle:hover,
+            html.lf-studio-active body:not(.hide-text-flow) #controlsOverlay .clause-parallel-handle.is-active-parallel,
+            html.lf-studio-active body:not(.hide-text-flow) #controlsOverlay .clause-parallel-handle.is-held {
+                opacity: 1 !important;
+                background: #10b981 !important;
+                border-color: #34d399 !important;
+                color: #ffffff !important;
+                box-shadow: 0 0 8px rgba(16, 185, 129, 0.45) !important;
             }
             @media (max-width: 640px) {
                 html.lf-studio-active.lf-flow-auto-expand body:not(.hide-text-flow) #wordProcessorPane:not(.max-w-7xl),
                 html.lf-studio-active.lf-width-full #wordProcessorPane:not(.max-w-7xl) {
-                    padding-left: 14px !important;
+                    padding-left: 16px !important;
                     padding-right: 14px !important;
                 }
             }
-            /* Subtle draggable left & right border resize rails on #wordProcessorPane */
+            /* Subtle draggable left & right border resize rails on #wordProcessorPane (kept under overlay handles) */
             .lf-pane-edge-handle {
                 position: absolute;
                 top: 12px;
                 bottom: 12px;
-                width: 12px;
+                width: 10px;
                 cursor: ew-resize;
-                z-index: 35;
+                z-index: 25;
                 touch-action: none;
                 display: flex;
                 align-items: center;
@@ -1398,6 +1428,9 @@
         setTimeout(() => {
             if (typeof window.syncOverlayControls === 'function') window.syncOverlayControls();
         }, 60);
+        setTimeout(() => {
+            if (typeof window.syncOverlayControls === 'function') window.syncOverlayControls();
+        }, 240);
     }
 
     function setChromeState(nextState) {

@@ -540,7 +540,7 @@
         html.lf-touch-device .lf-kbd { display: none !important; }
 
         @media (max-width: 1180px) {
-            #wordProcessorPane { padding-left: 1.1rem !important; padding-right: 1rem !important; }
+            html.lf-touch-device #wordProcessorPane { padding-left: 1.1rem !important; padding-right: 1rem !important; }
             #wordProcessorPane .sticky {
                 flex-wrap: wrap !important;
                 height: auto !important;
