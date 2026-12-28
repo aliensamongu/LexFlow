@@ -330,7 +330,7 @@
             height: var(--lf-parallel-sheet-h, 46dvh) !important;
             max-height: 82dvh !important;
             min-height: 200px !important;
-            z-index: 475 !important;
+            z-index: 2147483410 !important;
             margin: 0 !important;
             padding: 0 12px 10px 12px !important;
             border-radius: 18px !important;
@@ -1433,17 +1433,37 @@
         el.__t = setTimeout(() => { el.style.opacity = '0'; }, 2100);
     }
 
+    function syncParallelPanePortal(pane, isOpen, portrait) {
+        if (!pane) return;
+        const shouldPortalToBody = Boolean(isOpen && portrait && state.portraitSplitMode === 'bottom');
+        if (shouldPortalToBody) {
+            if (pane.parentElement !== document.body) {
+                document.body.appendChild(pane);
+            }
+            pane.dataset.lfPortaledToBody = '1';
+            pane.style.top = '';
+            pane.style.height = '';
+            pane.style.maxHeight = '';
+        } else if (pane.dataset.lfPortaledToBody === '1' || pane.parentElement === document.body) {
+            const grid = document.getElementById('workspaceDualGrid');
+            if (grid && pane.parentElement !== grid) {
+                grid.appendChild(pane);
+            }
+            delete pane.dataset.lfPortaledToBody;
+            if (isOpen && typeof window.fitParallelPaneToViewport === 'function') {
+                requestAnimationFrame(() => window.fitParallelPaneToViewport());
+            }
+        }
+    }
+
     function syncOrientationClass() {
         const portrait = isPortraitLayout();
         document.documentElement.classList.toggle('lf-is-portrait', portrait);
         const pane = document.getElementById('parallelOriginalPane');
-        if (pane && !pane.classList.contains('hidden')) {
-            document.body.classList.add('lf-parallel-open');
-            if (portrait && state.portraitSplitMode === 'bottom') {
-                pane.style.top = '';
-                pane.style.height = '';
-                pane.style.maxHeight = '';
-            }
+        if (pane) {
+            const isOpen = !pane.classList.contains('hidden');
+            document.body.classList.toggle('lf-parallel-open', isOpen);
+            syncParallelPanePortal(pane, isOpen, portrait);
         }
     }
 
@@ -1986,7 +2006,17 @@
         };
         const mainEl = document.querySelector('main');
         if (mainEl) mainEl.addEventListener('scroll', onScrollSync, { passive: true });
-        window.addEventListener('resize', () => { syncOrientationClass(); onScrollSync(); }, { passive: true });
+        const onViewportChange = () => {
+            syncOrientationClass();
+            ensureParallelVisibleAndScrollable();
+            onScrollSync();
+        };
+        window.addEventListener('resize', onViewportChange, { passive: true });
+        window.addEventListener('orientationchange', () => {
+            onViewportChange();
+            setTimeout(onViewportChange, 150);
+            setTimeout(onViewportChange, 360);
+        }, { passive: true });
     }
 
     function showIndentLevelBadge(blk, lvl) {
@@ -2760,17 +2790,14 @@
         const pane = document.getElementById('parallelOriginalPane');
         if (!pane) return;
         enhanceParallelPaneForPortrait();
-        syncOrientationClass();
+        const portrait = isPortraitLayout();
+        document.documentElement.classList.toggle('lf-is-portrait', portrait);
 
         const isOpen = !pane.classList.contains('hidden');
         document.body.classList.toggle('lf-parallel-open', isOpen);
+        syncParallelPanePortal(pane, isOpen, portrait);
         if (!isOpen) return;
 
-        if (isPortraitLayout() && state.portraitSplitMode === 'bottom') {
-            pane.style.top = '';
-            pane.style.height = '';
-            pane.style.maxHeight = '';
-        }
         const contentEl = document.getElementById('parallelOriginalContent');
         if (contentEl && !contentEl.children.length && typeof window.syncParallelOriginalPane === 'function') {
             window.syncParallelOriginalPane(true).catch(() => {});

@@ -318,6 +318,7 @@
                 --lf-studio-vnum: #d97706;
                 --lf-studio-border: rgba(99, 102, 241, 0.22);
                 --lf-studio-blur: 16px;
+                --lf-studio-backdrop: blur(16px);
                 --lf-studio-font: ui-serif, Georgia, "New York", Cambria, "Times New Roman", serif;
                 --lf-studio-font-size: 19px;
                 --lf-lxx-font-size: 18px;
@@ -337,10 +338,19 @@
                 position: relative;
                 background: var(--lf-studio-page-bg) !important;
                 border-color: var(--lf-studio-border) !important;
-                backdrop-filter: blur(var(--lf-studio-blur)) !important;
-                -webkit-backdrop-filter: blur(var(--lf-studio-blur)) !important;
+                backdrop-filter: var(--lf-studio-backdrop, none) !important;
+                -webkit-backdrop-filter: var(--lf-studio-backdrop, none) !important;
                 padding-top: 22px !important;
                 transition: background-color 0.2s ease, max-width 0.18s ease, border-color 0.2s ease, padding 0.18s ease;
+            }
+            /* CRITICAL: Never create a backdrop-filter containing block on #wordProcessorPane on Touch/Turbo/Portrait/Parallel
+               so position:fixed sheets (#parallelOriginalPane, etc.) NEVER get trapped at the bottom of a long Bible book! */
+            html.lf-studio-active.lf-touch-device #wordProcessorPane,
+            html.lf-studio-active.lf-tablet-turbo #wordProcessorPane,
+            html.lf-studio-active.lf-is-portrait #wordProcessorPane,
+            html.lf-studio-active body.lf-parallel-open #wordProcessorPane {
+                backdrop-filter: none !important;
+                -webkit-backdrop-filter: none !important;
             }
             html.lf-studio-active #toolsSidebar,
             html.lf-studio-active.lf-touch-device #toolsSidebar {
@@ -1306,8 +1316,8 @@
                     min-height: 34px;
                 }
 
-                /* Keep Research Mode split clean on narrow phone screens */
-                html.lf-studio-active #parallelOriginalPane:not(.hidden) {
+                /* Keep Research Mode split clean on narrow phone screens without blocking Portrait bottom-sheet Tall/drag resize */
+                html.lf-studio-active:not(.lf-portrait-split-bottom) #parallelOriginalPane:not(.hidden) {
                     max-height: 44dvh !important;
                     min-height: 200px !important;
                 }
@@ -1371,7 +1381,9 @@
         const appBg = studioPrefs.customBg ? studioPrefs.customBg : skin.appBg;
         const ink = studioPrefs.customInk || skin.ink;
         const accent = studioPrefs.customAccent || skin.accent;
-        const blurVal = effectiveSurface === 'glass' ? '16px' : '0px';
+        const useGlassBackdrop = effectiveSurface === 'glass' && !html.classList.contains('lf-tablet-turbo');
+        const blurVal = useGlassBackdrop ? '16px' : '0px';
+        const backdropVal = useGlassBackdrop ? 'blur(16px)' : 'none';
 
         html.style.setProperty('--lf-studio-app-bg', appBg);
         html.style.setProperty('--lf-studio-page-bg', pageBg);
@@ -1383,6 +1395,7 @@
         html.style.setProperty('--lf-studio-vnum', skin.vnum);
         html.style.setProperty('--lf-studio-border', skin.border);
         html.style.setProperty('--lf-studio-blur', blurVal);
+        html.style.setProperty('--lf-studio-backdrop', backdropVal);
 
         html.style.setProperty('--lf-studio-font', resolveEffectiveFontStack());
         const lxxSizePx = Math.max(12, Math.min(34, Number(studioPrefs.lxxFontSizePx) || 18));
