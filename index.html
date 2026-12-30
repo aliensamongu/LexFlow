@@ -51,6 +51,12 @@
 
 <body class="h-screen flex flex-col overflow-hidden text-sm hide-text-flow">
 
+    <!-- Inert legacy ID stubs for scripts that sync removed sidebar control badges -->
+    <div class="hidden" aria-hidden="true">
+        <span id="themeToggleBtn"><i id="themeIcon"></i></span>
+        <span id="focusModeBtn"><span id="focusModeLabel"></span><span id="subFocusModeBadge"></span></span>
+    </div>
+
     <!-- Hidden Fallback File Pickers for EMTV, SRGNT & BDB Hebrew Lexicon XML -->
     <input type="file" id="fallbackEmtvInput" accept=".xml" class="hidden" />
     <input type="file" id="fallbackSrgntInput" accept=".tsv,.txt,.csv" class="hidden" />
@@ -140,22 +146,6 @@
                 <!-- Section 1: Lexicon & Study Tools -->
                 <div class="space-y-2">
                     <div class="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 px-1">Lexicon &amp; Research</div>
-                    <button onclick="openThayersModal()" class="glass-control w-full text-purple-700 dark:text-purple-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between" title="Open Thayer's Greek-English Lexicon (Works with EMTV & SRGNT)">
-                        <span class="flex items-center space-x-2.5">
-                            <i class="fa-solid fa-spell-check text-purple-500 w-4 text-center"></i>
-                            <span>Thayer's Lexicon</span>
-                        </span>
-                        <i class="fa-solid fa-chevron-right text-[10px] opacity-60"></i>
-                    </button>
-
-                    <button onclick="openBdbModal()" class="glass-control w-full text-teal-700 dark:text-teal-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between" title="Open Brown-Driver-Briggs (BDB) Hebrew-English Lexicon">
-                        <span class="flex items-center space-x-2.5">
-                            <i class="fa-solid fa-scroll text-teal-500 w-4 text-center"></i>
-                            <span>BDB Hebrew Lexicon</span>
-                        </span>
-                        <i class="fa-solid fa-chevron-right text-[10px] opacity-60"></i>
-                    </button>
-
                     <button type="button" onclick="openGrammarCompanionModal()" class="glass-control w-full text-indigo-700 dark:text-indigo-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between" title="Open Built-In Greek &amp; Hebrew Grammar Companion (Layperson Essentials + Deep Exegetical Syntax)">
                         <span class="flex items-center space-x-2.5">
                             <i class="fa-solid fa-graduation-cap text-indigo-500 w-4 text-center"></i>
@@ -240,19 +230,6 @@
                         <span id="hingeWordToggleBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">On</span>
                     </button>
 
-                    <button onclick="autoAssignVersesFromPassageRange(true)" class="glass-control w-full text-indigo-700 dark:text-indigo-300 text-xs font-semibold px-3.5 py-2.5 flex items-center space-x-2.5" title="Coordinates verses across your clauses based on the passage range">
-                        <i class="fa-solid fa-bolt text-indigo-500 w-4 text-center"></i>
-                        <span>Auto Verses</span>
-                    </button>
-
-                    <button type="button" onclick="toggleSubordinateHoverFocusMode()" id="focusModeBtn" class="glass-control w-full text-indigo-700 dark:text-indigo-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between" title="When enabled, hovering over any indented subordinate clause fades out everything else so you can focus on that subordinate clause and all its siblings">
-                        <span class="flex items-center space-x-2.5">
-                            <i class="fa-solid fa-bullseye text-indigo-500 w-4 text-center"></i>
-                            <span id="focusModeLabel">Subordinate Focus</span>
-                        </span>
-                        <span id="subFocusModeBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-200 dark:bg-zinc-800 text-gray-600 dark:text-gray-400">Off</span>
-                    </button>
-
                     <button type="button" onclick="toggleSubordinationArrowsVisibility()" class="glass-control w-full text-sky-700 dark:text-sky-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between cursor-pointer" title="Show or hide subordination arrows while preserving pure indented text flow">
                         <span class="flex items-center space-x-2.5">
                             <i class="fa-solid fa-code-branch text-sky-500 w-4 text-center"></i>
@@ -267,11 +244,6 @@
                             <span>Relation Labels</span>
                         </span>
                         <span id="sidebarRelLabelsBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">Shown</span>
-                    </button>
-
-                    <button type="button" onclick="toggleTheme()" id="themeToggleBtn" class="glass-control w-full text-gray-700 dark:text-gray-200 text-xs font-semibold px-3.5 py-2.5 flex items-center space-x-2.5">
-                        <i id="themeIcon" class="fa-solid fa-sun text-amber-500 w-4 text-center"></i>
-                        <span>Toggle Light / Dark Glass</span>
                     </button>
 
                     <button type="button" onclick="openSettingsModal()" class="glass-control w-full text-indigo-700 dark:text-indigo-300 text-xs font-semibold px-3.5 py-2.5 flex items-center justify-between" title="Open Settings, Border Color Themes &amp; Cross-Browser Profile Sync">
@@ -1780,39 +1752,46 @@
         </div>
     </div>
 
-    <!-- BIBLE HUB INTERLINEAR POP-UP MODAL -->
+    <!-- BIBLE HUB INTERLINEAR LAUNCHER FALLBACK MODAL (ONLY SHOWN IF BROWSER BLOCKS POP-OUT WINDOW) -->
     <div id="bibleHubPopupWindow" class="fixed inset-0 z-[450] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
-        <div class="glass-panel w-full max-w-6xl h-[88vh] flex flex-col relative overflow-hidden">
-            <div class="px-5 py-3 bg-sky-50 dark:bg-zinc-800 border-b border-sky-200 dark:border-zinc-700 flex justify-between items-center shrink-0">
-                <div class="flex items-center space-x-3">
+        <div class="glass-panel w-full max-w-lg flex flex-col relative overflow-hidden">
+            <div class="px-5 py-3.5 bg-sky-50 dark:bg-zinc-800 border-b border-sky-200 dark:border-zinc-700 flex justify-between items-center shrink-0">
+                <div class="flex items-center space-x-2.5">
                     <i class="fa-solid fa-book-bible text-sky-600 dark:text-sky-400"></i>
-                    <span class="font-bold text-gray-900 dark:text-white text-sm">Bible Hub Interlinear Viewer</span>
-                    <span id="bibleHubHeaderPassageBadge" class="px-2.5 py-0.5 bg-white dark:bg-zinc-900 rounded font-mono text-xs font-bold text-sky-700 dark:text-sky-400 border border-sky-200 dark:border-zinc-700">1 Peter 1:1</span>
+                    <span class="font-bold text-gray-900 dark:text-white text-sm">Bible Hub Interlinear</span>
+                    <span id="bibleHubHeaderPassageBadge" class="px-2.5 py-0.5 bg-white dark:bg-zinc-900 rounded font-mono text-xs font-bold text-sky-700 dark:text-sky-400 border border-sky-200 dark:border-zinc-700">Genesis 1:1</span>
                 </div>
-                <button onclick="closeBibleHubModal()" class="text-gray-400 hover:text-red-500 dark:text-gray-300 text-lg font-bold px-2 py-1 transition">
+                <button type="button" onclick="closeBibleHubModal()" class="text-gray-400 hover:text-red-500 dark:text-gray-300 text-lg font-bold px-2 py-1 transition cursor-pointer" title="Close (Esc)">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
-            <div class="px-5 py-2.5 bg-white dark:bg-zinc-950 border-b border-gray-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
+            <div class="p-5 bg-white dark:bg-zinc-950 space-y-4 text-xs">
+                <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                    Bible Hub does not allow websites to embed its pages inside an in-app frame, so LexFlow opens the <strong>actual Bible Hub Interlinear</strong> synced to your current passage in a dedicated window or tab.
+                </p>
                 <div class="flex items-center space-x-2 flex-wrap gap-y-2">
                     <span class="font-semibold text-gray-500">Passage:</span>
-                    <select id="bhBookSelect" onchange="renderBibleHubViewer()" class="bg-gray-100 dark:bg-zinc-800 text-gray-800 dark:text-gray-200 rounded px-2 py-1 font-medium border border-gray-200 dark:border-zinc-700 outline-none"></select>
-                    <select id="bhChapSelect" onchange="renderBibleHubViewer()" class="bg-gray-100 dark:bg-zinc-800 text-gray-800 dark:text-gray-200 rounded px-2 py-1 font-medium border border-gray-200 dark:border-zinc-700 outline-none w-16"></select>
+                    <select id="bhBookSelect" onchange="renderBibleHubViewer('book')" class="bg-gray-100 dark:bg-zinc-800 text-gray-800 dark:text-gray-200 rounded px-2.5 py-1.5 font-semibold border border-gray-200 dark:border-zinc-700 outline-none cursor-pointer"></select>
+                    <select id="bhChapSelect" onchange="renderBibleHubViewer('chapter')" class="bg-gray-100 dark:bg-zinc-800 text-gray-800 dark:text-gray-200 rounded px-2 py-1.5 font-semibold border border-gray-200 dark:border-zinc-700 outline-none w-16 cursor-pointer"></select>
                     <span class="font-bold">:</span>
                     <div class="flex items-center space-x-1">
-                        <button onclick="stepBhVerse(-1)" class="px-2 py-1 bg-gray-200 dark:bg-zinc-800 hover:bg-sky-600 hover:text-white rounded font-bold transition" title="Previous Verse"><i class="fa-solid fa-chevron-left"></i></button>
-                        <select id="bhVerseSelect" onchange="renderBibleHubViewer()" class="bg-gray-100 dark:bg-zinc-800 text-gray-800 dark:text-gray-200 rounded px-2 py-1 font-medium border border-gray-200 dark:border-zinc-700 outline-none w-16"></select>
-                        <button onclick="stepBhVerse(1)" class="px-2 py-1 bg-gray-200 dark:bg-zinc-800 hover:bg-sky-600 hover:text-white rounded font-bold transition" title="Next Verse"><i class="fa-solid fa-chevron-right"></i></button>
+                        <button type="button" onclick="stepBhVerse(-1)" class="px-2 py-1.5 bg-gray-200 dark:bg-zinc-800 hover:bg-sky-600 hover:text-white rounded font-bold transition cursor-pointer" title="Previous Verse"><i class="fa-solid fa-chevron-left"></i></button>
+                        <select id="bhVerseSelect" onchange="renderBibleHubViewer('verse')" class="bg-gray-100 dark:bg-zinc-800 text-gray-800 dark:text-gray-200 rounded px-2 py-1.5 font-semibold border border-gray-200 dark:border-zinc-700 outline-none w-16 cursor-pointer"></select>
+                        <button type="button" onclick="stepBhVerse(1)" class="px-2 py-1.5 bg-gray-200 dark:bg-zinc-800 hover:bg-sky-600 hover:text-white rounded font-bold transition cursor-pointer" title="Next Verse"><i class="fa-solid fa-chevron-right"></i></button>
                     </div>
                 </div>
-                <div class="flex items-center space-x-3">
-                    <a id="bibleHubExternalLink" href="https://biblehub.com/interlinear/1_peter/1-1.htm" target="_blank" class="px-3 py-1 bg-sky-600 hover:bg-sky-500 text-white font-semibold rounded shadow-sm flex items-center space-x-1">
-                        <span>Open in New Tab</span> <i class="fa-solid fa-external-link text-[10px]"></i>
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                    <a id="bibleHubExternalLink" href="https://biblehub.com/interlinear/genesis/1-1.htm" target="_blank" rel="noopener noreferrer" onclick="closeBibleHubModal()" class="flex-1 justify-center px-4 py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl shadow-sm flex items-center space-x-2 transition">
+                        <i class="fa-solid fa-book-bible text-xs"></i>
+                        <span>Open Verse Interlinear on Bible Hub</span>
+                        <i class="fa-solid fa-external-link text-[10px]"></i>
+                    </a>
+                    <a id="bibleHubChapterLink" href="https://biblehub.com/interlinear/genesis/1.htm" target="_blank" rel="noopener noreferrer" onclick="closeBibleHubModal()" class="px-3.5 py-2.5 bg-gray-100 dark:bg-zinc-800 hover:bg-sky-600 hover:text-white text-gray-800 dark:text-gray-200 font-bold rounded-xl border border-gray-200 dark:border-zinc-700 flex items-center space-x-1.5 transition">
+                        <span>Whole Chapter</span>
+                        <i class="fa-solid fa-external-link text-[10px]"></i>
                     </a>
                 </div>
-            </div>
-            <div class="flex-1 bg-white dark:bg-zinc-950 relative overflow-hidden flex flex-col">
-                <iframe id="bibleHubIframe" src="about:blank" class="w-full flex-1 border-0" title="Bible Hub Interlinear"></iframe>
+                <iframe id="bibleHubIframe" src="about:blank" class="hidden" aria-hidden="true" title="Legacy Interlinear Frame"></iframe>
             </div>
         </div>
     </div>
@@ -2224,6 +2203,25 @@
                         </div>
                         <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
                             Scripture quotations marked <strong>SBLGNT</strong> are from <em>The Greek New Testament: SBL Edition</em>, edited by Michael W. Holmes (&copy; 2010 Society of Biblical Literature and Logos Bible Software), officially licensed under the <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" class="underline text-purple-700 dark:text-purple-300 font-semibold">Creative Commons Attribution 4.0 International License (CC BY 4.0) &nearr;</a>. Paired with <strong>MorphGNT</strong> morphological parsing and lemmatization (CC BY-SA 3.0).
+                        </p>
+                    </div>
+
+                    <!-- 8b. Public-Domain Greek NT Critical Editions (Compare Mode) -->
+                    <div class="glass-subpanel p-4 space-y-2 border-l-4 border-violet-500">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-sm text-gray-900 dark:text-white">Nestle 1904, Tischendorf 8th, Westcott&ndash;Hort &amp; RP 2018</h4>
+                                <div class="text-[11px] font-semibold text-violet-600 dark:text-violet-400">Public Domain Critical Texts &bull; CC0 1.0 &amp; Open Morphology</div>
+                            </div>
+                            <div class="flex items-center flex-wrap gap-1 shrink-0">
+                                <a href="https://github.com/biblicalhumanities/Nestle1904" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-violet-100 dark:bg-violet-950 text-violet-800 dark:text-violet-300 font-bold hover:bg-violet-600 hover:text-white transition" title="Nestle 1904 (PD / CC0)">N1904 &nearr;</a>
+                                <a href="https://github.com/morphgnt/tischendorf-data" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-violet-50 dark:bg-zinc-800 text-violet-800 dark:text-violet-300 font-bold hover:bg-violet-600 hover:text-white transition" title="Tischendorf 8th (PD)">Tisch &nearr;</a>
+                                <a href="https://github.com/byztxt/greektext-westcott-hort" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-violet-50 dark:bg-zinc-800 text-violet-800 dark:text-violet-300 font-bold hover:bg-violet-600 hover:text-white transition" title="Westcott-Hort 1881 (PD)">W&amp;H &nearr;</a>
+                                <a href="https://github.com/byztxt/byzantine-majority-text" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-violet-50 dark:bg-zinc-800 text-violet-800 dark:text-violet-300 font-bold hover:bg-violet-600 hover:text-white transition" title="Robinson-Pierpont 2018-2023 (PD)">RP2018 &nearr;</a>
+                            </div>
+                        </div>
+                        <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                            Compare Mode&rsquo;s Greek Critical Editions diff engine pairs <strong>SBLGNT</strong> &amp; <strong>SRGNT</strong> with four Public Domain critical texts: <strong>Nestle 1904</strong> (CC0 morphology via Biblical Humanities &amp; MACULA), <strong>Tischendorf 8th Ed.</strong> (1869&ndash;72, Ulrik Sandborg-Petersen), <strong>Westcott&ndash;Hort 1881</strong>, and <strong>Robinson&ndash;Pierpont Byzantine Majority Text (RP2018&ndash;2023)</strong>.
                         </p>
                     </div>
 
@@ -6264,10 +6262,10 @@
     <script src="./js/lexflow-lxx-lsj.js?v=1"></script>
     <script src="./js/lexicon-scripture-search.js"></script>
     <script src="./js/lexflow-phase1.js"></script>
-    <script src="./js/lexflow-phase2-dock.js?v=6"></script>
+    <script src="./js/lexflow-phase2-dock.js?v=7"></script>
     <script src="./js/lexflow-phase3-exegesis.js"></script>
     <script src="./js/lexflow-phase4-export.js?v=2"></script>
-    <script src="./js/lexflow-tablet-mode.js?v=17"></script>
+    <script src="./js/lexflow-tablet-mode.js?v=18"></script>
     <script src="./js/lexflow-fix.js"></script>
     <script src="./js/lexflow-church-fathers.js?v=3"></script>
     <script src="./js/lexflow-bible-maps.js?v=3"></script>
@@ -6277,7 +6275,8 @@
     <script src="./js/lexflow-textual-criticism.js?v=2"></script>
     <script src="./js/lexflow-vocab-sheet.js?v=2"></script>
     <script src="./js/lexflow-exegetical-coach.js?v=1"></script>
-    <script src="./js/lexflow-studio-ui.js?v=12"></script>
+    <script src="./js/lexflow-study-mode.js?v=11"></script>
+    <script src="./js/lexflow-studio-ui.js?v=17"></script>
     <!-- =========================================================================
          LEXFLOW BETA: TABLET & PHONE RESPONSIVE SYNTAX RECIPES BRIDGE
          (Runs AFTER lexflow-tablet-mode.js so Recipes work on iPad, Android & Phone!)
