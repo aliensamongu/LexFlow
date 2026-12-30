@@ -684,7 +684,11 @@
                 background: rgba(148, 163, 184, 0.14);
                 border: 1px solid var(--lf-studio-border);
                 gap: 2px;
+                max-width: 100%;
+                overflow-x: auto;
+                scrollbar-width: none;
             }
+            .lf-st-seg::-webkit-scrollbar { display: none; }
             .lf-st-seg button {
                 height: 26px;
                 padding: 0 10px;
@@ -1484,7 +1488,9 @@
                         </div>
                         <div class="lf-st-seg" id="lfStudioModeSeg" role="tablist" aria-label="Workspace Mode">
                             <button type="button" data-st-mode="read" class="active" title="Clean Scripture Reading Mode"><i class="fa-solid fa-book-open text-[10px]"></i><span>Read</span></button>
-                            <button type="button" data-st-mode="flow" title="Thought Flow Diagramming Mode"><i class="fa-solid fa-diagram-project text-[10px]"></i><span>Flow</span></button>
+                            <button type="button" data-st-mode="flow" title="Thought Flow Indentation Mode"><i class="fa-solid fa-diagram-project text-[10px]"></i><span>Flow</span></button>
+                            <button type="button" data-st-mode="diagram" title="Standalone Reed-Kellogg Phrase &amp; Syntax Diagram Studio"><i class="fa-solid fa-sitemap text-[10px]"></i><span>Diagram</span></button>
+                            <button type="button" data-st-mode="study" title="Guided Inductive Bible Study Studio (Observation · Context · Interpretation · Application)"><i class="fa-solid fa-graduation-cap text-[10px]"></i><span>Study</span></button>
                             <button type="button" data-st-mode="research" title="Side-by-Side Original Language Research Mode"><i class="fa-solid fa-microscope text-[10px]"></i><span class="lf-st-hide-sm">Research</span></button>
                         </div>
                     </div>
@@ -1670,6 +1676,32 @@
     }
 
     function switchWorkspaceModeFromStudio(mode) {
+        if (mode === 'diagram') {
+            if (typeof window.isLexFlowStudyModeOpen === 'function' && window.isLexFlowStudyModeOpen() && typeof window.closeLexFlowStudyMode === 'function') {
+                window.closeLexFlowStudyMode();
+            }
+            if (typeof window.openLexFlowDiagramMode === 'function') {
+                window.openLexFlowDiagramMode();
+            }
+            setTimeout(syncStudioModeSegment, 40);
+            return;
+        }
+        if (mode === 'study') {
+            if (typeof window.isLexFlowDiagramModeOpen === 'function' && window.isLexFlowDiagramModeOpen() && typeof window.closeLexFlowDiagramMode === 'function') {
+                window.closeLexFlowDiagramMode();
+            }
+            if (typeof window.openLexFlowStudyMode === 'function') {
+                window.openLexFlowStudyMode();
+            }
+            setTimeout(syncStudioModeSegment, 40);
+            return;
+        }
+        if (typeof window.isLexFlowDiagramModeOpen === 'function' && window.isLexFlowDiagramModeOpen() && typeof window.closeLexFlowDiagramMode === 'function') {
+            window.closeLexFlowDiagramMode();
+        }
+        if (typeof window.isLexFlowStudyModeOpen === 'function' && window.isLexFlowStudyModeOpen() && typeof window.closeLexFlowStudyMode === 'function') {
+            window.closeLexFlowStudyMode();
+        }
         // Prefer clicking LexFlow's native mode pill so all modules (phase1, tablet-mode) stay 100% synced
         const nativePill = document.querySelector(`.lf-mode-pill[data-mode="${mode}"], [data-mode="${mode}"]`);
         if (nativePill && !nativePill.closest('#lfStudioModeSeg')) {
@@ -1692,14 +1724,17 @@
     function syncStudioModeSegment() {
         const seg = document.getElementById('lfStudioModeSeg');
         if (!seg) return;
+        const isDiagram = typeof window.isLexFlowDiagramModeOpen === 'function' && window.isLexFlowDiagramModeOpen();
+        const isStudy = typeof window.isLexFlowStudyModeOpen === 'function' && window.isLexFlowStudyModeOpen();
         const isFlow = !document.body.classList.contains('hide-text-flow');
         const parPane = document.getElementById('parallelOriginalPane');
         const isResearch = Boolean(parPane && !parPane.classList.contains('hidden')) && !isFlow;
-        const activeMode = isFlow ? 'flow' : (isResearch ? 'research' : 'read');
+        const activeMode = isDiagram ? 'diagram' : (isStudy ? 'study' : (isFlow ? 'flow' : (isResearch ? 'research' : 'read')));
         seg.querySelectorAll('button').forEach((b) => {
             b.classList.toggle('active', b.dataset.stMode === activeMode);
         });
     }
+    window.syncLexFlowStudioModeSegment = syncStudioModeSegment;
 
     function stepBookViaStudio(delta) {
         if (typeof window.stepRenderedBibleBook === 'function') {
@@ -2808,6 +2843,243 @@
             }
         });
     }
+
+
+    /* =========================================================================
+       ACTUAL BIBLE HUB INTERLINEAR COMPANION LAUNCHER
+       Detects LexFlow's live visible Book/Chapter/Verse and opens the actual
+       biblehub.com/interlinear/<book>/<chapter>-<verse>.htm page in a reusable
+       resizable companion window (since biblehub.com blocks third-party iframes).
+       ========================================================================= */
+    const LF_BH_BOOKS = [
+        null,
+        { n:'Genesis',         ch:50,  bh:'genesis' },
+        { n:'Exodus',          ch:40,  bh:'exodus' },
+        { n:'Leviticus',       ch:27,  bh:'leviticus' },
+        { n:'Numbers',         ch:36,  bh:'numbers' },
+        { n:'Deuteronomy',     ch:34,  bh:'deuteronomy' },
+        { n:'Joshua',          ch:24,  bh:'joshua' },
+        { n:'Judges',          ch:21,  bh:'judges' },
+        { n:'Ruth',            ch:4,   bh:'ruth' },
+        { n:'1 Samuel',        ch:31,  bh:'1_samuel' },
+        { n:'2 Samuel',        ch:24,  bh:'2_samuel' },
+        { n:'1 Kings',         ch:22,  bh:'1_kings' },
+        { n:'2 Kings',         ch:25,  bh:'2_kings' },
+        { n:'1 Chronicles',    ch:29,  bh:'1_chronicles' },
+        { n:'2 Chronicles',    ch:36,  bh:'2_chronicles' },
+        { n:'Ezra',            ch:10,  bh:'ezra' },
+        { n:'Nehemiah',        ch:13,  bh:'nehemiah' },
+        { n:'Esther',          ch:10,  bh:'esther' },
+        { n:'Job',             ch:42,  bh:'job' },
+        { n:'Psalms',          ch:150, bh:'psalms' },
+        { n:'Proverbs',        ch:31,  bh:'proverbs' },
+        { n:'Ecclesiastes',    ch:12,  bh:'ecclesiastes' },
+        { n:'Song of Solomon', ch:8,   bh:'songs' },
+        { n:'Isaiah',          ch:66,  bh:'isaiah' },
+        { n:'Jeremiah',        ch:52,  bh:'jeremiah' },
+        { n:'Lamentations',    ch:5,   bh:'lamentations' },
+        { n:'Ezekiel',         ch:48,  bh:'ezekiel' },
+        { n:'Daniel',          ch:12,  bh:'daniel' },
+        { n:'Hosea',           ch:14,  bh:'hosea' },
+        { n:'Joel',            ch:3,   bh:'joel' },
+        { n:'Amos',            ch:9,   bh:'amos' },
+        { n:'Obadiah',         ch:1,   bh:'obadiah' },
+        { n:'Jonah',           ch:4,   bh:'jonah' },
+        { n:'Micah',           ch:7,   bh:'micah' },
+        { n:'Nahum',           ch:3,   bh:'nahum' },
+        { n:'Habakkuk',        ch:3,   bh:'habakkuk' },
+        { n:'Zephaniah',       ch:3,   bh:'zephaniah' },
+        { n:'Haggai',          ch:2,   bh:'haggai' },
+        { n:'Zechariah',       ch:14,  bh:'zechariah' },
+        { n:'Malachi',         ch:4,   bh:'malachi' },
+        { n:'Matthew',         ch:28,  bh:'matthew' },
+        { n:'Mark',            ch:16,  bh:'mark' },
+        { n:'Luke',            ch:24,  bh:'luke' },
+        { n:'John',            ch:21,  bh:'john' },
+        { n:'Acts',            ch:28,  bh:'acts' },
+        { n:'Romans',          ch:16,  bh:'romans' },
+        { n:'1 Corinthians',   ch:16,  bh:'1_corinthians' },
+        { n:'2 Corinthians',   ch:13,  bh:'2_corinthians' },
+        { n:'Galatians',       ch:6,   bh:'galatians' },
+        { n:'Ephesians',       ch:6,   bh:'ephesians' },
+        { n:'Philippians',     ch:4,   bh:'philippians' },
+        { n:'Colossians',      ch:4,   bh:'colossians' },
+        { n:'1 Thessalonians', ch:5,   bh:'1_thessalonians' },
+        { n:'2 Thessalonians', ch:3,   bh:'2_thessalonians' },
+        { n:'1 Timothy',       ch:6,   bh:'1_timothy' },
+        { n:'2 Timothy',       ch:4,   bh:'2_timothy' },
+        { n:'Titus',           ch:3,   bh:'titus' },
+        { n:'Philemon',        ch:1,   bh:'philemon' },
+        { n:'Hebrews',         ch:13,  bh:'hebrews' },
+        { n:'James',           ch:5,   bh:'james' },
+        { n:'1 Peter',         ch:5,   bh:'1_peter' },
+        { n:'2 Peter',         ch:3,   bh:'2_peter' },
+        { n:'1 John',          ch:5,   bh:'1_john' },
+        { n:'2 John',          ch:1,   bh:'2_john' },
+        { n:'3 John',          ch:1,   bh:'3_john' },
+        { n:'Jude',            ch:1,   bh:'jude' },
+        { n:'Revelation',      ch:22,  bh:'revelation' }
+    ];
+
+    function lfBhDetectLivePassage() {
+        let bookNum = 0, chapter = 1, verse = 1;
+        try {
+            const topBlk = typeof window.findTopVisibleVerseBlock === 'function' ? window.findTopVisibleVerseBlock() : null;
+            if (topBlk && topBlk.dataset) {
+                bookNum = parseInt(topBlk.dataset.bookNum, 10) || 0;
+                chapter = parseInt(topBlk.dataset.chapterNum, 10) || 1;
+                verse = parseInt(topBlk.dataset.verseNum, 10) || 1;
+            }
+        } catch (e) {}
+        if (!bookNum) {
+            bookNum = parseInt(window.currentRenderedBookNum, 10)
+                || parseInt(document.getElementById('lfStudioBookSelect')?.value, 10)
+                || parseInt(document.getElementById('lfQuickBookSelect')?.value, 10)
+                || 1;
+        }
+        if (!chapter || chapter < 1) {
+            chapter = parseInt(document.getElementById('lfStudioChapSelect')?.value, 10) || 1;
+        }
+        const safeBook = Math.min(66, Math.max(1, bookNum));
+        const maxCh = LF_BH_BOOKS[safeBook] ? LF_BH_BOOKS[safeBook].ch : 1;
+        return {
+            bookNum: safeBook,
+            chapter: Math.min(maxCh, Math.max(1, chapter)),
+            verse: Math.max(1, verse)
+        };
+    }
+
+    function lfBhBuildUrls(bookNum, chapter, verse) {
+        const meta = LF_BH_BOOKS[bookNum] || LF_BH_BOOKS[1];
+        return {
+            meta,
+            verseUrl: `https://biblehub.com/interlinear/${meta.bh}/${chapter}-${verse}.htm`,
+            chapterUrl: `https://biblehub.com/interlinear/${meta.bh}/${chapter}.htm`
+        };
+    }
+
+    function lfBhPopulateControls(bookNum, chap, verse) {
+        const bSel = document.getElementById('bhBookSelect');
+        const cSel = document.getElementById('bhChapSelect');
+        const vSel = document.getElementById('bhVerseSelect');
+        const meta = LF_BH_BOOKS[bookNum] || LF_BH_BOOKS[1];
+        if (bSel) {
+            if (bSel.options.length !== 66 || bSel.dataset.lfBhReady !== '1') {
+                bSel.innerHTML = LF_BH_BOOKS.slice(1).map((b, i) => `<option value="${i + 1}">${b.n}</option>`).join('');
+                bSel.dataset.lfBhReady = '1';
+            }
+            bSel.value = String(bookNum);
+        }
+        if (cSel) {
+            let cHtml = '';
+            for (let i = 1; i <= meta.ch; i++) cHtml += `<option value="${i}">${i}</option>`;
+            cSel.innerHTML = cHtml;
+            cSel.value = String(Math.min(meta.ch, Math.max(1, chap)));
+        }
+        if (vSel) {
+            const maxV = Math.max(50, verse);
+            let vHtml = '';
+            for (let i = 1; i <= maxV; i++) vHtml += `<option value="${i}">${i}</option>`;
+            vSel.innerHTML = vHtml;
+            vSel.value = String(Math.min(maxV, Math.max(1, verse)));
+        }
+    }
+
+    window.renderBibleHubViewer = function renderBibleHubViewer(changedPart = '') {
+        const bSel = document.getElementById('bhBookSelect');
+        const cSel = document.getElementById('bhChapSelect');
+        const vSel = document.getElementById('bhVerseSelect');
+        const badge = document.getElementById('bibleHubHeaderPassageBadge');
+        const extLink = document.getElementById('bibleHubExternalLink');
+        const chapLink = document.getElementById('bibleHubChapterLink');
+
+        let bookNum = parseInt(bSel?.value, 10) || 1;
+        if (!LF_BH_BOOKS[bookNum]) bookNum = 1;
+        const meta = LF_BH_BOOKS[bookNum];
+        let chap = Math.min(meta.ch, Math.max(1, parseInt(cSel?.value, 10) || 1));
+        let verse = Math.max(1, parseInt(vSel?.value, 10) || 1);
+
+        if (changedPart === 'book') {
+            chap = 1;
+            verse = 1;
+            lfBhPopulateControls(bookNum, chap, verse);
+        } else if (changedPart === 'chapter') {
+            verse = 1;
+            lfBhPopulateControls(bookNum, chap, verse);
+        }
+
+        const urls = lfBhBuildUrls(bookNum, chap, verse);
+        if (badge) badge.textContent = `${meta.n} ${chap}:${verse}`;
+        if (extLink) extLink.href = urls.verseUrl;
+        if (chapLink) chapLink.href = urls.chapterUrl;
+    };
+
+    window.openBibleHubModal = function openBibleHubModal(customBookNum, customChap, customVerse) {
+        const live = lfBhDetectLivePassage();
+        const bookNum = (typeof customBookNum === 'number' && LF_BH_BOOKS[customBookNum]) ? customBookNum : live.bookNum;
+        const maxCh = LF_BH_BOOKS[bookNum].ch;
+        const chap = (typeof customChap === 'number' && customChap >= 1) ? Math.min(maxCh, customChap) : live.chapter;
+        const verse = (typeof customVerse === 'number' && customVerse >= 1) ? customVerse : live.verse;
+        const { verseUrl } = lfBhBuildUrls(bookNum, chap, verse);
+
+        // Keep fallback modal controls synced just in case browser blocks popups
+        lfBhPopulateControls(bookNum, chap, verse);
+        window.renderBibleHubViewer('sync');
+
+        // On touch devices (iPad/Phone), open cleanly in a named tab; on desktop, open a sleek resizable companion window!
+        const isTouch = document.documentElement.classList.contains('lf-touch-device') || window.innerWidth <= 900;
+        let win = null;
+        try {
+            if (isTouch) {
+                win = window.open(verseUrl, 'LexFlowBibleHubInterlinear');
+            } else {
+                const w = Math.min(1140, Math.max(840, Math.round(window.screen.availWidth * 0.62)));
+                const h = Math.min(900, Math.max(660, Math.round(window.screen.availHeight * 0.86)));
+                const left = Math.max(20, Math.round((window.screen.availWidth - w) / 2) + 40);
+                const top = Math.max(20, Math.round((window.screen.availHeight - h) / 2));
+                win = window.open(
+                    verseUrl,
+                    'LexFlowBibleHubInterlinear',
+                    `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`
+                );
+            }
+            if (win) {
+                try { win.focus(); } catch (e) {}
+                document.getElementById('bibleHubPopupWindow')?.classList.add('hidden');
+                // Collapse slide-over Tools sidebar on narrow screens after launching
+                const sb = document.getElementById('toolsSidebar');
+                if (sb && !sb.classList.contains('sidebar-collapsed') && window.innerWidth <= 900 && typeof window.toggleToolsSidebar === 'function') {
+                    window.toggleToolsSidebar();
+                }
+                return;
+            }
+        } catch (e) {}
+
+        // Fallback only if browser popup blocker prevented window.open()
+        document.getElementById('bibleHubPopupWindow')?.classList.remove('hidden');
+    };
+
+    window.closeBibleHubModal = function closeBibleHubModal() {
+        document.getElementById('bibleHubPopupWindow')?.classList.add('hidden');
+    };
+
+    window.stepBhVerse = function stepBhVerse(delta) {
+        const vSel = document.getElementById('bhVerseSelect');
+        if (!vSel) return;
+        const cur = parseInt(vSel.value, 10) || 1;
+        const next = Math.max(1, Math.min(vSel.options.length || 50, cur + delta));
+        vSel.value = String(next);
+        window.renderBibleHubViewer('verse');
+    };
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const modal = document.getElementById('bibleHubPopupWindow');
+        if (modal && !modal.classList.contains('hidden')) {
+            e.preventDefault();
+            window.closeBibleHubModal();
+        }
+    });
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', bootLexFlowStudioUI);
