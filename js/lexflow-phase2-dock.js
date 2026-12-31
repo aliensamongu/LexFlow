@@ -1,4 +1,4 @@
-/* === LEXFLOW PHASE 2 MODULE (v8): STUDY DOCK + GREEK CRITICAL EDITIONS (N1904 SORT, VERIFIED REPOS, STICKY BASE) === */
+/* === LEXFLOW PHASE 2 MODULE (v9): STUDY DOCK + GREEK CRITICAL EDITIONS (N1904 SORT, ALL 6 REPOS WIRED, STICKY BASE) === */
 (function () {
     if (window.__lfPhase2DockLoaded) return;
     window.__lfPhase2DockLoaded = true;
@@ -2624,8 +2624,14 @@
         let i = 0;
         while (i < parts.length) {
             const p = parts[i];
-            // Skip stray Strong's numbers, {tags}, verse refs or punctuation tokens
-            if (/^\{?G?\d+\}?$/i.test(p) || /^\{.*\}$/.test(p) || /^\d+:\d+$/.test(p)) { i++; continue; }
+            // Skip stray Strong's numbers, {tags}, verse refs, standalone morph tags, or punctuation/section markers
+            if (
+                /^\{?G?\d+\}?$/i.test(p) ||
+                /^\{.*\}$/.test(p) ||
+                /^\d+:\d+$/.test(p) ||
+                /^[A-Z]{1,4}(?:-[A-Z0-9]+)+$/.test(p) ||
+                /^(?:CONJ|PREP|ADV|PRT|INJ|HEB|ARAM|COND|VAR\d?|BYZ|RP|TR|WH|SBL)$/.test(p)
+            ) { i++; continue; }
             const surface = /[\u0370-\u03FF\u1F00-\u1FFF]/.test(p) ? p : robinsonAsciiToUnicodeGreek(p);
             let strongs = '';
             let morphRaw = '';
@@ -2656,24 +2662,113 @@
         return tokens;
     }
 
+    function parseCsvLineRfc4180(line) {
+        const cols = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (inQuotes) {
+                if (ch === '"') {
+                    if (i + 1 < line.length && line[i + 1] === '"') {
+                        cur += '"';
+                        i++;
+                    } else {
+                        inQuotes = false;
+                    }
+                } else {
+                    cur += ch;
+                }
+            } else if (ch === '"') {
+                inQuotes = true;
+            } else if (ch === ',') {
+                cols.push(cur);
+                cur = '';
+            } else {
+                cur += ch;
+            }
+        }
+        cols.push(cur);
+        return cols;
+    }
+
     function parseByzCsvToVerseMap(csvText, isParsedFormat) {
         const out = {};
-        const lines = String(csvText || '').split(/\r?\n/);
+        const cleaned = String(csvText || '').replace(/^\uFEFF/, '');
+        const lines = cleaned.split(/\r?\n/);
+        let chIdx = -1;
+        let vsIdx = -1;
+        let txtIdx = -1;
+        let strongIdx = -1;
+        let morphIdx = -1;
+        let tokenRowMode = false;
+
         for (let i = 0; i < lines.length; i++) {
             const ln = lines[i].trim();
-            if (!ln || /^chapter,/i.test(ln)) continue;
-            // Format: chapter,verse,"text..." or chapter,verse,text...
-            const m = ln.match(/^(\d+),(\d+),"?(.*?)"?$/);
-            if (!m) continue;
-            const ch = parseInt(m[1], 10);
-            const vs = parseInt(m[2], 10);
-            const body = m[3].replace(/""/g, '"').trim();
+            if (!ln) continue;
+            const cols = parseCsvLineRfc4180(ln);
+            if (!cols.length) continue;
+
+            // Detect header row once
+            const firstTrim = cols[0].trim();
+            if (i === 0 && !/^\d+$/.test(firstTrim) && cols.some((c) => /^(?:chapter|verse|book|text|word|strong)/i.test(c.trim()))) {
+                cols.forEach((rawH, idx) => {
+                    const h = rawH.trim().toLowerCase();
+                    if (chIdx < 0 && /^ch/.test(h)) chIdx = idx;
+                    else if (vsIdx < 0 && /^v(?:e|s)/.test(h)) vsIdx = idx;
+                    else if (strongIdx < 0 && /strong/.test(h)) strongIdx = idx;
+                    else if (morphIdx < 0 && /morph|pars/.test(h)) morphIdx = idx;
+                    else if (txtIdx < 0 && /^(?:text|greek|word|surface|reading|body|verse_text)$/.test(h)) txtIdx = idx;
+                });
+                if (strongIdx >= 0 || morphIdx >= 0) tokenRowMode = true;
+                continue;
+            }
+
+            // Infer indices dynamically if file had no header row
+            let cI = chIdx;
+            let vI = vsIdx;
+            let tI = txtIdx;
+            if (cI < 0 || vI < 0 || tI < 0) {
+                if (cols.length >= 3 && /^\d+$/.test(cols[0].trim()) && /^\d+$/.test(cols[1].trim())) {
+                    cI = 0; vI = 1; tI = 2;
+                } else if (cols.length >= 4 && /^\d+$/.test(cols[1].trim()) && /^\d+$/.test(cols[2].trim())) {
+                    cI = 1; vI = 2; tI = 3;
+                } else {
+                    continue;
+                }
+            }
+
+            const ch = parseInt((cols[cI] || '').trim(), 10);
+            const vs = parseInt((cols[vI] || '').trim(), 10);
+            if (!ch || !vs) continue;
             const key = `${ch}_${vs}`;
+
+            if (tokenRowMode) {
+                const rawW = (cols[tI] || '').trim();
+                if (!rawW) continue;
+                const surf = /[\u0370-\u03FF\u1F00-\u1FFF]/.test(rawW) ? rawW : robinsonAsciiToUnicodeGreek(rawW);
+                if (!/[\u0370-\u03FF\u1F00-\u1FFF]/.test(surf)) continue;
+                const rawS = strongIdx >= 0 ? (cols[strongIdx] || '').trim() : '';
+                const sNum = rawS.replace(/[^0-9]/g, '');
+                const rawM = morphIdx >= 0 ? (cols[morphIdx] || '').trim().replace(/[{}]/g, '') : '';
+                if (!out[key]) out[key] = [];
+                out[key].push(normalizeGreekToken({
+                    surface: surf,
+                    strongs: sNum ? ('G' + sNum) : '',
+                    morph: parseRobinsonToFeatures(rawM),
+                    morphRaw: rawM
+                }));
+                continue;
+            }
+
+            const body = (cols.length > tI + 1 ? cols.slice(tI).join(',') : (cols[tI] || '')).trim();
+            if (!body) continue;
             if (isParsedFormat) {
-                out[key] = parseRobinsonStrongsLine(body);
+                const toks = parseRobinsonStrongsLine(body);
+                if (toks.length) out[key] = toks;
             } else {
                 const words = body.replace(/[⸀⸁⸂⸃⸄⸅⟦⟧\[\]]/g, '').split(/\s+/).filter((w) => /[\u0370-\u03FF\u1F00-\u1FFF]/.test(w));
-                out[key] = words.map((w) => normalizeGreekToken({ surface: w }));
+                if (words.length) out[key] = words.map((w) => normalizeGreekToken({ surface: w }));
             }
         }
         return out;
@@ -2813,19 +2908,110 @@
     }
 
     async function loadRp2018BookParsed(bookNum, chapter) {
-        // Legacy byztxt/byzantine-majority-text CSV paths (editions/rp2018-2023/csv/... & csv-unicode/...)
-        // were retired in Nov 2026 (404/403). Serve cached bolls.life BYZ cleanly without 404/403 spam
-        // until the updated data/ tree paths are confirmed and wired in.
-        const bollsKey = `gk_rp_byz_v2_${bookNum}_${chapter}`;
-        const cached = await greekIdbGet(bollsKey);
+        const bf = NT_BOOK_FILES[bookNum];
+        if (!bf) return null;
+        const usfmCode = DOCK_USFM_BY_NUM[bookNum] || bf.byz;
+        const cacheKey = `gk_rp2018_v3_${bookNum}`;
+        const cached = await greekIdbGet(cacheKey);
         if (cached) {
-            setGreekSourceMeta('RP2018', bookNum, chapter, { label: 'bolls.life BYZ', fallback: true, title: 'Byzantine Majority Text via bolls.life BYZ (pending updated byztxt data/ CSV paths)' });
+            setGreekSourceMeta('RP2018', bookNum, 0, { label: 'RP2018–23 CSV', fallback: false, title: `byztxt/byzantine-majority-text editions/rp2018-2023/csv/ (${bookNum === 65 ? 'JUD' : usfmCode}.csv)` });
             return cached;
+        }
+
+        // Fetch directly from GitHub Raw first (avoids jsDelivr 403 quirks on byztxt); only try jsDelivr on network/5xx/429
+        const fetchByzTextSmart = async (relPath) => {
+            const rawUrl = `https://raw.githubusercontent.com/byztxt/byzantine-majority-text/master/${relPath}`;
+            const cdnUrl = `https://cdn.jsdelivr.net/gh/byztxt/byzantine-majority-text@master/${relPath}`;
+            try {
+                const res = await fetch(rawUrl);
+                if (res.ok) return { text: await res.text(), status: res.status };
+                if (res.status === 404) return { text: null, status: 404 };
+            } catch (e) {}
+            try {
+                const res2 = await fetch(cdnUrl);
+                if (res2.ok) return { text: await res2.text(), status: res2.status };
+                return { text: null, status: res2.status };
+            } catch (e) {
+                return { text: null, status: 0 };
+            }
+        };
+
+        const failKey = `RP_REPO_${bookNum}`;
+        if (!greekFailedLookups.has(failKey)) {
+            // Verified for Jude (book 65): editions/rp2018-2023/csv/.../JUD.csv (3-letter USFM code).
+            // For any book where USFM differs from bf.byz, auto-detect and remember the winning style.
+            let codeCandidates;
+            if (bookNum === 65) {
+                codeCandidates = ['JUD'];
+            } else if (usfmCode === bf.byz) {
+                codeCandidates = [usfmCode];
+            } else {
+                const savedStyle = localStorage.getItem('lexflow_rp_code_style_v1') || 'usfm';
+                codeCandidates = savedStyle === 'byz' ? [bf.byz, usfmCode] : [usfmCode, bf.byz];
+            }
+
+            let winningCode = '';
+            let accTxt = null;
+            for (let ci = 0; ci < codeCandidates.length; ci++) {
+                const code = codeCandidates[ci];
+                const rAcc = await fetchByzTextSmart(`editions/rp2018-2023/csv/accented/no-variants/${code}.csv`);
+                if (rAcc.text) {
+                    accTxt = rAcc.text;
+                    winningCode = code;
+                    if (bookNum !== 65 && usfmCode !== bf.byz) {
+                        try { localStorage.setItem('lexflow_rp_code_style_v1', code === bf.byz ? 'byz' : 'usfm'); } catch (e) {}
+                    }
+                    break;
+                }
+            }
+
+            let parsedTxt = null;
+            if (winningCode) {
+                const rParsed = await fetchByzTextSmart(`editions/rp2018-2023/csv/strongs/with-parsing/${winningCode}.csv`);
+                if (rParsed.text) parsedTxt = rParsed.text;
+            } else {
+                for (let ci = 0; ci < codeCandidates.length; ci++) {
+                    const code = codeCandidates[ci];
+                    const rParsed = await fetchByzTextSmart(`editions/rp2018-2023/csv/strongs/with-parsing/${code}.csv`);
+                    if (rParsed.text) {
+                        parsedTxt = rParsed.text;
+                        winningCode = code;
+                        break;
+                    }
+                }
+            }
+
+            const accMap = accTxt ? parseByzCsvToVerseMap(accTxt, false) : null;
+            const parsedMap = parsedTxt ? parseByzCsvToVerseMap(parsedTxt, true) : null;
+            const hasAcc = Boolean(accMap && Object.keys(accMap).length);
+            const hasParsed = Boolean(parsedMap && Object.keys(parsedMap).length);
+            const merged = hasAcc && hasParsed
+                ? mergeAccentedSurfacesWithParsed(accMap, parsedMap)
+                : (hasParsed ? parsedMap : (hasAcc ? accMap : null));
+
+            if (merged && Object.keys(merged).length) {
+                await greekIdbSet(cacheKey, merged);
+                const label = (hasAcc && hasParsed) ? 'RP2018–23 CSV' : (hasAcc ? 'RP2018–23 text' : 'RP2018–23 parsed');
+                const detail = (hasAcc && hasParsed)
+                    ? `editions/rp2018-2023/csv/accented/no-variants/${winningCode}.csv + strongs/with-parsing/${winningCode}.csv`
+                    : (hasAcc ? `editions/rp2018-2023/csv/accented/no-variants/${winningCode}.csv` : `editions/rp2018-2023/csv/strongs/with-parsing/${winningCode}.csv`);
+                setGreekSourceMeta('RP2018', bookNum, 0, { label, fallback: false, title: `byztxt/byzantine-majority-text ${detail}` });
+                return merged;
+            }
+            greekFailedLookups.add(failKey);
+        }
+
+        // Fallback: Bolls.life BYZ (cached per chapter)
+        const bollsKey = `gk_rp_byz_v2_${bookNum}_${chapter}`;
+        const bollsCached = await greekIdbGet(bollsKey);
+        if (bollsCached) {
+            setGreekSourceMeta('RP2018', bookNum, chapter, { label: 'bolls.life BYZ', fallback: true, title: 'Fallback Byzantine Majority Text via bolls.life BYZ' });
+            return bollsCached;
         }
         const chapMap = await fetchBollsGreekChapter('BYZ', bookNum, chapter);
         if (chapMap && Object.keys(chapMap).length) {
             await greekIdbSet(bollsKey, chapMap);
-            setGreekSourceMeta('RP2018', bookNum, chapter, { label: 'bolls.life BYZ', fallback: true, title: 'Byzantine Majority Text via bolls.life BYZ (pending updated byztxt data/ CSV paths)' });
+            setGreekSourceMeta('RP2018', bookNum, chapter, { label: 'bolls.life BYZ', fallback: true, title: 'Fallback Byzantine Majority Text via bolls.life BYZ' });
         }
         return chapMap;
     }
