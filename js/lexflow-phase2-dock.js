@@ -1,4 +1,4 @@
-/* === LEXFLOW PHASE 2 MODULE (v7): STUDY DOCK + GREEK CRITICAL EDITIONS MORPHOLOGICAL DIFF COMPARE === */
+/* === LEXFLOW PHASE 2 MODULE (v8): STUDY DOCK + GREEK CRITICAL EDITIONS (N1904 SORT, VERIFIED REPOS, STICKY BASE) === */
 (function () {
     if (window.__lfPhase2DockLoaded) return;
     window.__lfPhase2DockLoaded = true;
@@ -123,6 +123,7 @@
             return new Set(defaults);
         })(),
         highlightDivergence: true,
+        pinGreekBase: localStorage.getItem('lexflow_dock_greek_pin_base_v1') !== 'false',
         poppedOutTarget: null,         // 'greek' | 'hebrew' | 'lsj' | 'master' | 'clause' | null
         suppressObservers: false,
         autoClosedParallel: false
@@ -517,6 +518,71 @@
         /* Base edition subtle locus indicator when other editions diverge at this word */
         .lf-gk-base-locus {
             border-bottom: 1.5px dotted rgba(124, 58, 237, 0.55);
+        }
+
+        /* Sticky / Floating Base Edition Card in Greek MSS Compare */
+        #lfStudyDock #lfCompareContent.lf-gk-sticky-mode {
+            padding-top: 0 !important;
+        }
+        #lfStudyDock #lfCompareContent > .lf-gk-sticky-base-wrap {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            zoom: 1 !important;
+            margin: 0 -0.875rem 0.625rem -0.875rem !important;
+            padding: 0.65rem 0.875rem 0.5rem;
+            background: #ffffff;
+            border-bottom: 1px solid rgba(139, 92, 246, 0.25);
+            box-shadow: 0 6px 14px -10px rgba(15, 23, 42, 0.30);
+        }
+        html.dark #lfStudyDock #lfCompareContent > .lf-gk-sticky-base-wrap {
+            background: #18181b;
+            border-bottom-color: rgba(139, 92, 246, 0.42);
+            box-shadow: 0 8px 16px -10px rgba(0, 0, 0, 0.72);
+        }
+        #lfStudyDock #lfCompareContent > .lf-gk-sticky-base-wrap.lf-gk-unpinned {
+            position: static;
+            box-shadow: none;
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+        .lf-gk-sticky-base-card {
+            background: #f5f3ff;
+            max-height: 36vh;
+            overflow-y: auto;
+        }
+        html.dark .lf-gk-sticky-base-card {
+            background: #22183b;
+        }
+        .lf-gk-sticky-base-card > .lf-gk-base-tok-flow {
+            zoom: var(--lf-dock-zoom, 1);
+        }
+        .lf-gk-src-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 1px 6px;
+            border-radius: 999px;
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            border: 1px solid rgba(148, 163, 184, 0.38);
+            color: #475569;
+            background: rgba(241, 245, 249, 0.85);
+        }
+        html.dark .lf-gk-src-badge {
+            color: #cbd5e1;
+            background: rgba(39, 39, 42, 0.85);
+            border-color: rgba(82, 82, 91, 0.65);
+        }
+        .lf-gk-src-badge.fallback {
+            color: #92400e;
+            background: rgba(254, 243, 199, 0.9);
+            border-color: rgba(217, 119, 6, 0.45);
+        }
+        html.dark .lf-gk-src-badge.fallback {
+            color: #fcd34d;
+            background: rgba(120, 53, 15, 0.38);
+            border-color: rgba(245, 158, 11, 0.45);
         }
 
         /* Floating Hover / Tap Diff Popover */
@@ -1912,7 +1978,34 @@
 
     const GREEK_DB_NAME = 'LexFlowGreekMssCompareV1';
     const greekMemCache = new Map();
+    const greekSourceMetaMap = new Map();
+    const greekFailedLookups = new Set();
     let strongsByNormLemma = null;
+
+    function setGreekSourceMeta(edId, bookNum, chapter, meta) {
+        if (!meta) return;
+        greekSourceMetaMap.set(`${edId}_${bookNum}_${chapter}`, meta);
+        greekSourceMetaMap.set(`${edId}_${bookNum}`, meta);
+    }
+
+    function getGreekSourceMeta(edId, bookNum, chapter) {
+        return greekSourceMetaMap.get(`${edId}_${bookNum}_${chapter}`) || greekSourceMetaMap.get(`${edId}_${bookNum}`) || null;
+    }
+
+    function verseMapHasGreekDiacritics(verseMap) {
+        if (!verseMap || typeof verseMap !== 'object') return false;
+        const keys = Object.keys(verseMap);
+        let checked = 0;
+        for (let i = 0; i < keys.length && checked < 5; i++) {
+            const toks = verseMap[keys[i]];
+            if (!Array.isArray(toks) || !toks.length) continue;
+            checked++;
+            const sample = toks.slice(0, 12).map((t) => (t && t.surface) || '').join(' ');
+            const nfd = sample.normalize('NFD');
+            if (/[\u0301\u0300\u0342\u0313\u0314]/.test(nfd)) return true;
+        }
+        return false;
+    }
 
     function openGreekCompareDb() {
         return new Promise((resolve, reject) => {
@@ -2178,7 +2271,10 @@
         if (!bf) return null;
         const cacheKey = `gk_sblgnt_v1_${bookNum}`;
         const cached = await greekIdbGet(cacheKey);
-        if (cached) return cached;
+        if (cached) {
+            setGreekSourceMeta('SBLGNT', bookNum, 0, { label: 'MorphGNT SBLGNT', fallback: false, title: 'morphgnt/sblgnt (parsed Unicode)' });
+            return cached;
+        }
 
         const file = `${bf.mNum}-${bf.mAb}-morphgnt.txt`;
         const urls = [
@@ -2212,6 +2308,7 @@
                 }
                 if (Object.keys(out).length) {
                     await greekIdbSet(cacheKey, out);
+                    setGreekSourceMeta('SBLGNT', bookNum, 0, { label: 'MorphGNT SBLGNT', fallback: false, title: 'morphgnt/sblgnt (parsed Unicode)' });
                     return out;
                 }
             } catch (e) {}
@@ -2224,6 +2321,7 @@
             try {
                 const rawToks = await window.getSrgntTokensForSingleVerse(bookNum, chapter, verse);
                 if (Array.isArray(rawToks) && rawToks.length) {
+                    setGreekSourceMeta('SRGNT', bookNum, chapter, { label: 'CNTR SRGNT', fallback: false, title: 'Local SRGNT workspace tokens' });
                     return rawToks.filter((t) => t && t.surface).map((t) => {
                         let m = { pos: '', person: '', tense: '', voice: '', mood: '', case: '', number: '', gender: '' };
                         if (t.morph && String(t.morph).includes(':')) {
@@ -2263,9 +2361,12 @@
     async function loadNestle1904BookParsed(bookNum) {
         const bf = NT_BOOK_FILES[bookNum];
         if (!bf) return null;
-        const cacheKey = `gk_n1904_v1_${bookNum}`;
+        const cacheKey = `gk_n1904_v2_${bookNum}`;
         const cached = await greekIdbGet(cacheKey);
-        if (cached) return cached;
+        if (cached) {
+            setGreekSourceMeta('N1904', bookNum, 0, { label: 'MACULA N1904', fallback: false, title: 'Clear-Bible/macula-greek Nestle1904 lowfat XML (sorted by ref !wordPos)' });
+            return cached;
+        }
 
         const urls = [
             `https://cdn.jsdelivr.net/gh/Clear-Bible/macula-greek@main/Nestle1904/lowfat/${bf.mac}.xml`,
@@ -2299,14 +2400,16 @@
 
                 const out = {};
                 const wEls = doc.querySelectorAll('w');
+                let seq = 0;
                 wEls.forEach((wEl) => {
                     const ref = wEl.getAttribute('ref') || '';
-                    const rm = ref.match(/\s+(\d+):(\d+)!/);
+                    const rm = ref.match(/\s+(\d+):(\d+)!(\d+)?/);
                     if (!rm) return;
                     const ch = parseInt(rm[1], 10);
                     const vs = parseInt(rm[2], 10);
                     const key = `${ch}_${vs}`;
                     if (!out[key]) out[key] = [];
+                    const wordPos = rm[3] ? parseInt(rm[3], 10) : (out[key].length + 1);
 
                     const morphAttr = wEl.getAttribute('morph') || '';
                     let m = {
@@ -2321,17 +2424,26 @@
                     };
                     if (!m.pos && morphAttr) m = parseRobinsonToFeatures(morphAttr);
 
-                    out[key].push(normalizeGreekToken({
+                    const tok = normalizeGreekToken({
                         surface: (wEl.textContent || '').trim(),
                         lemma: wEl.getAttribute('lemma') || '',
                         strongs: wEl.getAttribute('strong') || '',
                         morph: m,
                         morphRaw: morphAttr
-                    }));
+                    });
+                    tok._pos = wordPos;
+                    tok._seq = ++seq;
+                    out[key].push(tok);
+                });
+
+                Object.keys(out).forEach((k) => {
+                    out[k].sort((a, b) => (a._pos - b._pos) || (a._seq - b._seq));
+                    out[k].forEach((t) => { delete t._pos; delete t._seq; });
                 });
 
                 if (Object.keys(out).length) {
                     await greekIdbSet(cacheKey, out);
+                    setGreekSourceMeta('N1904', bookNum, 0, { label: 'MACULA N1904', fallback: false, title: 'Clear-Bible/macula-greek Nestle1904 lowfat XML (sorted by ref !wordPos)' });
                     return out;
                 }
             } catch (e) {}
@@ -2342,50 +2454,48 @@
     async function loadTischendorfBookParsed(bookNum, chapter) {
         const bf = NT_BOOK_FILES[bookNum];
         if (!bf) return null;
-        const cacheKey = `gk_tisch_v1_${bookNum}`;
+        const cacheKey = `gk_tisch_v2_${bookNum}`;
         const cached = await greekIdbGet(cacheKey);
-        if (cached) return cached;
-
-        // 1. Try morphgnt/tischendorf-data word-per-line (has accented Unicode, Robinson morph, Strong's & lemma!)
-        const wplCandidates = [
-            `https://cdn.jsdelivr.net/gh/morphgnt/tischendorf-data@master/word-per-line/2.8/${bf.tisch}.txt`,
-            `https://raw.githubusercontent.com/morphgnt/tischendorf-data/master/word-per-line/2.8/${bf.tisch}.txt`,
-            `https://cdn.jsdelivr.net/gh/morphgnt/tischendorf-data@master/word-per-line/${bf.tisch}.txt`,
-            `https://raw.githubusercontent.com/morphgnt/tischendorf-data/master/word-per-line/${bf.tisch}.txt`
-        ];
-        for (let i = 0; i < wplCandidates.length; i++) {
-            try {
-                const res = await fetch(wplCandidates[i]);
-                if (!res.ok) continue;
-                const txt = await res.text();
-                const out = parseTischendorfWplText(txt);
-                if (out && Object.keys(out).length) {
-                    await greekIdbSet(cacheKey, out);
-                    return out;
-                }
-            } catch (e) {}
+        if (cached) {
+            setGreekSourceMeta('TISCH', bookNum, 0, { label: 'Tisch 2.8 Unicode', fallback: false, title: `morphgnt/tischendorf-data word-per-line/2.8/Unicode/${bf.tisch}.txt` });
+            return cached;
         }
 
-        // 2. Try OSIS-XML/2.8
-        const osisCandidates = [
-            `https://cdn.jsdelivr.net/gh/morphgnt/tischendorf-data@master/OSIS-XML/2.8/${bf.osis}.xml`,
-            `https://raw.githubusercontent.com/morphgnt/tischendorf-data/master/OSIS-XML/2.8/${bf.osis}.xml`
-        ];
-        for (let i = 0; i < osisCandidates.length; i++) {
-            try {
-                const res = await fetch(osisCandidates[i]);
-                if (!res.ok) continue;
-                const xmlStr = await res.text();
-                const out = parseOsisGreekBookXml(xmlStr);
-                if (out && Object.keys(out).length) {
-                    await greekIdbSet(cacheKey, out);
-                    return out;
-                }
-            } catch (e) {}
+        // 1. Verified path in morphgnt/tischendorf-data: word-per-line/2.8/Unicode/<BOOK>.txt
+        const failKey = `TISCH_REPO_${bookNum}`;
+        if (!greekFailedLookups.has(failKey)) {
+            const wplCandidates = [
+                `https://cdn.jsdelivr.net/gh/morphgnt/tischendorf-data@master/word-per-line/2.8/Unicode/${bf.tisch}.txt`,
+                `https://raw.githubusercontent.com/morphgnt/tischendorf-data/master/word-per-line/2.8/Unicode/${bf.tisch}.txt`
+            ];
+            for (let i = 0; i < wplCandidates.length; i++) {
+                try {
+                    const res = await fetch(wplCandidates[i]);
+                    if (!res.ok) continue;
+                    const txt = await res.text();
+                    const out = parseTischendorfWplText(txt);
+                    if (out && Object.keys(out).length) {
+                        await greekIdbSet(cacheKey, out);
+                        setGreekSourceMeta('TISCH', bookNum, 0, { label: 'Tisch 2.8 Unicode', fallback: false, title: `morphgnt/tischendorf-data word-per-line/2.8/Unicode/${bf.tisch}.txt` });
+                        return out;
+                    }
+                } catch (e) {}
+            }
+            greekFailedLookups.add(failKey);
         }
 
-        // 3. Fallback: Bolls.life TISCH chapter (accented Unicode, enriched cross-edition)
+        // 2. Fallback: Bolls.life TISCH chapter (cached per chapter, enriched cross-edition)
+        const bollsKey = `gk_tisch_bolls_v2_${bookNum}_${chapter}`;
+        const bollsCached = await greekIdbGet(bollsKey);
+        if (bollsCached) {
+            setGreekSourceMeta('TISCH', bookNum, chapter, { label: 'bolls.life TISCH', fallback: true, title: 'Fallback plain text from bolls.life (morphgnt file unavailable)' });
+            return bollsCached;
+        }
         const chapMap = await fetchBollsGreekChapter('TISCH', bookNum, chapter);
+        if (chapMap && Object.keys(chapMap).length) {
+            await greekIdbSet(bollsKey, chapMap);
+            setGreekSourceMeta('TISCH', bookNum, chapter, { label: 'bolls.life TISCH', fallback: true, title: 'Fallback plain text from bolls.life (morphgnt file unavailable)' });
+        }
         return chapMap;
     }
 
@@ -2395,7 +2505,8 @@
         for (let i = 0; i < lines.length; i++) {
             const ln = lines[i].trim();
             if (!ln) continue;
-            // Format: "MT 1:1.1 βίβλος βίβλος βίβλος N-NSF 976 βίβλος" (or similar whitespace-delimited columns)
+            if (ln.startsWith('#') || ln.startsWith('//')) continue;
+            // Format: "MT 1:1.1 βίβλος βίβλος βίβλος N-NSF 976 βίβλος" or "JUDE 1:4.1 παρεισέδυσαν ..."
             const m = ln.match(/^[1-3]?[A-Za-z]+\s+(\d+):(\d+)(?:\.\d+)?\s+(.+)$/);
             if (!m) continue;
             const ch = parseInt(m[1], 10);
@@ -2403,19 +2514,25 @@
             const rest = m[3].trim().split(/\s+/);
             if (!rest.length) continue;
 
-            const surface = rest[0];
+            // Prefer first column containing Greek characters as surface (handles punctuation/index prefixes)
+            let surfIdx = 0;
+            if (!/[\u0370-\u03FF\u1F00-\u1FFF]/.test(rest[0])) {
+                const gi = rest.findIndex((c) => /[\u0370-\u03FF\u1F00-\u1FFF]/.test(c));
+                if (gi >= 0) surfIdx = gi;
+            }
+            const surface = rest[surfIdx];
             // Find Robinson morph token (uppercase ASCII like N-NSF, V-AAI-3S, CONJ, T-GSM)
             let morphRaw = '';
             let strongs = '';
             let lemma = '';
-            for (let k = 1; k < rest.length; k++) {
+            for (let k = surfIdx + 1; k < rest.length; k++) {
                 const col = rest[k];
-                if (!morphRaw && /^[A-Z]{1,4}(?:-[A-Z0-9]+)*$/.test(col) && !/^\d+$/.test(col)) {
-                    morphRaw = col;
-                } else if (!strongs && /^\d{1,4}$/.test(col)) {
-                    strongs = 'G' + col;
-                } else if (morphRaw && /[\u0370-\u03FF\u1F00-\u1FFF]/.test(col)) {
-                    lemma = col;
+                if (!morphRaw && /^\{?[A-Z]{1,4}(?:-[A-Z0-9]+)*\}?$/.test(col) && !/^\d+$/.test(col)) {
+                    morphRaw = col.replace(/[{}]/g, '');
+                } else if (!strongs && /^G?\d{1,4}$/i.test(col)) {
+                    strongs = 'G' + col.replace(/^G/i, '');
+                } else if (/[\u0370-\u03FF\u1F00-\u1FFF]/.test(col) && col !== surface && k > surfIdx + 1) {
+                    lemma = col.replace(/[.,;··:!?'"“”‘’()\[\]]/g, '');
                 }
             }
             const key = `${ch}_${vs}`;
@@ -2507,16 +2624,16 @@
         let i = 0;
         while (i < parts.length) {
             const p = parts[i];
-            // Skip stray pure numbers or punctuation
-            if (/^\d+$/.test(p) || /^\{.*\}$/.test(p)) { i++; continue; }
+            // Skip stray Strong's numbers, {tags}, verse refs or punctuation tokens
+            if (/^\{?G?\d+\}?$/i.test(p) || /^\{.*\}$/.test(p) || /^\d+:\d+$/.test(p)) { i++; continue; }
             const surface = /[\u0370-\u03FF\u1F00-\u1FFF]/.test(p) ? p : robinsonAsciiToUnicodeGreek(p);
             let strongs = '';
             let morphRaw = '';
             let j = i + 1;
             while (j < parts.length) {
                 const nxt = parts[j];
-                if (/^\d{1,4}$/.test(nxt)) {
-                    if (!strongs) strongs = 'G' + nxt;
+                if (/^\{?G?\d{1,4}\}?$/i.test(nxt)) {
+                    if (!strongs) strongs = 'G' + nxt.replace(/[{}G]/gi, '');
                     j++;
                 } else if (/^\{?[A-Z]{1,4}(?:-[A-Z0-9]+)*\}?$/.test(nxt) && !/^[a-z]/.test(nxt)) {
                     const cleanM = nxt.replace(/[{}]/g, '');
@@ -2594,86 +2711,123 @@
     async function loadWestcottHortBookParsed(bookNum, chapter) {
         const bf = NT_BOOK_FILES[bookNum];
         if (!bf) return null;
-        const cacheKey = `gk_wh_v1_${bookNum}`;
+        const cacheKey = `gk_wh_v2_${bookNum}`;
         const cached = await greekIdbGet(cacheKey);
-        if (cached) return cached;
-
-        // Fetch parsed WH (Strong's + Robinson morphology) from byztxt/greektext-westcott-hort
-        let parsedBook = null;
-        const whUrls = [
-            `https://cdn.jsdelivr.net/gh/byztxt/greektext-westcott-hort@master/parsed/${bf.byz}.WHP`,
-            `https://raw.githubusercontent.com/byztxt/greektext-westcott-hort/master/parsed/${bf.byz}.WHP`,
-            `https://cdn.jsdelivr.net/gh/byztxt/greektext-westcott-hort@master/${bf.byz}.WHP`,
-            `https://raw.githubusercontent.com/byztxt/greektext-westcott-hort/master/${bf.byz}.WHP`
-        ];
-        for (let i = 0; i < whUrls.length; i++) {
-            try {
-                const res = await fetch(whUrls[i]);
-                if (!res.ok) continue;
-                const txt = await res.text();
-                const map = {};
-                const lines = txt.split(/\r?\n/);
-                for (let li = 0; li < lines.length; li++) {
-                    const ln = lines[li].trim();
-                    const vm = ln.match(/^(\d+):(\d+)\s+(.+)$/);
-                    if (!vm) continue;
-                    map[`${parseInt(vm[1], 10)}_${parseInt(vm[2], 10)}`] = parseRobinsonStrongsLine(vm[3]);
-                }
-                if (Object.keys(map).length) { parsedBook = map; break; }
-            } catch (e) {}
+        if (cached) {
+            if (verseMapHasGreekDiacritics(cached)) {
+                setGreekSourceMeta('WH', bookNum, 0, { label: 'W&H .UWH', fallback: false, title: `byztxt/greektext-westcott-hort parsed/${bf.byz}.UWH` });
+                return cached;
+            }
+            const mergedChapKey = `gk_wh_v2_acc_${bookNum}_${chapter}`;
+            const mergedCached = await greekIdbGet(mergedChapKey);
+            if (mergedCached) {
+                setGreekSourceMeta('WH', bookNum, chapter, { label: 'W&H .UWH + WHNU', fallback: false, title: `Parsed from parsed/${bf.byz}.UWH with polytonic accents from bolls.life WHNU` });
+                return mergedCached;
+            }
+            const chapSlice = {};
+            const chPrefix = `${chapter}_`;
+            Object.keys(cached).forEach((k) => { if (k.startsWith(chPrefix)) chapSlice[k] = cached[k]; });
+            const accentedChap = await fetchBollsGreekChapter('WHNU', bookNum, chapter);
+            const mergedChap = accentedChap ? mergeAccentedSurfacesWithParsed(accentedChap, chapSlice) : chapSlice;
+            if (mergedChap && Object.keys(mergedChap).length) {
+                await greekIdbSet(mergedChapKey, mergedChap);
+                setGreekSourceMeta('WH', bookNum, chapter, { label: accentedChap ? 'W&H .UWH + WHNU' : 'W&H .UWH', fallback: false, title: `byztxt/greektext-westcott-hort parsed/${bf.byz}.UWH` });
+            }
+            return mergedChap;
         }
 
-        // Also fetch accented WHNU chapter from bolls.life so Westcott-Hort displays crisp polytonic accents!
-        const accentedChap = await fetchBollsGreekChapter('WHNU', bookNum, chapter);
+        // 1. Verified paths in byztxt/greektext-westcott-hort: parsed/<BOOK>.UWH (with textonly/<BOOK>.WH backup)
+        let parsedBook = null;
+        let usedSourceLabel = '';
+        let usedSourceTitle = '';
+        const failKey = `WH_REPO_${bookNum}`;
+        if (!greekFailedLookups.has(failKey)) {
+            const whUrls = [
+                { url: `https://cdn.jsdelivr.net/gh/byztxt/greektext-westcott-hort@master/parsed/${bf.byz}.UWH`, isParsed: true, lbl: 'W&H .UWH', ttl: `byztxt/greektext-westcott-hort parsed/${bf.byz}.UWH` },
+                { url: `https://raw.githubusercontent.com/byztxt/greektext-westcott-hort/master/parsed/${bf.byz}.UWH`, isParsed: true, lbl: 'W&H .UWH', ttl: `byztxt/greektext-westcott-hort parsed/${bf.byz}.UWH` },
+                { url: `https://cdn.jsdelivr.net/gh/byztxt/greektext-westcott-hort@master/textonly/${bf.byz}.WH`, isParsed: false, lbl: 'W&H .WH', ttl: `byztxt/greektext-westcott-hort textonly/${bf.byz}.WH` },
+                { url: `https://raw.githubusercontent.com/byztxt/greektext-westcott-hort/master/textonly/${bf.byz}.WH`, isParsed: false, lbl: 'W&H .WH', ttl: `byztxt/greektext-westcott-hort textonly/${bf.byz}.WH` }
+            ];
+            for (let i = 0; i < whUrls.length; i++) {
+                try {
+                    const spec = whUrls[i];
+                    const res = await fetch(spec.url);
+                    if (!res.ok) continue;
+                    const txt = await res.text();
+                    const map = {};
+                    const lines = txt.split(/\r?\n/);
+                    for (let li = 0; li < lines.length; li++) {
+                        const ln = lines[li].trim();
+                        if (!ln || ln.startsWith('#')) continue;
+                        const vm = ln.match(/^(?:[1-3]?[A-Za-z]+\s+)?(\d+):(\d+)\s+(.+)$/);
+                        if (!vm) continue;
+                        const vKey = `${parseInt(vm[1], 10)}_${parseInt(vm[2], 10)}`;
+                        const toks = spec.isParsed
+                            ? parseRobinsonStrongsLine(vm[3])
+                            : vm[3].replace(/[⸀⸁⸂⸃⸄⸅⟦⟧\[\]]/g, '').split(/\s+/).map((w) => /[\u0370-\u03FF\u1F00-\u1FFF]/.test(w) ? w : robinsonAsciiToUnicodeGreek(w)).filter((w) => /[\u0370-\u03FF\u1F00-\u1FFF]/.test(w)).map((w) => normalizeGreekToken({ surface: w }));
+                        if (toks.length) map[vKey] = toks;
+                    }
+                    if (Object.keys(map).length) {
+                        parsedBook = map;
+                        usedSourceLabel = spec.lbl;
+                        usedSourceTitle = spec.ttl;
+                        break;
+                    }
+                } catch (e) {}
+            }
+            if (!parsedBook) greekFailedLookups.add(failKey);
+        }
+
         if (parsedBook) {
             await greekIdbSet(cacheKey, parsedBook);
-            return accentedChap ? mergeAccentedSurfacesWithParsed(accentedChap, parsedBook) : parsedBook;
+            if (verseMapHasGreekDiacritics(parsedBook)) {
+                setGreekSourceMeta('WH', bookNum, 0, { label: usedSourceLabel, fallback: false, title: usedSourceTitle });
+                return parsedBook;
+            }
+            const chapSlice = {};
+            const chPrefix = `${chapter}_`;
+            Object.keys(parsedBook).forEach((k) => { if (k.startsWith(chPrefix)) chapSlice[k] = parsedBook[k]; });
+            const accentedChap = await fetchBollsGreekChapter('WHNU', bookNum, chapter);
+            const mergedChap = accentedChap ? mergeAccentedSurfacesWithParsed(accentedChap, chapSlice) : chapSlice;
+            const mergedChapKey = `gk_wh_v2_acc_${bookNum}_${chapter}`;
+            if (mergedChap && Object.keys(mergedChap).length) {
+                await greekIdbSet(mergedChapKey, mergedChap);
+                setGreekSourceMeta('WH', bookNum, chapter, { label: accentedChap ? `${usedSourceLabel} + WHNU` : usedSourceLabel, fallback: false, title: usedSourceTitle });
+            }
+            return mergedChap;
+        }
+
+        // 2. Fallback: Bolls.life WHNU chapter (cached)
+        const bollsKey = `gk_wh_bolls_v2_${bookNum}_${chapter}`;
+        const bollsCached = await greekIdbGet(bollsKey);
+        if (bollsCached) {
+            setGreekSourceMeta('WH', bookNum, chapter, { label: 'bolls.life WHNU', fallback: true, title: 'Fallback plain text from bolls.life WHNU' });
+            return bollsCached;
+        }
+        const accentedChap = await fetchBollsGreekChapter('WHNU', bookNum, chapter);
+        if (accentedChap && Object.keys(accentedChap).length) {
+            await greekIdbSet(bollsKey, accentedChap);
+            setGreekSourceMeta('WH', bookNum, chapter, { label: 'bolls.life WHNU', fallback: true, title: 'Fallback plain text from bolls.life WHNU' });
         }
         return accentedChap;
     }
 
     async function loadRp2018BookParsed(bookNum, chapter) {
-        const bf = NT_BOOK_FILES[bookNum];
-        if (!bf) return null;
-        const cacheKey = `gk_rp2018_v1_${bookNum}`;
-        const cached = await greekIdbGet(cacheKey);
-        if (cached) return cached;
-
-        const tryFetchText = async (urls) => {
-            for (let i = 0; i < urls.length; i++) {
-                try {
-                    const res = await fetch(urls[i]);
-                    if (res.ok) return await res.text();
-                } catch (e) {}
-            }
-            return null;
-        };
-
-        const [accTxt, parsedTxt] = await Promise.all([
-            tryFetchText([
-                `https://cdn.jsdelivr.net/gh/byztxt/byzantine-majority-text@master/editions/rp2018-2023/csv/accented/no-variants/${bf.byz}.csv`,
-                `https://raw.githubusercontent.com/byztxt/byzantine-majority-text/master/editions/rp2018-2023/csv/accented/no-variants/${bf.byz}.csv`,
-                `https://cdn.jsdelivr.net/gh/byztxt/byzantine-majority-text@master/csv-unicode/ccat/no-variants/${bf.byz}.csv`,
-                `https://raw.githubusercontent.com/byztxt/byzantine-majority-text/master/csv-unicode/ccat/no-variants/${bf.byz}.csv`
-            ]),
-            tryFetchText([
-                `https://cdn.jsdelivr.net/gh/byztxt/byzantine-majority-text@master/editions/rp2018-2023/csv/strongs/with-parsing/${bf.byz}.csv`,
-                `https://raw.githubusercontent.com/byztxt/byzantine-majority-text/master/editions/rp2018-2023/csv/strongs/with-parsing/${bf.byz}.csv`,
-                `https://cdn.jsdelivr.net/gh/byztxt/byzantine-majority-text@master/csv-unicode/strongs/with-parsing/${bf.byz}.csv`,
-                `https://raw.githubusercontent.com/byztxt/byzantine-majority-text/master/csv-unicode/strongs/with-parsing/${bf.byz}.csv`
-            ])
-        ]);
-
-        const accMap = accTxt ? parseByzCsvToVerseMap(accTxt, false) : null;
-        const parsedMap = parsedTxt ? parseByzCsvToVerseMap(parsedTxt, true) : null;
-        const merged = mergeAccentedSurfacesWithParsed(accMap, parsedMap);
-        if (merged && Object.keys(merged).length) {
-            await greekIdbSet(cacheKey, merged);
-            return merged;
+        // Legacy byztxt/byzantine-majority-text CSV paths (editions/rp2018-2023/csv/... & csv-unicode/...)
+        // were retired in Nov 2026 (404/403). Serve cached bolls.life BYZ cleanly without 404/403 spam
+        // until the updated data/ tree paths are confirmed and wired in.
+        const bollsKey = `gk_rp_byz_v2_${bookNum}_${chapter}`;
+        const cached = await greekIdbGet(bollsKey);
+        if (cached) {
+            setGreekSourceMeta('RP2018', bookNum, chapter, { label: 'bolls.life BYZ', fallback: true, title: 'Byzantine Majority Text via bolls.life BYZ (pending updated byztxt data/ CSV paths)' });
+            return cached;
         }
-
-        // Fallback: Bolls.life BYZ
-        return await fetchBollsGreekChapter('BYZ', bookNum, chapter);
+        const chapMap = await fetchBollsGreekChapter('BYZ', bookNum, chapter);
+        if (chapMap && Object.keys(chapMap).length) {
+            await greekIdbSet(bollsKey, chapMap);
+            setGreekSourceMeta('RP2018', bookNum, chapter, { label: 'bolls.life BYZ', fallback: true, title: 'Byzantine Majority Text via bolls.life BYZ (pending updated byztxt data/ CSV paths)' });
+        }
+        return chapMap;
     }
 
     async function fetchGreekEditionVerseTokens(editionId, bookNum, chapter, verse) {
@@ -3172,6 +3326,7 @@
         renderGreekComparePills();
 
         if (bookNum < 40) {
+            content.classList.remove('lf-gk-sticky-mode');
             content.innerHTML = `
                 <div class="p-4 rounded-xl bg-amber-50 dark:bg-zinc-800 border border-amber-300 dark:border-zinc-700 text-xs text-amber-900 dark:text-amber-200 space-y-2">
                     <div class="font-bold"><i class="fa-solid fa-scroll mr-1.5"></i>Greek Critical Editions Compare is for New Testament Passages</div>
@@ -3200,6 +3355,7 @@
             ...GREEK_EDITIONS.filter((e) => e.id !== baseId && state.enabledGreekEditions.has(e.id))
         ].filter(Boolean);
 
+        content.classList.remove('lf-gk-sticky-mode');
         content.innerHTML = `<div class="p-6 text-center text-xs text-gray-500 dark:text-gray-400"><i class="fa-solid fa-spinner fa-spin mr-1.5 text-violet-500"></i>Loading ${orderedActive.length} Greek critical editions for <strong>${escapeHtml(bookName)} ${chapter}:${verse}</strong>…</div>`;
 
         const resultsArr = await Promise.all(
@@ -3216,6 +3372,7 @@
         const baseEd = orderedActive[0];
         const baseTokens = tokenMap[baseEd.id] || [];
         if (!baseTokens.length) {
+            content.classList.remove('lf-gk-sticky-mode');
             content.innerHTML = `<div class="p-4 rounded-xl bg-amber-50 dark:bg-zinc-800 border border-amber-300 dark:border-zinc-700 text-xs text-amber-900 dark:text-amber-200">Could not load Base Edition (<strong>${escapeHtml(baseEd.short)}</strong>) for ${escapeHtml(bookName)} ${chapter}:${verse}. Try switching the Base Edition dropdown or check your connection.</div>`;
             return;
         }
@@ -3253,7 +3410,17 @@
             return k;
         };
 
-        const cardsHtml = orderedActive.map((ed, cardIdx) => {
+        const pinBase = state.pinGreekBase !== false;
+        content.classList.toggle('lf-gk-sticky-mode', pinBase);
+
+        const renderSourceBadge = (edId) => {
+            const meta = getGreekSourceMeta(edId, bookNum, chapter);
+            if (!meta) return '';
+            return `<span class="lf-gk-src-badge ${meta.fallback ? 'fallback' : ''}" title="${escapeHtml(meta.title || meta.label)}">${escapeHtml(meta.label)}</span>`;
+        };
+
+        let baseCardHtml = '';
+        const otherCardsHtml = orderedActive.map((ed, cardIdx) => {
             const toks = tokenMap[ed.id] || [];
             const isBase = cardIdx === 0;
 
@@ -3274,18 +3441,27 @@
                     const hk = regHover({ token: t, baseToken: t, baseIdx: ti, edIdx: ti, isWordDiff: false, isOrderDiff: false, isMorphDiff: false, morphDeltas: [] }, ed.short, ed.short, t.strongs || t.lemma || t.surface);
                     return `<span class="lf-gk-tok ${hasAnyDiv ? 'lf-gk-base-locus' : ''}" data-gk-pop="${hk}">${escapeHtml(t.surface)}</span>`;
                 }).join(' ');
-                return `
-                    <div class="p-3.5 rounded-xl bg-violet-50/85 dark:bg-violet-950/35 border-2 border-violet-300 dark:border-violet-700 shadow-xs space-y-1.5">
-                        <div class="flex items-center justify-between gap-2 flex-wrap">
-                            <div class="flex items-center gap-1.5">
-                                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-violet-600 text-white">★ ${escapeHtml(ed.short)} (Base)</span>
-                                <span class="text-[10.5px] font-semibold text-violet-700 dark:text-violet-300">${escapeHtml(ed.tradition)}</span>
+                baseCardHtml = `
+                    <div class="lf-gk-sticky-base-wrap ${pinBase ? '' : 'lf-gk-unpinned'}">
+                        <div class="lf-gk-sticky-base-card p-3 rounded-xl border-2 border-violet-300 dark:border-violet-700 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-violet-600 text-white">★ ${escapeHtml(ed.short)} (Base)</span>
+                                    <span class="text-[10.5px] font-semibold text-violet-700 dark:text-violet-300">${escapeHtml(ed.tradition)}</span>
+                                    ${renderSourceBadge(ed.id)}
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-[10.5px] text-gray-500 dark:text-gray-400">${escapeHtml(ed.year)}</span>
+                                    <button type="button" data-gk-pin-base="1" title="${pinBase ? 'Unpin base edition' : 'Keep base edition floating at top'}" class="px-1.5 py-0.5 rounded-md text-[10px] font-bold border border-violet-300 dark:border-violet-700 ${pinBase ? 'bg-violet-600 text-white' : 'bg-white dark:bg-zinc-800 text-violet-700 dark:text-violet-300'} cursor-pointer">
+                                        <i class="fa-solid fa-thumbtack mr-0.5"></i>${pinBase ? 'Pinned' : 'Pin'}
+                                    </button>
+                                </div>
                             </div>
-                            <span class="text-[10.5px] text-gray-500 dark:text-gray-400">${escapeHtml(ed.year)}</span>
+                            <div class="lf-gk-base-tok-flow leading-relaxed text-gray-900 dark:text-gray-100">${spans}</div>
                         </div>
-                        <div class="leading-relaxed text-gray-900 dark:text-gray-100">${spans}</div>
                     </div>
                 `;
+                return '';
             }
 
             const diff = diffByEd[ed.id];
@@ -3323,24 +3499,46 @@
             return `
                 <div class="p-3.5 rounded-xl bg-white/95 dark:bg-zinc-800/90 border border-gray-200 dark:border-zinc-700 shadow-xs space-y-1.5">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-1.5 flex-wrap">
                             <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-indigo-100 dark:bg-indigo-950/80 text-indigo-800 dark:text-indigo-300">${escapeHtml(ed.short)}</span>
                             <span class="text-[10.5px] text-gray-500 dark:text-gray-400">${escapeHtml(ed.tradition)} (${escapeHtml(ed.year)})</span>
+                            ${renderSourceBadge(ed.id)}
                         </div>
                         ${statBadgeHtml}
                     </div>
                     <div class="leading-relaxed text-gray-900 dark:text-gray-100">${outParts.join(' ')}</div>
                 </div>
             `;
-        }).join('');
+        }).filter(Boolean).join('');
 
         const creditsHtml = `
             <div class="pt-2 text-[10.5px] text-gray-500 dark:text-gray-400 border-t border-gray-200/70 dark:border-zinc-800 leading-relaxed">
-                <strong>Open Licenses:</strong> SBLGNT (CC BY 4.0 / MorphGNT CC BY-SA 3.0) &bull; SRGNT (CC BY 4.0) &bull; Nestle 1904 (PD / CC0) &bull; Tischendorf 8th (PD) &bull; Westcott–Hort 1881 (PD) &bull; Robinson–Pierpont RP2018–2023 (PD).
+                <strong>Open Licenses:</strong> SBLGNT (CC BY 4.0 / MorphGNT CC BY-SA 3.0) &bull; SRGNT (CC BY 4.0) &bull; Nestle 1904 (PD / CC0) &bull; Tischendorf 8th (PD) &bull; Westcott–Hort 1881 (PD) &bull; Byzantine Majority / RP (PD).
             </div>
         `;
 
-        content.innerHTML = `${legendHtml}<div class="space-y-2.5">${cardsHtml}</div>${creditsHtml}`;
+        content.innerHTML = `${baseCardHtml}<div class="space-y-2.5">${legendHtml}${otherCardsHtml}</div>${creditsHtml}`;
+
+        const pinBtn = content.querySelector('[data-gk-pin-base]');
+        if (pinBtn) {
+            pinBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const nextPin = !(state.pinGreekBase !== false);
+                state.pinGreekBase = nextPin;
+                try { localStorage.setItem('lexflow_dock_greek_pin_base_v1', nextPin ? 'true' : 'false'); } catch (err) {}
+                content.classList.toggle('lf-gk-sticky-mode', nextPin);
+                const wrap = content.querySelector('.lf-gk-sticky-base-wrap');
+                if (wrap) wrap.classList.toggle('lf-gk-unpinned', !nextPin);
+                pinBtn.title = nextPin ? 'Unpin base edition' : 'Keep base edition floating at top';
+                pinBtn.classList.toggle('bg-violet-600', nextPin);
+                pinBtn.classList.toggle('text-white', nextPin);
+                pinBtn.classList.toggle('bg-white', !nextPin);
+                pinBtn.classList.toggle('dark:bg-zinc-800', !nextPin);
+                pinBtn.classList.toggle('text-violet-700', !nextPin);
+                pinBtn.classList.toggle('dark:text-violet-300', !nextPin);
+                pinBtn.innerHTML = `<i class="fa-solid fa-thumbtack mr-0.5"></i>${nextPin ? 'Pinned' : 'Pin'}`;
+            });
+        }
 
         // Bind hover + tap popover and click-to-Thayer's on every Greek token & [–] omission badge
         content.querySelectorAll('[data-gk-pop]').forEach((el) => {
@@ -3387,6 +3585,7 @@
             await renderGreekCompareTab(myToken);
             return;
         }
+        content.classList.remove('lf-gk-sticky-mode');
 
         renderCompareTranslationPills();
         content.innerHTML = `<div class="p-6 text-center text-xs text-gray-500 dark:text-gray-400"><i class="fa-solid fa-spinner fa-spin mr-1.5 text-sky-500"></i>Loading translations for <strong>${escapeHtml(bookName)} ${chapter}:${verse}</strong>…</div>`;
