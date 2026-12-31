@@ -1,4 +1,4 @@
-/* === LEXFLOW PHASE 2 MODULE (v9): STUDY DOCK + GREEK CRITICAL EDITIONS (N1904 SORT, ALL 6 REPOS WIRED, STICKY BASE) === */
+/* === LEXFLOW PHASE 2 MODULE (v10): STUDY DOCK + GREEK CRITICAL EDITIONS (N1904 SORT, ALL 6 REPOS, W&H .UWH MULTILINE + BYZTXT FIX) === */
 (function () {
     if (window.__lfPhase2DockLoaded) return;
     window.__lfPhase2DockLoaded = true;
@@ -2115,13 +2115,14 @@
         return map.get(normalizeGreekPlain(lemma)) || '';
     }
 
-    // Robinson Beta-Code (used in byztxt ASCII parsed files) -> Unicode Greek fallback
+    // ByzTxt / Robinson-Pierpont ASCII Greek encoding (used in byztxt .UWH / .WH files) -> Unicode Greek
+    // Verified against byztxt/greektext-westcott-hort (c=χ, x=ξ, v=ς, q=θ, y=ψ, f=φ, h=η, w=ω)
     function robinsonAsciiToUnicodeGreek(ascii) {
         if (!ascii || /[\u0370-\u03FF\u1F00-\u1FFF]/.test(ascii)) return ascii || '';
         const map = {
-            a:'α', b:'β', g:'γ', d:'δ', e:'ε', z:'ζ', h:'η', q:'θ',
-            i:'ι', k:'κ', l:'λ', m:'μ', n:'ν', c:'ξ', o:'ο', p:'π',
-            r:'ρ', s:'σ', t:'τ', u:'υ', f:'φ', x:'χ', y:'ψ', w:'ω'
+            a:'α', b:'β', c:'χ', d:'δ', e:'ε', f:'φ', g:'γ', h:'η',
+            i:'ι', k:'κ', l:'λ', m:'μ', n:'ν', o:'ο', p:'π', q:'θ',
+            r:'ρ', s:'σ', t:'τ', u:'υ', v:'ς', w:'ω', x:'ξ', y:'ψ', z:'ζ'
         };
         const low = String(ascii).toLowerCase().replace(/[^a-z]/g, '');
         let out = '';
@@ -2611,11 +2612,12 @@
     function parseRobinsonStrongsLine(rawText) {
         // Matches: "word 976 N-NSF" or "word 976 {N-NSF}" or "word 1234 5678 V-AAI-3S"
         const tokens = [];
-        // Remove inline bracketed variant readings like "| alt 123 N-NSM |" -> keep primary reading cleanly
+        // Keep primary reading in inline WH .UWH pairs "| primary | alternate |" and RP "{VAR1: ...}" blocks
         const cleaned = String(rawText || '')
             .replace(/\{VAR1:\s*([^}]*)\}/gi, '$1')
             .replace(/\{VAR2:[^}]*\}/gi, '')
-            .replace(/\|[^|]*\|/g, '')
+            .replace(/\|([^|]*)\|([^|]*)\|/g, ' $1 ')
+            .replace(/\|/g, ' ')
             .replace(/[\[\]]/g, ' ')
             .replace(/\s+/g, ' ')
             .trim();
@@ -2624,11 +2626,12 @@
         let i = 0;
         while (i < parts.length) {
             const p = parts[i];
-            // Skip stray Strong's numbers, {tags}, verse refs, standalone morph tags, or punctuation/section markers
+            // Skip stray Strong's numbers, {tags}, verse refs, standalone morph tags, or pure punctuation/section markers
             if (
                 /^\{?G?\d+\}?$/i.test(p) ||
                 /^\{.*\}$/.test(p) ||
                 /^\d+:\d+$/.test(p) ||
+                !/[a-zA-Z\u0370-\u03FF\u1F00-\u1FFF]/.test(p) ||
                 /^[A-Z]{1,4}(?:-[A-Z0-9]+)+$/.test(p) ||
                 /^(?:CONJ|PREP|ADV|PRT|INJ|HEB|ARAM|COND|VAR\d?|BYZ|RP|TR|WH|SBL)$/.test(p)
             ) { i++; continue; }
@@ -2781,42 +2784,103 @@
         Object.keys(parsedMap).forEach((k) => {
             const pToks = parsedMap[k] || [];
             const aToks = accentedMap[k] || [];
+            if (!aToks.length) {
+                merged[k] = pToks;
+                return;
+            }
             if (aToks.length === pToks.length) {
-                merged[k] = pToks.map((pt, idx) => Object.assign({}, pt, { surface: aToks[idx].surface }));
-            } else if (aToks.length > 0) {
-                // Best-effort surface match by stripped Greek
-                const used = new Set();
-                merged[k] = pToks.map((pt) => {
-                    const pn = normalizeGreekPlain(pt.surface);
-                    for (let ai = 0; ai < aToks.length; ai++) {
-                        if (!used.has(ai) && normalizeGreekPlain(aToks[ai].surface) === pn) {
-                            used.add(ai);
-                            return Object.assign({}, pt, { surface: aToks[ai].surface });
-                        }
+                // Copy accented surface only when base Greek spelling matches (never silently swap a textual variant)
+                merged[k] = pToks.map((pt, idx) => {
+                    const cand = aToks[idx].surface;
+                    if (normalizeGreekPlain(pt.surface) === normalizeGreekPlain(cand)) {
+                        return Object.assign({}, pt, { surface: cand });
                     }
                     return pt;
                 });
-            } else {
-                merged[k] = pToks;
+                return;
             }
+            // Monotonic lookahead match avoids grabbing repeated articles/prepositions from distant clauses
+            let cursor = 0;
+            merged[k] = pToks.map((pt) => {
+                const pn = normalizeGreekPlain(pt.surface);
+                const maxLook = Math.min(aToks.length, cursor + 8);
+                for (let ai = cursor; ai < maxLook; ai++) {
+                    if (normalizeGreekPlain(aToks[ai].surface) === pn) {
+                        cursor = ai + 1;
+                        return Object.assign({}, pt, { surface: aToks[ai].surface });
+                    }
+                }
+                return pt;
+            });
         });
         return merged;
+    }
+
+    function parseByzTxtWhBookToVerseMap(rawTxt, isParsed) {
+        // Westcott-Hort .UWH / .WH verses wrap across multiple continuation lines, and inline
+        // variants "| primary | secondary |" can span line breaks. Collect each full verse first!
+        const rawVerses = {};
+        const lines = String(rawTxt || '').split(/\r?\n/);
+        let curKey = '';
+        for (let li = 0; li < lines.length; li++) {
+            const ln = lines[li].trim();
+            if (!ln || ln.startsWith('#')) continue;
+            const vm = ln.match(/^(?:[1-3]?[A-Za-z]+\s+)?(\d+):(\d+)\s+(.*)$/);
+            if (vm) {
+                curKey = `${parseInt(vm[1], 10)}_${parseInt(vm[2], 10)}`;
+                if (!rawVerses[curKey]) rawVerses[curKey] = [];
+                if (vm[3].trim()) rawVerses[curKey].push(vm[3].trim());
+            } else if (curKey) {
+                rawVerses[curKey].push(ln);
+            }
+        }
+
+        const map = {};
+        Object.keys(rawVerses).forEach((vKey) => {
+            const fullLine = rawVerses[vKey].join(' ');
+            if (isParsed) {
+                const toks = parseRobinsonStrongsLine(fullLine);
+                if (toks.length) map[vKey] = toks;
+            } else {
+                const cleaned = fullLine
+                    .replace(/\|([^|]*)\|([^|]*)\|/g, ' $1 ')
+                    .replace(/\|/g, ' ')
+                    .replace(/[⸀⸁⸂⸃⸄⸅⟦⟧\[\]]/g, ' ')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+                const toks = cleaned
+                    .split(/\s+/)
+                    .filter((w) => /[a-zA-Z\u0370-\u03FF\u1F00-\u1FFF]/.test(w))
+                    .map((w) => /[\u0370-\u03FF\u1F00-\u1FFF]/.test(w) ? w : robinsonAsciiToUnicodeGreek(w))
+                    .filter((w) => /[\u0370-\u03FF\u1F00-\u1FFF]/.test(w))
+                    .map((w) => normalizeGreekToken({ surface: w }));
+                if (toks.length) map[vKey] = toks;
+            }
+        });
+        return map;
     }
 
     async function loadWestcottHortBookParsed(bookNum, chapter) {
         const bf = NT_BOOK_FILES[bookNum];
         if (!bf) return null;
-        const cacheKey = `gk_wh_v2_${bookNum}`;
+        const cacheKey = `gk_wh_v3_${bookNum}`;
         const cached = await greekIdbGet(cacheKey);
         if (cached) {
             if (verseMapHasGreekDiacritics(cached)) {
                 setGreekSourceMeta('WH', bookNum, 0, { label: 'W&H .UWH', fallback: false, title: `byztxt/greektext-westcott-hort parsed/${bf.byz}.UWH` });
                 return cached;
             }
-            const mergedChapKey = `gk_wh_v2_acc_${bookNum}_${chapter}`;
+            const mergedChapKey = `gk_wh_v3_acc_${bookNum}_${chapter}`;
             const mergedCached = await greekIdbGet(mergedChapKey);
             if (mergedCached) {
-                setGreekSourceMeta('WH', bookNum, chapter, { label: 'W&H .UWH + WHNU', fallback: false, title: `Parsed from parsed/${bf.byz}.UWH with polytonic accents from bolls.life WHNU` });
+                const hasAcc = verseMapHasGreekDiacritics(mergedCached);
+                setGreekSourceMeta('WH', bookNum, chapter, {
+                    label: hasAcc ? 'W&H .UWH + WHNU' : 'W&H .UWH',
+                    fallback: false,
+                    title: hasAcc
+                        ? `Parsed from parsed/${bf.byz}.UWH with polytonic accents from bolls.life WHNU`
+                        : `byztxt/greektext-westcott-hort parsed/${bf.byz}.UWH (unaccented Unicode)`
+                });
                 return mergedCached;
             }
             const chapSlice = {};
@@ -2825,8 +2889,15 @@
             const accentedChap = await fetchBollsGreekChapter('WHNU', bookNum, chapter);
             const mergedChap = accentedChap ? mergeAccentedSurfacesWithParsed(accentedChap, chapSlice) : chapSlice;
             if (mergedChap && Object.keys(mergedChap).length) {
+                const hasAcc = verseMapHasGreekDiacritics(mergedChap);
                 await greekIdbSet(mergedChapKey, mergedChap);
-                setGreekSourceMeta('WH', bookNum, chapter, { label: accentedChap ? 'W&H .UWH + WHNU' : 'W&H .UWH', fallback: false, title: `byztxt/greektext-westcott-hort parsed/${bf.byz}.UWH` });
+                setGreekSourceMeta('WH', bookNum, chapter, {
+                    label: hasAcc ? 'W&H .UWH + WHNU' : 'W&H .UWH',
+                    fallback: false,
+                    title: hasAcc
+                        ? `Parsed from parsed/${bf.byz}.UWH with polytonic accents from bolls.life WHNU`
+                        : `byztxt/greektext-westcott-hort parsed/${bf.byz}.UWH (unaccented Unicode)`
+                });
             }
             return mergedChap;
         }
@@ -2838,10 +2909,10 @@
         const failKey = `WH_REPO_${bookNum}`;
         if (!greekFailedLookups.has(failKey)) {
             const whUrls = [
-                { url: `https://cdn.jsdelivr.net/gh/byztxt/greektext-westcott-hort@master/parsed/${bf.byz}.UWH`, isParsed: true, lbl: 'W&H .UWH', ttl: `byztxt/greektext-westcott-hort parsed/${bf.byz}.UWH` },
                 { url: `https://raw.githubusercontent.com/byztxt/greektext-westcott-hort/master/parsed/${bf.byz}.UWH`, isParsed: true, lbl: 'W&H .UWH', ttl: `byztxt/greektext-westcott-hort parsed/${bf.byz}.UWH` },
-                { url: `https://cdn.jsdelivr.net/gh/byztxt/greektext-westcott-hort@master/textonly/${bf.byz}.WH`, isParsed: false, lbl: 'W&H .WH', ttl: `byztxt/greektext-westcott-hort textonly/${bf.byz}.WH` },
-                { url: `https://raw.githubusercontent.com/byztxt/greektext-westcott-hort/master/textonly/${bf.byz}.WH`, isParsed: false, lbl: 'W&H .WH', ttl: `byztxt/greektext-westcott-hort textonly/${bf.byz}.WH` }
+                { url: `https://cdn.jsdelivr.net/gh/byztxt/greektext-westcott-hort@master/parsed/${bf.byz}.UWH`, isParsed: true, lbl: 'W&H .UWH', ttl: `byztxt/greektext-westcott-hort parsed/${bf.byz}.UWH` },
+                { url: `https://raw.githubusercontent.com/byztxt/greektext-westcott-hort/master/textonly/${bf.byz}.WH`, isParsed: false, lbl: 'W&H .WH', ttl: `byztxt/greektext-westcott-hort textonly/${bf.byz}.WH` },
+                { url: `https://cdn.jsdelivr.net/gh/byztxt/greektext-westcott-hort@master/textonly/${bf.byz}.WH`, isParsed: false, lbl: 'W&H .WH', ttl: `byztxt/greektext-westcott-hort textonly/${bf.byz}.WH` }
             ];
             for (let i = 0; i < whUrls.length; i++) {
                 try {
@@ -2849,19 +2920,7 @@
                     const res = await fetch(spec.url);
                     if (!res.ok) continue;
                     const txt = await res.text();
-                    const map = {};
-                    const lines = txt.split(/\r?\n/);
-                    for (let li = 0; li < lines.length; li++) {
-                        const ln = lines[li].trim();
-                        if (!ln || ln.startsWith('#')) continue;
-                        const vm = ln.match(/^(?:[1-3]?[A-Za-z]+\s+)?(\d+):(\d+)\s+(.+)$/);
-                        if (!vm) continue;
-                        const vKey = `${parseInt(vm[1], 10)}_${parseInt(vm[2], 10)}`;
-                        const toks = spec.isParsed
-                            ? parseRobinsonStrongsLine(vm[3])
-                            : vm[3].replace(/[⸀⸁⸂⸃⸄⸅⟦⟧\[\]]/g, '').split(/\s+/).map((w) => /[\u0370-\u03FF\u1F00-\u1FFF]/.test(w) ? w : robinsonAsciiToUnicodeGreek(w)).filter((w) => /[\u0370-\u03FF\u1F00-\u1FFF]/.test(w)).map((w) => normalizeGreekToken({ surface: w }));
-                        if (toks.length) map[vKey] = toks;
-                    }
+                    const map = parseByzTxtWhBookToVerseMap(txt, spec.isParsed);
                     if (Object.keys(map).length) {
                         parsedBook = map;
                         usedSourceLabel = spec.lbl;
@@ -2884,16 +2943,23 @@
             Object.keys(parsedBook).forEach((k) => { if (k.startsWith(chPrefix)) chapSlice[k] = parsedBook[k]; });
             const accentedChap = await fetchBollsGreekChapter('WHNU', bookNum, chapter);
             const mergedChap = accentedChap ? mergeAccentedSurfacesWithParsed(accentedChap, chapSlice) : chapSlice;
-            const mergedChapKey = `gk_wh_v2_acc_${bookNum}_${chapter}`;
+            const mergedChapKey = `gk_wh_v3_acc_${bookNum}_${chapter}`;
             if (mergedChap && Object.keys(mergedChap).length) {
+                const hasAcc = verseMapHasGreekDiacritics(mergedChap);
                 await greekIdbSet(mergedChapKey, mergedChap);
-                setGreekSourceMeta('WH', bookNum, chapter, { label: accentedChap ? `${usedSourceLabel} + WHNU` : usedSourceLabel, fallback: false, title: usedSourceTitle });
+                setGreekSourceMeta('WH', bookNum, chapter, {
+                    label: hasAcc ? `${usedSourceLabel} + WHNU` : usedSourceLabel,
+                    fallback: false,
+                    title: hasAcc
+                        ? `${usedSourceTitle} + polytonic accents from bolls.life WHNU`
+                        : `${usedSourceTitle} (unaccented Unicode)`
+                });
             }
             return mergedChap;
         }
 
         // 2. Fallback: Bolls.life WHNU chapter (cached)
-        const bollsKey = `gk_wh_bolls_v2_${bookNum}_${chapter}`;
+        const bollsKey = `gk_wh_bolls_v3_${bookNum}_${chapter}`;
         const bollsCached = await greekIdbGet(bollsKey);
         if (bollsCached) {
             setGreekSourceMeta('WH', bookNum, chapter, { label: 'bolls.life WHNU', fallback: true, title: 'Fallback plain text from bolls.life WHNU' });
