@@ -1,4 +1,4 @@
-/* === LEXFLOW PHASE 2 MODULE (v10): STUDY DOCK + GREEK CRITICAL EDITIONS (N1904 SORT, ALL 6 REPOS, W&H .UWH MULTILINE + BYZTXT FIX) === */
+/* === LEXFLOW PHASE 2 MODULE (v12): STUDY DOCK + GREEK CRITICAL EDITIONS (MOVABLE NU GREEN DASHED UNDERLINE) === */
 (function () {
     if (window.__lfPhase2DockLoaded) return;
     window.__lfPhase2DockLoaded = true;
@@ -495,6 +495,15 @@
             background: rgba(74, 222, 128, 0.28);
             text-decoration-color: #60a5fa;
         }
+        /* 4. Green Dashed Underline = Movable Nu (ν ἐφελκυστικόν) spelling variant */
+        .lf-gk-diff-nu {
+            text-decoration: underline dashed #16a34a;
+            text-decoration-thickness: 2px;
+            text-underline-offset: 4px;
+        }
+        html.dark .lf-gk-diff-nu {
+            text-decoration-color: #4ade80;
+        }
         /* Subtle Omission Marker [–] (Yellow) */
         .lf-gk-omission {
             display: inline-block;
@@ -626,6 +635,8 @@
         html.dark .lf-gk-pop-badge.word { background: rgba(250, 204, 21, 0.25); color: #fde047; }
         html.dark .lf-gk-pop-badge.order { background: rgba(59, 130, 246, 0.26); color: #93c5fd; }
         html.dark .lf-gk-pop-badge.morph { background: rgba(74, 222, 128, 0.25); color: #86efac; }
+        .lf-gk-pop-badge.nu { background: #dcfce7; color: #15803d; border: 1px dashed #16a34a; }
+        html.dark .lf-gk-pop-badge.nu { background: rgba(34, 197, 94, 0.18); color: #86efac; border-color: #4ade80; }
 
         @media (max-width: 1023px) {
             #lfStudyDock.open {
@@ -2081,17 +2092,66 @@
         return false;
     }
 
+    function detectMovableNuPair(surfA, surfB) {
+        const na = normalizeGreekSurfaceKey(surfA);
+        const nb = normalizeGreekSurfaceKey(surfB);
+        if (!na || !nb || na === nb) return null;
+        let shorter = '', longer = '', baseSide = '';
+        if (na + 'ν' === nb) { shorter = na; longer = nb; baseSide = 'shorter'; }
+        else if (nb + 'ν' === na) { shorter = nb; longer = na; baseSide = 'longer'; }
+        else return null;
+        if (shorter.length < 3) return null;
+        // Koine movable-nu endings: 3sg -ε/-εν, dative/3pl -σι/-σιν, -στι/-στιν
+        if (/(?:ε|σι|στι)$/.test(shorter)) {
+            return { shorter, longer, baseSide };
+        }
+        return null;
+    }
+
+    function getGreekLemmaVariantKeys(normLemma) {
+        const nl = String(normLemma || '').trim();
+        if (!nl) return [];
+        const keys = [nl];
+        // Handle Greek -νω / -ω & -ννω / -νω lexical headword variants (e.g. παρεισδύνω G3921 vs παρεισδύω)
+        if (nl.length >= 6 && nl.endsWith('νω')) {
+            keys.push(nl.slice(0, -2) + 'ω');
+        } else if (nl.length >= 5 && nl.endsWith('ω') && !nl.endsWith('νω')) {
+            keys.push(nl.slice(0, -1) + 'νω');
+        }
+        if (nl.length >= 7 && nl.endsWith('ννω')) {
+            keys.push(nl.slice(0, -3) + 'νω');
+        }
+        return keys;
+    }
+
     function ensureStrongsLookupIndex() {
         if (strongsByNormLemma) return strongsByNormLemma;
         strongsByNormLemma = new Map();
         try {
             const dict = window.strongsGreekDictionary || (typeof strongsGreekDictionary !== 'undefined' ? strongsGreekDictionary : null);
             if (dict) {
-                Object.keys(dict).forEach((k) => {
+                const allKeys = Object.keys(dict);
+                // Pass 1: exact normalized headwords take priority
+                allKeys.forEach((k) => {
                     const entry = dict[k];
                     if (entry && entry.lemma) {
-                        const nl = normalizeGreekPlain(entry.lemma);
+                        const primary = String(entry.lemma).split(/[,/;(]/)[0].trim();
+                        const nl = normalizeGreekPlain(primary);
                         if (nl && !strongsByNormLemma.has(nl)) strongsByNormLemma.set(nl, k.toUpperCase());
+                    }
+                });
+                // Pass 2: register safe -νω/-ω alternate headwords only if unclaimed
+                allKeys.forEach((k) => {
+                    const entry = dict[k];
+                    if (entry && entry.lemma) {
+                        const primary = String(entry.lemma).split(/[,/;(]/)[0].trim();
+                        const nl = normalizeGreekPlain(primary);
+                        const variants = getGreekLemmaVariantKeys(nl);
+                        for (let vi = 1; vi < variants.length; vi++) {
+                            if (!strongsByNormLemma.has(variants[vi])) {
+                                strongsByNormLemma.set(variants[vi], k.toUpperCase());
+                            }
+                        }
                     }
                 });
             }
@@ -2104,7 +2164,9 @@
         const norm = 'G' + String(strongsCode).replace(/^G/i, '').replace(/^0+/, '');
         try {
             const dict = window.strongsGreekDictionary || (typeof strongsGreekDictionary !== 'undefined' ? strongsGreekDictionary : null);
-            if (dict && dict[norm] && dict[norm].lemma) return dict[norm].lemma;
+            if (dict && dict[norm] && dict[norm].lemma) {
+                return String(dict[norm].lemma).split(/[,/;(]/)[0].trim();
+            }
         } catch (e) {}
         return '';
     }
@@ -2112,7 +2174,13 @@
     function resolveStrongsFromLemma(lemma) {
         if (!lemma) return '';
         const map = ensureStrongsLookupIndex();
-        return map.get(normalizeGreekPlain(lemma)) || '';
+        const nl = normalizeGreekPlain(lemma);
+        const variants = getGreekLemmaVariantKeys(nl);
+        for (let i = 0; i < variants.length; i++) {
+            const hit = map.get(variants[i]);
+            if (hit) return hit;
+        }
+        return '';
     }
 
     // ByzTxt / Robinson-Pierpont ASCII Greek encoding (used in byztxt .UWH / .WH files) -> Unicode Greek
@@ -2270,7 +2338,7 @@
     async function loadSblgntBookParsed(bookNum) {
         const bf = NT_BOOK_FILES[bookNum];
         if (!bf) return null;
-        const cacheKey = `gk_sblgnt_v1_${bookNum}`;
+        const cacheKey = `gk_sblgnt_v2_${bookNum}`;
         const cached = await greekIdbGet(cacheKey);
         if (cached) {
             setGreekSourceMeta('SBLGNT', bookNum, 0, { label: 'MorphGNT SBLGNT', fallback: false, title: 'morphgnt/sblgnt (parsed Unicode)' });
@@ -2362,7 +2430,7 @@
     async function loadNestle1904BookParsed(bookNum) {
         const bf = NT_BOOK_FILES[bookNum];
         if (!bf) return null;
-        const cacheKey = `gk_n1904_v2_${bookNum}`;
+        const cacheKey = `gk_n1904_v3_${bookNum}`;
         const cached = await greekIdbGet(cacheKey);
         if (cached) {
             setGreekSourceMeta('N1904', bookNum, 0, { label: 'MACULA N1904', fallback: false, title: 'Clear-Bible/macula-greek Nestle1904 lowfat XML (sorted by ref !wordPos)' });
@@ -3163,11 +3231,65 @@
 
     // ---- 3-COLOR MORPHOLOGICAL & WORD-ORDER DIFF ALGORITHM ----
 
+    function levenshteinDistanceBounded(a, b, maxAllowed) {
+        const la = a.length;
+        const lb = b.length;
+        if (Math.abs(la - lb) > maxAllowed) return maxAllowed + 1;
+        let prev = new Int16Array(lb + 1);
+        let cur = new Int16Array(lb + 1);
+        for (let j = 0; j <= lb; j++) prev[j] = j;
+        for (let i = 1; i <= la; i++) {
+            cur[0] = i;
+            let rowMin = cur[0];
+            for (let j = 1; j <= lb; j++) {
+                const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+                const val = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+                cur[j] = val;
+                if (val < rowMin) rowMin = val;
+            }
+            if (rowMin > maxAllowed) return maxAllowed + 1;
+            const tmp = prev; prev = cur; cur = tmp;
+        }
+        return prev[lb];
+    }
+
+    function areLongInflectedFormsSameWord(tokA, tokB) {
+        if (!tokA || !tokB) return false;
+        // Never collapse two tokens that explicitly carry DIFFERENT Strong's numbers
+        // (protects exegetical pairs like καυχήσωμαι G2744 vs καυθήσωμαι G2545)
+        if (tokA.strongs && tokB.strongs && tokA.strongs !== tokB.strongs) return false;
+        const pA = (tokA.morph && tokA.morph.pos) || '';
+        const pB = (tokB.morph && tokB.morph.pos) || '';
+        if (pA && pB && pA !== pB) return false;
+        const na = normalizeGreekSurfaceKey(tokA.surface);
+        const nb = normalizeGreekSurfaceKey(tokB.surface);
+        const minL = Math.min(na.length, nb.length);
+        if (minL < 7) return false;
+        let pref = 0;
+        while (pref < minL && na[pref] === nb[pref]) pref++;
+        if (pref < Math.max(5, Math.floor(minL * 0.6))) return false;
+        const maxEd = Math.min(2, Math.floor(Math.max(na.length, nb.length) * 0.2));
+        return levenshteinDistanceBounded(na, nb, maxEd) <= maxEd;
+    }
+
     function tokensShareGreekLexeme(tokA, tokB) {
         if (!tokA || !tokB) return false;
-        if (tokA.strongs && tokB.strongs && tokA.strongs === tokB.strongs) return true;
-        if (tokA.normLemma && tokB.normLemma && tokA.normLemma === tokB.normLemma) return true;
+        // 1. Exact/orthographically equivalent surface spelling (safe even across Strong's synonym tags like G1473/G2249)
         if (areSurfacesOrthographicallyEquivalent(tokA.surface, tokB.surface)) return true;
+        if (detectMovableNuPair(tokA.surface, tokB.surface)) return true;
+        // 2. Explicit Strong's comparison (conflicting Strong's = genuinely different word)
+        if (tokA.strongs && tokB.strongs) {
+            return tokA.strongs === tokB.strongs;
+        }
+        // 3. Normalized lemma comparison (including safe -νω / -ω dictionary variants like παρεισδύνω vs παρεισδύω)
+        if (tokA.normLemma && tokB.normLemma) {
+            if (tokA.normLemma === tokB.normLemma) return true;
+            const kA = getGreekLemmaVariantKeys(tokA.normLemma);
+            const kB = new Set(getGreekLemmaVariantKeys(tokB.normLemma));
+            for (let i = 0; i < kA.length; i++) {
+                if (kB.has(kA[i])) return true;
+            }
+        }
         return false;
     }
 
@@ -3179,10 +3301,11 @@
     }
 
     function computeMorphFeatureDeltas(baseTok, edTok) {
-        // If the normalized Greek surface spelling is orthographically identical (incl. movable-nu/elision),
-        // both editions have the exact same inflected word — never false-flag tagging-scheme differences!
-        if (areSurfacesOrthographicallyEquivalent(baseTok.surface, edTok.surface)) {
-            return [];
+        const nuPair = detectMovableNuPair(baseTok.surface, edTok.surface);
+        // If the normalized Greek surface spelling is orthographically identical (elision/sandhi),
+        // both editions have the exact same inflected word — never false-flag tagging-scheme differences.
+        if (!nuPair && areSurfacesOrthographicallyEquivalent(baseTok.surface, edTok.surface)) {
+            return { deltas: [], isMovableNu: false, nuPair: null };
         }
         const mA = baseTok.morph || {};
         const mB = edTok.morph || {};
@@ -3200,22 +3323,28 @@
         check('Gender', mA.gender, mB.gender);
         check('Number', mA.number, mB.number);
 
-        // If surface spelling genuinely differs on the same lemma (e.g. ειπεν vs ειπη, εχομεν vs εχωμεν)
-        // and one edition lacked a parsed tag, still report it as an inflected form difference (light green)!
+        if (nuPair) {
+            return { deltas, isMovableNu: deltas.length === 0, nuPair };
+        }
+
+        // Same lexeme & same grammatical tags (e.g. χάριτα vs χάριν, both Acc. Fem. Sg.) -> flag as alternate form, not a tag change
         if (!deltas.length) {
             const na = normalizeGreekSurfaceKey(baseTok.surface);
             const nb = normalizeGreekSurfaceKey(edTok.surface);
             if (na && nb && na !== nb) {
                 const sumA = formatMorphSummary(mA);
                 const sumB = formatMorphSummary(mB);
+                const sameParsedTag = Boolean(mA.pos && mB.pos && sumA === sumB);
                 deltas.push({
-                    feature: 'Inflected Form',
-                    baseVal: `${baseTok.surface} (${sumA})`,
-                    edVal: `${edTok.surface} (${sumB})`
+                    feature: sameParsedTag ? 'Form Variant' : 'Inflected Form',
+                    baseVal: baseTok.surface,
+                    edVal: edTok.surface,
+                    sameParsing: sameParsedTag,
+                    sharedSummary: sameParsedTag ? sumA : ''
                 });
             }
         }
-        return deltas;
+        return { deltas, isMovableNu: false, nuPair: null };
     }
 
     function diffGreekEditionAgainstBase(baseTokens, edTokens) {
@@ -3261,7 +3390,8 @@
 
         // Mark in-order LCS matches: same vs light-green morph diff
         lcsPairs.forEach(([bi, ej]) => {
-            const deltas = computeMorphFeatureDeltas(B[bi], E[ej]);
+            const cmp = computeMorphFeatureDeltas(B[bi], E[ej]);
+            const deltas = cmp.deltas;
             const rec = {
                 token: E[ej],
                 baseToken: B[bi],
@@ -3270,8 +3400,10 @@
                 isWordDiff: false,
                 isOrderDiff: false,
                 isMorphDiff: deltas.length > 0,
+                isMovableNuDiff: cmp.isMovableNu,
+                nuPair: cmp.nuPair,
                 morphDeltas: deltas,
-                kind: deltas.length > 0 ? 'morph' : 'same'
+                kind: cmp.isMovableNu ? 'nu' : (deltas.length > 0 ? 'morph' : 'same')
             };
             annotations[ej] = rec;
             baseUsage[bi] = rec;
@@ -3298,7 +3430,8 @@
                 usedTransB.add(bestBi);
                 matchedB.add(bestBi);
                 matchedE.add(ej);
-                const deltas = computeMorphFeatureDeltas(B[bestBi], E[ej]);
+                const cmp = computeMorphFeatureDeltas(B[bestBi], E[ej]);
+                const deltas = cmp.deltas;
                 const rec = {
                     token: E[ej],
                     baseToken: B[bestBi],
@@ -3307,8 +3440,10 @@
                     isWordDiff: false,
                     isOrderDiff: true,
                     isMorphDiff: deltas.length > 0,
+                    isMovableNuDiff: cmp.isMovableNu,
+                    nuPair: cmp.nuPair,
                     morphDeltas: deltas,
-                    kind: deltas.length > 0 ? 'order+morph' : 'order'
+                    kind: cmp.isMovableNu ? 'order+nu' : (deltas.length > 0 ? 'order+morph' : 'order')
                 };
                 annotations[ej] = rec;
                 baseUsage[bestBi] = rec;
@@ -3332,17 +3467,38 @@
             });
             if (subBaseIdx >= 0) claimedSubB.add(subBaseIdx);
 
-            const rec = {
-                token: E[ej],
-                baseToken: subBaseIdx >= 0 ? B[subBaseIdx] : null,
-                baseIdx: subBaseIdx,
-                edIdx: ej,
-                isWordDiff: true,
-                isOrderDiff: false,
-                isMorphDiff: false,
-                morphDeltas: [],
-                kind: subBaseIdx >= 0 ? 'substitution' : 'addition'
-            };
+            let rec;
+            if (subBaseIdx >= 0 && areLongInflectedFormsSameWord(B[subBaseIdx], E[ej])) {
+                const cmp = computeMorphFeatureDeltas(B[subBaseIdx], E[ej]);
+                const deltas = cmp.deltas;
+                rec = {
+                    token: E[ej],
+                    baseToken: B[subBaseIdx],
+                    baseIdx: subBaseIdx,
+                    edIdx: ej,
+                    isWordDiff: false,
+                    isOrderDiff: false,
+                    isMorphDiff: deltas.length > 0,
+                    isMovableNuDiff: cmp.isMovableNu,
+                    nuPair: cmp.nuPair,
+                    morphDeltas: deltas,
+                    kind: cmp.isMovableNu ? 'nu' : (deltas.length > 0 ? 'morph' : 'same')
+                };
+            } else {
+                rec = {
+                    token: E[ej],
+                    baseToken: subBaseIdx >= 0 ? B[subBaseIdx] : null,
+                    baseIdx: subBaseIdx,
+                    edIdx: ej,
+                    isWordDiff: true,
+                    isOrderDiff: false,
+                    isMorphDiff: false,
+                    isMovableNuDiff: false,
+                    nuPair: null,
+                    morphDeltas: [],
+                    kind: subBaseIdx >= 0 ? 'substitution' : 'addition'
+                };
+            }
             annotations[ej] = rec;
             if (subBaseIdx >= 0) baseUsage[subBaseIdx] = rec;
         }
@@ -3359,12 +3515,13 @@
             omissionsByInsertPos.get(insertAt).push({ baseToken: B[bi], baseIdx: bi });
         }
 
-        const counts = { word: 0, order: 0, morph: 0, omissions: 0 };
+        const counts = { word: 0, order: 0, morph: 0, nu: 0, omissions: 0 };
         annotations.forEach((a) => {
             if (!a) return;
             if (a.isWordDiff) counts.word++;
             if (a.isOrderDiff) counts.order++;
             if (a.isMorphDiff) counts.morph++;
+            if (a.isMovableNuDiff) counts.nu++;
         });
         omissionsByInsertPos.forEach((arr) => { counts.omissions += arr.length; });
 
@@ -3433,8 +3590,17 @@
         const badges = [];
         if (info.isOmission) badges.push('<span class="lf-gk-pop-badge word">Omitted Word</span>');
         if (info.isWordDiff) badges.push(`<span class="lf-gk-pop-badge word">${info.kind === 'substitution' ? 'Different Word' : 'Added Word'}</span>`);
-        if (info.isMorphDiff) badges.push('<span class="lf-gk-pop-badge morph">Grammatical Form Diff</span>');
+        const isAltFormOnly = Boolean(
+            info.isMorphDiff &&
+            Array.isArray(info.morphDeltas) &&
+            info.morphDeltas.length === 1 &&
+            info.morphDeltas[0].sameParsing
+        );
+        if (info.isMorphDiff) {
+            badges.push(`<span class="lf-gk-pop-badge morph">${isAltFormOnly ? 'Alternate Form' : 'Grammatical Form Diff'}</span>`);
+        }
         if (info.isOrderDiff) badges.push('<span class="lf-gk-pop-badge order">Different Word Order</span>');
+        if (info.isMovableNuDiff) badges.push('<span class="lf-gk-pop-badge nu">Movable ν</span>');
         if (!badges.length) badges.push('<span class="lf-gk-pop-badge" style="background:rgba(148,163,184,0.22);color:inherit;">Matches Base</span>');
 
         if (info.isOmission) {
@@ -3497,16 +3663,24 @@
                     <span><strong>${escapeHtml(d.baseVal)}</strong> &rarr; <strong>${escapeHtml(d.edVal)}</strong></span>
                 </div>
             `).join('');
-            sections.push(`
-                <div style="padding:7px 9px;border-radius:8px;background:rgba(134,239,172,0.24);border:1px solid rgba(22,163,74,0.38);">
-                    <div style="font-size:11px;margin-bottom:4px;">
-                        Same word (<strong style="font-family:'SBL Greek',Georgia,serif;font-size:13px;">${escapeHtml(tok.lemma)}</strong>${tok.strongs ? ' · ' + escapeHtml(tok.strongs) : ''}) — different grammatical form:
-                    </div>
-                    <div style="font-size:11px;opacity:0.88;margin-bottom:4px;">
+            const morphHeader = isAltFormOnly
+                ? `Same word (<strong style="font-family:'SBL Greek',Georgia,serif;font-size:13px;">${escapeHtml(tok.lemma)}</strong>${tok.strongs ? ' · ' + escapeHtml(tok.strongs) : ''}) &amp; same parsing — alternate inflected spelling:`
+                : `Same word (<strong style="font-family:'SBL Greek',Georgia,serif;font-size:13px;">${escapeHtml(tok.lemma)}</strong>${tok.strongs ? ' · ' + escapeHtml(tok.strongs) : ''}) — different grammatical form:`;
+            const morphBody = isAltFormOnly
+                ? `<div style="font-size:11px;opacity:0.88;margin-bottom:4px;">
+                        <strong>${escapeHtml(baseShort)}:</strong> <span style="font-family:'SBL Greek',Georgia,serif;font-size:14px;">${escapeHtml(bt.surface)}</span> &rarr;
+                        <strong>${escapeHtml(edShort)}:</strong> <span style="font-family:'SBL Greek',Georgia,serif;font-size:14px;">${escapeHtml(tok.surface)}</span><br>
+                        <span style="opacity:0.78;">Both parsed as: ${escapeHtml(info.morphDeltas[0].sharedSummary)}</span>
+                    </div>`
+                : `<div style="font-size:11px;opacity:0.88;margin-bottom:4px;">
                         <strong>${escapeHtml(baseShort)}:</strong> <span style="font-family:'SBL Greek',Georgia,serif;font-size:14px;">${escapeHtml(bt.surface)}</span> (${escapeHtml(formatMorphSummary(bt.morph))})<br>
                         <strong>${escapeHtml(edShort)}:</strong> <span style="font-family:'SBL Greek',Georgia,serif;font-size:14px;">${escapeHtml(tok.surface)}</span> (${escapeHtml(formatMorphSummary(tok.morph))})
                     </div>
-                    ${deltaRows}
+                    ${deltaRows}`;
+            sections.push(`
+                <div style="padding:7px 9px;border-radius:8px;background:rgba(134,239,172,0.24);border:1px solid rgba(22,163,74,0.38);">
+                    <div style="font-size:11px;margin-bottom:4px;">${morphHeader}</div>
+                    ${morphBody}
                 </div>
             `);
         }
@@ -3515,6 +3689,15 @@
             sections.push(`
                 <div style="padding:6px 8px;border-radius:8px;background:rgba(59,130,246,0.12);border:1px solid rgba(37,99,235,0.35);font-size:11.5px;">
                     <strong>Word Order Shift:</strong> Word <strong>#${info.baseIdx + 1}</strong> in ${escapeHtml(baseShort)} &rarr; Word <strong>#${info.edIdx + 1}</strong> in ${escapeHtml(edShort)}.
+                </div>
+            `);
+        }
+
+        if (info.isMovableNuDiff && bt) {
+            sections.push(`
+                <div style="padding:6px 8px;border-radius:8px;background:rgba(34,197,94,0.12);border:1px dashed rgba(22,163,74,0.55);font-size:11.5px;">
+                    <strong>Movable ν (ν ἐφελκυστικόν):</strong> <strong>${escapeHtml(baseShort)}:</strong> <span style="font-family:'SBL Greek',Georgia,serif;font-size:14px;">${escapeHtml(bt.surface)}</span> &rarr; <strong>${escapeHtml(edShort)}:</strong> <span style="font-family:'SBL Greek',Georgia,serif;font-size:14px;">${escapeHtml(tok.surface)}</span>.<br>
+                    <span style="opacity:0.8;">Phonetic/stylistic ν ending — no change in parsing or meaning.</span>
                 </div>
             `);
         }
@@ -3637,7 +3820,7 @@
             const d = diffGreekEditionAgainstBase(baseTokens, toks);
             diffByEd[ed.id] = d;
             d.annotations.forEach((a) => {
-                if (a && a.baseIdx >= 0 && (a.isWordDiff || a.isOrderDiff || a.isMorphDiff)) {
+                if (a && a.baseIdx >= 0 && (a.isWordDiff || a.isOrderDiff || a.isMorphDiff || a.isMovableNuDiff)) {
                     baseDivergentIndices.add(a.baseIdx);
                 }
             });
@@ -3651,6 +3834,7 @@
                 <span class="inline-flex items-center gap-1"><span class="lf-gk-diff-word px-1.5 py-0 rounded text-[10.5px] font-bold">Word</span> Different word / omission</span>
                 <span class="inline-flex items-center gap-1"><span class="lf-gk-diff-order px-1.5 py-0 rounded text-[10.5px] font-bold">Order</span> Word order shift</span>
                 <span class="inline-flex items-center gap-1"><span class="lf-gk-diff-morph px-1.5 py-0 rounded text-[10.5px] font-bold">Form</span> Same word, diff. case/gender/tense/mood</span>
+                <span class="inline-flex items-center gap-1"><span class="lf-gk-diff-nu px-1.5 py-0 rounded text-[10.5px] font-bold">ν</span> Movable ν</span>
             </div>
         `;
 
@@ -3718,11 +3902,12 @@
 
             const diff = diffByEd[ed.id];
             const c = diff.counts;
-            const totalDiffs = c.word + c.order + c.morph + c.omissions;
+            const totalDiffs = c.word + c.order + c.morph + c.nu + c.omissions;
             const statParts = [];
             if (c.word + c.omissions > 0) statParts.push(`<span class="lf-gk-pop-badge word">${c.word + c.omissions} word</span>`);
             if (c.order > 0) statParts.push(`<span class="lf-gk-pop-badge order">${c.order} order</span>`);
             if (c.morph > 0) statParts.push(`<span class="lf-gk-pop-badge morph">${c.morph} form</span>`);
+            if (c.nu > 0) statParts.push(`<span class="lf-gk-pop-badge nu">${c.nu} ν</span>`);
             const statBadgeHtml = totalDiffs === 0
                 ? `<span class="text-[10.5px] font-bold text-emerald-600 dark:text-emerald-400"><i class="fa-solid fa-check mr-0.5"></i>Identical to ${escapeHtml(baseEd.short)}</span>`
                 : `<div class="flex items-center gap-1 flex-wrap">${statParts.join('')}</div>`;
@@ -3743,6 +3928,7 @@
                     if (ann.isWordDiff) cls.push('lf-gk-diff-word');
                     if (ann.isMorphDiff) cls.push('lf-gk-diff-morph');
                     if (ann.isOrderDiff) cls.push('lf-gk-diff-order');
+                    if (ann.isMovableNuDiff) cls.push('lf-gk-diff-nu');
                 }
                 const hk = regHover(ann || { token: t }, ed.short, baseEd.short, t.strongs || t.lemma || t.surface);
                 outParts.push(`<span class="${cls.join(' ')}" data-gk-pop="${hk}">${escapeHtml(t.surface)}</span>`);
