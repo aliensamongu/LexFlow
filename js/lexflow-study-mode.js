@@ -317,6 +317,8 @@
                 canvasTheme: 'dark',
                 snapToGrid: true,
                 zoom: 1,
+                canvasW: 0,
+                canvasH: 0,
                 nodes: [],
                 customChips: null
             },
@@ -516,8 +518,10 @@
             }
             activeDiagramDocId = d.id;
         }
-        if (!d.diagram) d.diagram = { canvasTheme: 'dark', snapToGrid: true, zoom: 1, nodes: [], customChips: null };
+        if (!d.diagram) d.diagram = { canvasTheme: 'dark', snapToGrid: true, zoom: 1, canvasW: 0, canvasH: 0, nodes: [], customChips: null };
         if (!Array.isArray(d.diagram.nodes)) d.diagram.nodes = [];
+        if (typeof d.diagram.canvasW !== 'number' || !Number.isFinite(d.diagram.canvasW)) d.diagram.canvasW = 0;
+        if (typeof d.diagram.canvasH !== 'number' || !Number.isFinite(d.diagram.canvasH)) d.diagram.canvasH = 0;
         if (!Array.isArray(d.verses)) d.verses = [];
         if (typeof d.notes !== 'string') d.notes = '';
         return d;
@@ -1675,6 +1679,88 @@
             }
             .lf-diag-canvas-scroll.drag-over {
                 box-shadow: inset 0 0 0 3px var(--lf-studio-accent, #4f46e5);
+            }
+            .lf-diag-stage-wrap {
+                position: relative;
+                display: inline-block;
+                min-width: 100%;
+                min-height: 100%;
+                vertical-align: top;
+            }
+            .lf-diag-edge-expand {
+                position: absolute;
+                z-index: 15;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 5px;
+                border: 1px dashed rgba(99, 102, 241, 0.55);
+                background: rgba(15, 23, 42, 0.72);
+                color: #c7d2fe;
+                font-family: 'Inter', system-ui, sans-serif;
+                font-size: 11px;
+                font-weight: 700;
+                cursor: pointer;
+                opacity: 0.52;
+                transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+                user-select: none;
+            }
+            .lf-diag-canvas-scroll.theme-light .lf-diag-edge-expand {
+                background: rgba(255, 255, 255, 0.86);
+                color: #4338ca;
+                border-color: rgba(79, 70, 229, 0.45);
+            }
+            .lf-diag-edge-expand:hover {
+                opacity: 1;
+                background: #4f46e5;
+                color: #ffffff !important;
+                border-color: #4f46e5;
+            }
+            .lf-diag-edge-expand.right {
+                top: 50%;
+                right: 10px;
+                transform: translateY(-50%);
+                padding: 12px 7px;
+                border-radius: 10px;
+                writing-mode: vertical-rl;
+                text-orientation: mixed;
+            }
+            .lf-diag-edge-expand.bottom {
+                left: 50%;
+                bottom: 10px;
+                transform: translateX(-50%);
+                padding: 6px 14px;
+                border-radius: 10px;
+            }
+            .lf-diag-edge-expand.corner {
+                right: 10px;
+                bottom: 10px;
+                padding: 6px 10px;
+                border-radius: 10px;
+            }
+            .lf-diag-zoom-pill {
+                display: inline-flex;
+                align-items: center;
+                border-radius: 9px;
+                border: 1px solid var(--lf-studio-border, rgba(99,102,241,0.25));
+                background: rgba(148, 163, 184, 0.10);
+                overflow: hidden;
+                height: 28px;
+            }
+            .lf-diag-zoom-pill button {
+                border: none;
+                background: transparent;
+                color: var(--lf-studio-ink, #1e293b);
+                font-size: 11px;
+                font-weight: 800;
+                padding: 0 7px;
+                height: 100%;
+                cursor: pointer;
+                transition: background-color 0.12s ease, color 0.12s ease;
+            }
+            .lf-diag-zoom-pill button:hover {
+                background: var(--lf-studio-accent, #4f46e5);
+                color: #ffffff;
             }
             .lf-diag-inline-input {
                 position: absolute;
@@ -3760,15 +3846,201 @@
         return g;
     }
 
-    function computeDiagramSvgSize(s) {
+    const DIAG_MIN_W = 1400;
+    const DIAG_MIN_H = 1000;
+    const DIAG_EXPAND_CHUNK = 640; // Exact 40 x 16px grid chunk
+    const DIAG_AUTO_BUFFER = 240;
+
+    function computeDiagramContentBounds(s) {
         const nodes = s.diagram.nodes || [];
-        let maxX = 1180, maxY = 920;
+        if (!nodes.length) {
+            return { minX: 0, minY: 0, maxX: 0, maxY: 0, hasNodes: false };
+        }
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
         nodes.forEach((raw) => {
             const n = normalizeDiagramNode(raw);
-            maxX = Math.max(maxX, (n.x || 0) + Math.abs(n.w || 260) + 180);
-            maxY = Math.max(maxY, (n.y || 0) + Math.abs(n.h || 120) + 180);
+            const b = getDiagramNodeBounds(n);
+            // Also guard against long text extending slightly beyond box width
+            let textRight = b.x2;
+            const fs = n.fontSize || 16;
+            const charW = fs * 0.56;
+            if (n.text) textRight = Math.max(textRight, (n.x || 0) + String(n.text).length * charW + 24);
+            if (n.type === 'compound' && Array.isArray(n.branches)) {
+                const gm = getCompoundGeometry(n);
+                n.branches.forEach((br) => {
+                    if (br) textRight = Math.max(textRight, gm.shelfStartX + String(br).length * charW + 24);
+                });
+            }
+            minX = Math.min(minX, b.x1);
+            minY = Math.min(minY, b.y1);
+            maxX = Math.max(maxX, textRight);
+            maxY = Math.max(maxY, b.y2);
         });
+        return {
+            minX: Number.isFinite(minX) ? minX : 0,
+            minY: Number.isFinite(minY) ? minY : 0,
+            maxX: Number.isFinite(maxX) ? maxX : 0,
+            maxY: Number.isFinite(maxY) ? maxY : 0,
+            hasNodes: true
+        };
+    }
+
+    function computeDiagramExportBounds(s) {
+        const c = computeDiagramContentBounds(s);
+        if (!c.hasNodes) {
+            return { minX: 0, minY: 0, width: 1180, height: 640 };
+        }
+        const pad = 48;
+        const minX = Math.max(0, Math.floor(c.minX - pad));
+        const minY = Math.max(0, Math.floor(c.minY - pad));
+        const width = Math.max(360, Math.ceil(c.maxX - minX + pad));
+        const height = Math.max(240, Math.ceil(c.maxY - minY + pad));
+        return { minX, minY, width, height };
+    }
+
+    function computeDiagramSvgSize(s) {
+        const z = s.diagram.zoom || 1;
+        const scroller = document.getElementById('lfDiagScroll');
+        const viewW = scroller ? Math.ceil(scroller.clientWidth / z) : 0;
+        const viewH = scroller ? Math.ceil(scroller.clientHeight / z) : 0;
+        const content = computeDiagramContentBounds(s);
+
+        let maxX = Math.max(DIAG_MIN_W, viewW, Number(s.diagram.canvasW) || 0);
+        let maxY = Math.max(DIAG_MIN_H, viewH, Number(s.diagram.canvasH) || 0);
+
+        if (content.hasNodes) {
+            const needX = content.maxX + 360;
+            const needY = content.maxY + 360;
+            if (needX > maxX) {
+                const steps = Math.ceil((needX - maxX) / DIAG_EXPAND_CHUNK);
+                maxX += steps * DIAG_EXPAND_CHUNK;
+            }
+            if (needY > maxY) {
+                const steps = Math.ceil((needY - maxY) / DIAG_EXPAND_CHUNK);
+                maxY += steps * DIAG_EXPAND_CHUNK;
+            }
+        }
+        maxX = Math.ceil(maxX / 16) * 16;
+        maxY = Math.ceil(maxY / 16) * 16;
         return { maxX, maxY };
+    }
+
+    function ensureDiagramCanvasRoom(s, targetRightX, targetBottomY) {
+        const cur = computeDiagramSvgSize(s);
+        let expandedX = false;
+        let expandedY = false;
+        if (targetRightX > cur.maxX - DIAG_AUTO_BUFFER) {
+            const nextW = Math.ceil((Math.max(cur.maxX, targetRightX + DIAG_AUTO_BUFFER) + DIAG_EXPAND_CHUNK) / 16) * 16;
+            s.diagram.canvasW = nextW;
+            expandedX = true;
+        }
+        if (targetBottomY > cur.maxY - DIAG_AUTO_BUFFER) {
+            const nextH = Math.ceil((Math.max(cur.maxY, targetBottomY + DIAG_AUTO_BUFFER) + DIAG_EXPAND_CHUNK) / 16) * 16;
+            s.diagram.canvasH = nextH;
+            expandedY = true;
+        }
+        return { expandedX, expandedY };
+    }
+
+    function expandDiagramCanvas(s, addW, addH, scrollToward = true) {
+        const cur = computeDiagramSvgSize(s);
+        const nextW = cur.maxX + (addW || 0);
+        const nextH = cur.maxY + (addH || 0);
+        s.diagram.canvasW = nextW;
+        s.diagram.canvasH = nextH;
+        saveAllDiagrams();
+        refreshDiagramSvgInPlace(s);
+        const scroller = document.getElementById('lfDiagScroll');
+        if (scroller && scrollToward) {
+            const z = s.diagram.zoom || 1;
+            const targetLeft = addW > 0 ? Math.min(scroller.scrollWidth, scroller.scrollLeft + Math.round(addW * 0.55 * z)) : scroller.scrollLeft;
+            const targetTop = addH > 0 ? Math.min(scroller.scrollHeight, scroller.scrollTop + Math.round(addH * 0.55 * z)) : scroller.scrollTop;
+            scroller.scrollTo({ left: targetLeft, top: targetTop, behavior: 'smooth' });
+        }
+        showStudyToast(`Canvas expanded to ${nextW} × ${nextH} px`, 'ok');
+    }
+
+    function shiftDiagramMargin(s, shiftX, shiftY) {
+        const nodes = s.diagram.nodes || [];
+        if (!nodes.length) {
+            expandDiagramCanvas(s, shiftX, shiftY, false);
+            return;
+        }
+        pushDiagUndo(s);
+        const dx = Math.round((shiftX || 0) / 16) * 16;
+        const dy = Math.round((shiftY || 0) / 16) * 16;
+        nodes.forEach((n) => {
+            n.x = (n.x || 0) + dx;
+            n.y = (n.y || 0) + dy;
+        });
+        const cur = computeDiagramSvgSize(s);
+        s.diagram.canvasW = Math.max(s.diagram.canvasW || 0, cur.maxX + dx);
+        s.diagram.canvasH = Math.max(s.diagram.canvasH || 0, cur.maxY + dy);
+        saveAllDiagrams();
+        updateDiagramSvgAndInspector(s);
+        const dirLabel = dx > 0 && dy > 0 ? 'top & left' : (dx > 0 ? 'left' : 'top');
+        showStudyToast(`Added ${dx || dy}px breathing room on ${dirLabel} (Ctrl/Cmd+Z to undo).`, 'ok');
+    }
+
+    function trimDiagramCanvasSpace(s) {
+        s.diagram.canvasW = 0;
+        s.diagram.canvasH = 0;
+        saveAllDiagrams();
+        refreshDiagramSvgInPlace(s);
+        const { maxX, maxY } = computeDiagramSvgSize(s);
+        showStudyToast(`Trimmed unused space (${maxX} × ${maxY} px).`, 'info');
+    }
+
+    function setDiagramZoom(s, nextZoom) {
+        const clamped = Math.max(0.5, Math.min(1.5, Math.round(nextZoom * 10) / 10));
+        const scroller = document.getElementById('lfDiagScroll');
+        const oldZ = s.diagram.zoom || 1;
+        let centerX = 0, centerY = 0;
+        if (scroller) {
+            centerX = (scroller.scrollLeft + scroller.clientWidth / 2) / oldZ;
+            centerY = (scroller.scrollTop + scroller.clientHeight / 2) / oldZ;
+        }
+        s.diagram.zoom = clamped;
+        saveAllDiagrams();
+        refreshDiagramSvgInPlace(s);
+        const zLbl = document.getElementById('lfDiagZoomResetBtn');
+        if (zLbl) zLbl.textContent = `${Math.round(clamped * 100)}%`;
+        if (scroller) {
+            scroller.scrollLeft = Math.max(0, Math.round(centerX * clamped - scroller.clientWidth / 2));
+            scroller.scrollTop = Math.max(0, Math.round(centerY * clamped - scroller.clientHeight / 2));
+        }
+    }
+
+    function getSmartVisibleDropPos(s) {
+        const nodes = s.diagram.nodes || [];
+        const z = s.diagram.zoom || 1;
+        const scroller = document.getElementById('lfDiagScroll');
+        const snap = (v) => (s.diagram.snapToGrid ? Math.round(v / 16) * 16 : Math.round(v));
+        if (!scroller) {
+            return { x: snap(80 + (nodes.length % 4) * 48), y: snap(64 + nodes.length * 46) };
+        }
+        const vLeft = scroller.scrollLeft / z;
+        const vTop = scroller.scrollTop / z;
+        const vRight = vLeft + scroller.clientWidth / z;
+        const vBottom = vTop + scroller.clientHeight / z;
+
+        // Place neatly below the lowest visible node (or near top-left of current viewport if empty)
+        let lowestVisibleY = -1;
+        let anchorX = vLeft + 80;
+        nodes.forEach((raw) => {
+            const b = getDiagramNodeBounds(raw);
+            if (b.x2 >= vLeft && b.x1 <= vRight && b.y2 >= vTop && b.y1 <= vBottom) {
+                if (b.y2 > lowestVisibleY) {
+                    lowestVisibleY = b.y2;
+                    anchorX = Math.max(vLeft + 48, Math.min(vRight - 240, raw.x || (vLeft + 80)));
+                }
+            }
+        });
+        let x = snap(Math.max(32, anchorX));
+        let y = snap(lowestVisibleY > 0 ? lowestVisibleY + 44 : Math.max(56, vTop + 72));
+        // Keep within comfortable view or auto-expand smoothly downward
+        ensureDiagramCanvasRoom(s, x + 280, y + 120);
+        return { x, y };
     }
 
     function renderDiagramSvgInnerHtml(s, forExport = false) {
@@ -3790,12 +4062,25 @@
     }
 
     function renderDiagramSvgMarkup(s, forExport = false) {
+        if (forExport) {
+            const exp = computeDiagramExportBounds(s);
+            return `
+                <svg id="lfStudyDiagSvgExport" xmlns="http://www.w3.org/2000/svg" width="${exp.width}" height="${exp.height}" viewBox="${exp.minX} ${exp.minY} ${exp.width} ${exp.height}" style="display:block;">
+                    ${renderDiagramSvgInnerHtml(s, true)}
+                </svg>
+            `;
+        }
         const { maxX, maxY } = computeDiagramSvgSize(s);
         const z = s.diagram.zoom || 1;
         return `
-            <svg id="lfStudyDiagSvg" xmlns="http://www.w3.org/2000/svg" width="${Math.round(maxX * z)}" height="${Math.round(maxY * z)}" viewBox="0 0 ${maxX} ${maxY}" style="display:block;">
-                ${renderDiagramSvgInnerHtml(s, forExport)}
-            </svg>
+            <div id="lfDiagStageWrap" class="lf-diag-stage-wrap">
+                <svg id="lfStudyDiagSvg" xmlns="http://www.w3.org/2000/svg" width="${Math.round(maxX * z)}" height="${Math.round(maxY * z)}" viewBox="0 0 ${maxX} ${maxY}" style="display:block;">
+                    ${renderDiagramSvgInnerHtml(s, false)}
+                </svg>
+                <button type="button" id="lfDiagExpandRightEdgeBtn" class="lf-diag-edge-expand right" title="Add +640px more room to the right">+ Expand Right</button>
+                <button type="button" id="lfDiagExpandBottomEdgeBtn" class="lf-diag-edge-expand bottom" title="Add +640px more room below">+ Expand Down</button>
+                <button type="button" id="lfDiagExpandCornerBtn" class="lf-diag-edge-expand corner" title="Add +640px room both right &amp; down"><i class="fa-solid fa-up-right-and-down-left-from-center text-[10px]"></i><span>+ Both</span></button>
+            </div>
         `;
     }
 
@@ -3804,7 +4089,13 @@
         const colors = ['#cbd5e1', '#a8a29e', '#334155', '#facc15', '#38bdf8', '#34d399', '#fb7185', '#c084fc'];
 
         if (!sel.length) {
-            return `<span style="color:var(--lf-studio-muted,#64748b);font-size:11.5px;"><i class="fa-solid fa-vector-square mr-1"></i><strong>Drag empty canvas</strong> to draw a box around shapes &amp; move/lock them together &bull; <strong>Click</strong> a shape to edit &bull; <strong>Double-click</strong> to type on canvas &bull; <strong>Drag</strong> phrases from the left Passage panel!</span>`;
+            const { maxX, maxY } = computeDiagramSvgSize(s);
+            return `
+                <span style="color:var(--lf-studio-muted,#64748b);font-size:11.5px;flex:1;min-width:220px;"><i class="fa-solid fa-vector-square mr-1"></i><strong>Drag near edges</strong> to auto-expand canvas &bull; <strong>Drag empty space</strong> to box-select &bull; <strong>Double-click</strong> any line to type</span>
+                <span id="lfDiagCanvasSizeLbl" style="font-family:monospace;font-size:11px;font-weight:700;color:var(--lf-studio-muted,#64748b);padding:2px 7px;border-radius:7px;background:rgba(148,163,184,0.12);" title="Current scrollable canvas dimensions (PNG export auto-crops to your diagram)">${maxX} × ${maxY} px</span>
+                <button type="button" id="lfDiagShiftDownBtn" class="lf-sm-btn" style="height:25px;padding:0 8px;font-size:10.5px;" title="Insert +240px blank space at the top by shifting all shapes down">+ Top Space</button>
+                <button type="button" id="lfDiagShiftRightBtn" class="lf-sm-btn" style="height:25px;padding:0 8px;font-size:10.5px;" title="Insert +240px blank space on the left by shifting all shapes right">+ Left Space</button>
+            `;
         }
 
         // MULTI-SELECTION INSPECTOR (2+ shapes selected via Marquee Box, Shift+Click, or Group click)
@@ -4077,6 +4368,13 @@
                                 </button>
                             `).join('')}
                             <span style="flex:1;"></span>
+                            <div class="lf-diag-zoom-pill" title="Zoom diagram canvas (50%–150%)">
+                                <button type="button" id="lfDiagZoomOutBtn" title="Zoom out">−</button>
+                                <button type="button" id="lfDiagZoomResetBtn" title="Reset zoom to 100%">${Math.round((d.diagram.zoom || 1) * 100)}%</button>
+                                <button type="button" id="lfDiagZoomInBtn" title="Zoom in">+</button>
+                            </div>
+                            <button type="button" id="lfDiagExpandSpaceBtn" class="lf-sm-btn" style="height:28px;padding:0 8px;font-size:11px;" title="Add +640px more room right &amp; down (canvas also grows automatically as you drag near edges)"><i class="fa-solid fa-expand text-[10px]" style="color:var(--lf-studio-accent);"></i><span>+ Space</span></button>
+                            <button type="button" id="lfDiagTrimSpaceBtn" class="lf-sm-btn" style="height:28px;padding:0 8px;font-size:11px;" title="Trim unused blank canvas margin back to fit your diagram">Trim</button>
                             <button type="button" id="lfDiagThemeBtn" class="lf-sm-btn" style="height:28px;font-size:11px;" title="Toggle Classic Dark Diagram vs Light Paper">${isDark ? '☾ Dark' : '☀ Light'}</button>
                             <button type="button" id="lfDiagSnapBtn" class="lf-sm-btn ${d.diagram.snapToGrid ? 'primary' : ''}" style="height:28px;font-size:11px;" title="Snap shapes to 16px grid">Grid</button>
                             <button type="button" id="lfDiagUndoBtn" class="lf-sm-btn" style="height:28px;font-size:11px;" ${diagUndoStack.length ? '' : 'disabled'} title="Undo"><i class="fa-solid fa-rotate-left"></i></button>
@@ -4206,6 +4504,8 @@
         svg.setAttribute('height', String(Math.round(maxY * z)));
         svg.setAttribute('viewBox', `0 0 ${maxX} ${maxY}`);
         svg.innerHTML = renderDiagramSvgInnerHtml(s, false);
+        const szLbl = document.getElementById('lfDiagCanvasSizeLbl');
+        if (szLbl) szLbl.textContent = `${maxX} × ${maxY} px`;
     }
 
     function bindChipModeControlsEvents(s) {
@@ -4306,15 +4606,16 @@
             }
         }
 
-        // Otherwise create a new line cleanly with this text
-        const count = (s.diagram.nodes || []).length;
-        const pos = { x: 80 + (count % 4) * 48, y: 64 + count * 46 };
+        // Otherwise create a new line cleanly inside the visible canvas (auto-expanding if needed)
+        const pos = getSmartVisibleDropPos(s);
         const isLight = s.diagram.canvasTheme === 'light';
         const dropType = (mode === 'baseline' || mode === 'new_baseline') ? 'baseline' : 'subshelf';
         pushDiagUndo(s);
         const node = makeDefaultDiagramNode(dropType, cleanTxt, pos.x, pos.y, isLight);
         node.w = Math.max(144, Math.min(760, cleanTxt.length * 9 + 30));
         s.diagram.nodes.push(node);
+        const nb = getDiagramNodeBounds(node);
+        ensureDiagramCanvasRoom(s, nb.x2, nb.y2);
         setSingleDiagramSelection(node.id);
         saveAllDiagrams();
         updateDiagramSvgAndInspector(s);
@@ -4518,7 +4819,11 @@
 
     function bindInspectorEvents(insp, s) {
         const sel = getSelectedDiagramNodes(s);
-        if (!sel.length) return;
+        if (!sel.length) {
+            insp.querySelector('#lfDiagShiftDownBtn')?.addEventListener('click', () => shiftDiagramMargin(s, 0, 240));
+            insp.querySelector('#lfDiagShiftRightBtn')?.addEventListener('click', () => shiftDiagramMargin(s, 240, 0));
+            return;
+        }
 
         // Shared Group / Lock / Color / Duplicate / Delete buttons (work for single OR multi-selection!)
         insp.querySelector('#lfDnGroupBtn')?.addEventListener('click', () => groupSelectedDiagramNodes(s));
@@ -4655,6 +4960,37 @@
             const slotEl = e.target.closest('[data-dn-slot]');
             const g = e.target.closest('[data-dn-id]');
 
+            // Helper: gently scroll & auto-expand when pointer nears any edge of #lfDiagScroll
+            const stepEdgeAutoScroll = (clientX, clientY, allowExpand) => {
+                const sr = scroller.getBoundingClientRect();
+                const edge = 56;
+                let vx = 0, vy = 0;
+                if (clientX > sr.right - edge) vx = Math.min(22, Math.max(6, Math.round((clientX - (sr.right - edge)) * 0.4)));
+                else if (clientX < sr.left + edge && scroller.scrollLeft > 0) vx = -Math.min(22, Math.max(6, Math.round(((sr.left + edge) - clientX) * 0.4)));
+                if (clientY > sr.bottom - edge) vy = Math.min(22, Math.max(6, Math.round((clientY - (sr.bottom - edge)) * 0.4)));
+                else if (clientY < sr.top + edge && scroller.scrollTop > 0) vy = -Math.min(22, Math.max(6, Math.round(((sr.top + edge) - clientY) * 0.4)));
+
+                if (!vx && !vy) return false;
+                if (allowExpand) {
+                    const curSize = computeDiagramSvgSize(s);
+                    let grew = false;
+                    if (vx > 0 && scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 90) {
+                        s.diagram.canvasW = curSize.maxX + DIAG_EXPAND_CHUNK;
+                        grew = true;
+                    }
+                    if (vy > 0 && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 90) {
+                        s.diagram.canvasH = curSize.maxY + DIAG_EXPAND_CHUNK;
+                        grew = true;
+                    }
+                    if (grew) refreshDiagramSvgInPlace(s);
+                }
+                const prevL = scroller.scrollLeft;
+                const prevT = scroller.scrollTop;
+                if (vx) scroller.scrollLeft += vx;
+                if (vy) scroller.scrollTop += vy;
+                return (scroller.scrollLeft !== prevL || scroller.scrollTop !== prevT);
+            };
+
             // 2. EMPTY CANVAS CLICK/DRAG -> MARQUEE BOX SELECTION!
             if (!g) {
                 e.preventDefault();
@@ -4662,9 +4998,11 @@
                 const additive = Boolean(e.shiftKey);
                 const baseIds = additive ? new Set(selectedDiagramNodeIds) : new Set();
                 let didDragMarquee = false;
+                let lastMX = e.clientX, lastMY = e.clientY;
+                let marqueeRaf = 0;
 
-                const onMarqueeMove = (ev) => {
-                    const curPt = clientToSvg(ev.clientX, ev.clientY);
+                const updateMarqueeAt = (cx, cy) => {
+                    const curPt = clientToSvg(cx, cy);
                     if (!didDragMarquee && (Math.abs(curPt.x - startPt.x) > 4 || Math.abs(curPt.y - startPt.y) > 4)) {
                         didDragMarquee = true;
                     }
@@ -4688,7 +5026,26 @@
                     refreshDiagramSvgInPlace(s);
                 };
 
+                const marqueeAutoTick = () => {
+                    marqueeRaf = 0;
+                    if (!didDragMarquee) return;
+                    if (stepEdgeAutoScroll(lastMX, lastMY, false)) {
+                        updateMarqueeAt(lastMX, lastMY);
+                        marqueeRaf = requestAnimationFrame(marqueeAutoTick);
+                    }
+                };
+
+                const onMarqueeMove = (ev) => {
+                    lastMX = ev.clientX;
+                    lastMY = ev.clientY;
+                    updateMarqueeAt(lastMX, lastMY);
+                    if (didDragMarquee && !marqueeRaf) {
+                        marqueeRaf = requestAnimationFrame(marqueeAutoTick);
+                    }
+                };
+
                 const onMarqueeUp = () => {
+                    if (marqueeRaf) cancelAnimationFrame(marqueeRaf);
                     window.removeEventListener('pointermove', onMarqueeMove);
                     window.removeEventListener('pointerup', onMarqueeUp);
                     window.removeEventListener('pointercancel', onMarqueeUp);
@@ -4788,22 +5145,29 @@
                 mode: handle ? handle.getAttribute('data-dn-handle') : 'move',
                 startClientX: e.clientX,
                 startClientY: e.clientY,
+                lastClientX: e.clientX,
+                lastClientY: e.clientY,
+                startScrollLeft: scroller.scrollLeft,
+                startScrollTop: scroller.scrollTop,
                 origX: node.x,
                 origY: node.y,
                 origW: node.w,
                 origH: node.h,
                 zoom: z,
-                moved: false
+                moved: false,
+                rafId: 0
             };
 
-            const onMove = (ev) => {
+            const applyDragAtPointer = (cx, cy) => {
                 if (!diagDragState) return;
-                const dx = (ev.clientX - diagDragState.startClientX) / diagDragState.zoom;
-                const dy = (ev.clientY - diagDragState.startClientY) / diagDragState.zoom;
+                const dx = ((cx - diagDragState.startClientX) + (scroller.scrollLeft - diagDragState.startScrollLeft)) / diagDragState.zoom;
+                const dy = ((cy - diagDragState.startClientY) + (scroller.scrollTop - diagDragState.startScrollTop)) / diagDragState.zoom;
                 if (Math.abs(dx) > 3 || Math.abs(dy) > 3) diagDragState.moved = true;
                 if (!diagDragState.moved) return;
 
                 const nd = diagDragState.node;
+                let maxEdgeX = 0;
+                let maxEdgeY = 0;
                 if (diagDragState.mode === 'move') {
                     // Compute uniform snapped delta so every shape in a marquee/group keeps exact relative alignment!
                     let sdx = snapVal(diagDragState.origX + dx) - diagDragState.origX;
@@ -4815,24 +5179,53 @@
                     diagDragState.moveTargets.forEach((it) => {
                         it.node.x = Math.round(it.origX + sdx);
                         it.node.y = Math.round(it.origY + sdy);
+                        const b = getDiagramNodeBounds(it.node);
+                        if (b.x2 > maxEdgeX) maxEdgeX = b.x2;
+                        if (b.y2 > maxEdgeY) maxEdgeY = b.y2;
                     });
-                } else if (diagDragState.mode === 'w') {
-                    nd.w = Math.max(36, snapVal(diagDragState.origW + dx));
-                } else if (diagDragState.mode === 'h') {
-                    nd.h = Math.max(24, snapVal(diagDragState.origH + dy));
-                } else if (diagDragState.mode === 'wh') {
-                    if (nd.type === 'diag') {
-                        nd.w = snapVal(diagDragState.origW + dx);
-                        nd.h = snapVal(diagDragState.origH + dy);
-                    } else {
-                        nd.w = Math.max(80, snapVal(diagDragState.origW + dx));
-                        nd.h = Math.max(32, snapVal(diagDragState.origH + dy));
+                } else {
+                    if (diagDragState.mode === 'w') {
+                        nd.w = Math.max(36, snapVal(diagDragState.origW + dx));
+                    } else if (diagDragState.mode === 'h') {
+                        nd.h = Math.max(24, snapVal(diagDragState.origH + dy));
+                    } else if (diagDragState.mode === 'wh') {
+                        if (nd.type === 'diag') {
+                            nd.w = snapVal(diagDragState.origW + dx);
+                            nd.h = snapVal(diagDragState.origH + dy);
+                        } else {
+                            nd.w = Math.max(80, snapVal(diagDragState.origW + dx));
+                            nd.h = Math.max(32, snapVal(diagDragState.origH + dy));
+                        }
                     }
+                    const b = getDiagramNodeBounds(nd);
+                    maxEdgeX = b.x2;
+                    maxEdgeY = b.y2;
                 }
+                ensureDiagramCanvasRoom(s, maxEdgeX, maxEdgeY);
                 refreshDiagramSvgInPlace(s);
             };
 
+            const dragEdgeScrollTick = () => {
+                if (!diagDragState) return;
+                diagDragState.rafId = 0;
+                if (diagDragState.moved && stepEdgeAutoScroll(diagDragState.lastClientX, diagDragState.lastClientY, true)) {
+                    applyDragAtPointer(diagDragState.lastClientX, diagDragState.lastClientY);
+                    diagDragState.rafId = requestAnimationFrame(dragEdgeScrollTick);
+                }
+            };
+
+            const onMove = (ev) => {
+                if (!diagDragState) return;
+                diagDragState.lastClientX = ev.clientX;
+                diagDragState.lastClientY = ev.clientY;
+                applyDragAtPointer(ev.clientX, ev.clientY);
+                if (diagDragState.moved && !diagDragState.rafId) {
+                    diagDragState.rafId = requestAnimationFrame(dragEdgeScrollTick);
+                }
+            };
+
             const onUp = () => {
+                if (diagDragState && diagDragState.rafId) cancelAnimationFrame(diagDragState.rafId);
                 window.removeEventListener('pointermove', onMove);
                 window.removeEventListener('pointerup', onUp);
                 window.removeEventListener('pointercancel', onUp);
@@ -4878,6 +5271,30 @@
             e.preventDefault();
             e.dataTransfer.dropEffect = 'copy';
             scroller.classList.add('drag-over');
+            // Gently scroll & auto-expand canvas while dragging a phrase chip near right/bottom edge
+            const sr = scroller.getBoundingClientRect();
+            const edge = 52;
+            const curSize = computeDiagramSvgSize(s);
+            let grew = false;
+            if (e.clientX > sr.right - edge) {
+                if (scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 80) {
+                    s.diagram.canvasW = curSize.maxX + DIAG_EXPAND_CHUNK;
+                    grew = true;
+                }
+                scroller.scrollLeft += 14;
+            } else if (e.clientX < sr.left + edge && scroller.scrollLeft > 0) {
+                scroller.scrollLeft -= 14;
+            }
+            if (e.clientY > sr.bottom - edge) {
+                if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 80) {
+                    s.diagram.canvasH = curSize.maxY + DIAG_EXPAND_CHUNK;
+                    grew = true;
+                }
+                scroller.scrollTop += 14;
+            } else if (e.clientY < sr.top + edge && scroller.scrollTop > 0) {
+                scroller.scrollTop -= 14;
+            }
+            if (grew) refreshDiagramSvgInPlace(s);
         });
         scroller.addEventListener('dragleave', () => {
             scroller.classList.remove('drag-over');
@@ -4959,6 +5376,8 @@
             const node = makeDefaultDiagramNode(newDropType, phrase, x, y, isLight);
             node.w = Math.max(144, Math.min(760, phrase.length * 9 + 30));
             s.diagram.nodes.push(node);
+            const nb = getDiagramNodeBounds(node);
+            ensureDiagramCanvasRoom(s, nb.x2, nb.y2);
             if (wasMultiWord) clearSelectedMultiWords();
             setSingleDiagramSelection(node.id);
             saveAllDiagrams();
@@ -5152,14 +5571,16 @@
     }
 
     function exportDiagramAsPng(s) {
-        const { maxX, maxY } = computeDiagramSvgSize(s);
+        const exp = computeDiagramExportBounds(s);
         const svgStr = renderDiagramSvgMarkup(s, true);
         const parser = new DOMParser();
         const doc = parser.parseFromString(svgStr, 'image/svg+xml');
         const clone = doc.documentElement;
         const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-        bgRect.setAttribute('width', '100%');
-        bgRect.setAttribute('height', '100%');
+        bgRect.setAttribute('x', String(exp.minX));
+        bgRect.setAttribute('y', String(exp.minY));
+        bgRect.setAttribute('width', String(exp.width));
+        bgRect.setAttribute('height', String(exp.height));
         bgRect.setAttribute('fill', s.diagram.canvasTheme !== 'light' ? '#08090c' : '#fcfbf7');
         clone.insertBefore(bgRect, clone.firstChild);
 
@@ -5169,18 +5590,18 @@
         const img = new Image();
         img.onload = () => {
             const canvas = document.createElement('canvas');
-            canvas.width = maxX * 2;
-            canvas.height = maxY * 2;
+            canvas.width = exp.width * 2;
+            canvas.height = exp.height * 2;
             const ctx = canvas.getContext('2d');
             ctx.scale(2, 2);
-            ctx.drawImage(img, 0, 0, maxX, maxY);
+            ctx.drawImage(img, 0, 0, exp.width, exp.height);
             URL.revokeObjectURL(url);
             const pngUrl = canvas.toDataURL('image/png');
             const a = document.createElement('a');
             a.href = pngUrl;
             a.download = `${(s.passageRef || 'LexFlow-Diagram').replace(/[^a-z0-9]+/gi, '_')}.png`;
             a.click();
-            showStudyToast('Diagram exported as PNG!', 'ok');
+            showStudyToast(`Diagram exported as PNG (${exp.width} × ${exp.height} px)!`, 'ok');
         };
         img.src = url;
     }
@@ -5642,10 +6063,7 @@
         ov.querySelector('#lfDiagTopPasteBtn')?.addEventListener('click', () => openPasteDiagramPassageModal(d));
         ov.querySelector('#lfDiagPastePassageBtn')?.addEventListener('click', () => openPasteDiagramPassageModal(d));
 
-        const nextDropPos = () => {
-            const count = (d.diagram.nodes || []).length;
-            return { x: 96 + (count % 4) * 48, y: 72 + count * 48 };
-        };
+        const nextDropPos = () => getSmartVisibleDropPos(d);
 
         // Collapsible Left (Passage) & Right (Syntax Notes) Sidebars
         const toggleLeft = () => {
@@ -5691,6 +6109,8 @@
                 const isLight = d.diagram.canvasTheme === 'light';
                 const node = makeDefaultDiagramNode(btn.dataset.addShape, '', pos.x, pos.y, isLight);
                 d.diagram.nodes.push(node);
+                const nb = getDiagramNodeBounds(node);
+                ensureDiagramCanvasRoom(d, nb.x2, nb.y2);
                 setSingleDiagramSelection(node.id);
                 selectedDiagramBranchIdx = 0;
                 saveAllDiagrams();
@@ -5700,6 +6120,15 @@
                 }
             });
         });
+
+        ov.querySelector('#lfDiagZoomOutBtn')?.addEventListener('click', () => setDiagramZoom(d, (d.diagram.zoom || 1) - 0.1));
+        ov.querySelector('#lfDiagZoomInBtn')?.addEventListener('click', () => setDiagramZoom(d, (d.diagram.zoom || 1) + 0.1));
+        ov.querySelector('#lfDiagZoomResetBtn')?.addEventListener('click', () => setDiagramZoom(d, 1));
+        ov.querySelector('#lfDiagExpandSpaceBtn')?.addEventListener('click', () => expandDiagramCanvas(d, DIAG_EXPAND_CHUNK, DIAG_EXPAND_CHUNK, true));
+        ov.querySelector('#lfDiagTrimSpaceBtn')?.addEventListener('click', () => trimDiagramCanvasSpace(d));
+        ov.querySelector('#lfDiagExpandRightEdgeBtn')?.addEventListener('click', () => expandDiagramCanvas(d, DIAG_EXPAND_CHUNK, 0, true));
+        ov.querySelector('#lfDiagExpandBottomEdgeBtn')?.addEventListener('click', () => expandDiagramCanvas(d, 0, DIAG_EXPAND_CHUNK, true));
+        ov.querySelector('#lfDiagExpandCornerBtn')?.addEventListener('click', () => expandDiagramCanvas(d, DIAG_EXPAND_CHUNK, DIAG_EXPAND_CHUNK, true));
 
         ov.querySelector('#lfDiagThemeBtn')?.addEventListener('click', () => {
             closeInlineCanvasEditor(true, d);
@@ -6118,10 +6547,15 @@
             const dx = e.key === 'ArrowLeft' ? -step : (e.key === 'ArrowRight' ? step : 0);
             const dy = e.key === 'ArrowUp' ? -step : (e.key === 'ArrowDown' ? step : 0);
             pushDiagUndo(d);
+            let maxNX = 0, maxNY = 0;
             unlocked.forEach((n) => {
                 n.x = Math.max(8, n.x + dx);
                 n.y = Math.max(24, n.y + dy);
+                const b = getDiagramNodeBounds(n);
+                if (b.x2 > maxNX) maxNX = b.x2;
+                if (b.y2 > maxNY) maxNY = b.y2;
             });
+            ensureDiagramCanvasRoom(d, maxNX, maxNY);
             saveAllDiagrams();
             refreshDiagramSvgInPlace(d);
         }
