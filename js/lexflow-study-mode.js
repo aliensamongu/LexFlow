@@ -3243,7 +3243,37 @@
             }
             if (!n.compoundStyle) n.compoundStyle = 'open'; // 'open' | 'closed' | 'stack'
         }
+        if (n.type === 'note') {
+            if (n.wrapStyle !== 'brackets' && n.wrapStyle !== 'parens' && n.wrapStyle !== 'none') {
+                n.wrapStyle = 'none';
+            }
+            if (!n.color) n.color = 'auto';
+        }
         return n;
+    }
+
+    const DIAG_NOTE_WRAP_KEY = 'lexflow_diag_note_wrap_v1';
+    function getPreferredDiagramNoteWrap() {
+        try {
+            const v = localStorage.getItem(DIAG_NOTE_WRAP_KEY);
+            if (v === 'brackets' || v === 'parens' || v === 'none') return v;
+        } catch (e) {}
+        return 'brackets';
+    }
+    function setPreferredDiagramNoteWrap(style) {
+        if (style !== 'brackets' && style !== 'parens' && style !== 'none') return;
+        try { localStorage.setItem(DIAG_NOTE_WRAP_KEY, style); } catch (e) {}
+    }
+    function formatDiagramNoteDisplayText(rawText, wrapStyle) {
+        const t = String(rawText || '').trim();
+        if (!t) return '';
+        if (wrapStyle === 'brackets') {
+            return (t.startsWith('[') && t.endsWith(']')) ? t : `[${t}]`;
+        }
+        if (wrapStyle === 'parens') {
+            return (t.startsWith('(') && t.endsWith(')')) ? t : `(${t})`;
+        }
+        return t;
     }
 
     function collectUsedDiagramTexts(s) {
@@ -3294,7 +3324,7 @@
             diag:           { type: 'diag',     x: baseX, y: baseY, w: 112, h: 96,  text: '', label: customText || '', color: col, dashed: true,  fontSize: 14 },
             lreturn:        { type: 'lreturn',  x: baseX, y: baseY, w: 240, h: 80,  text: '', label: '',               color: col, dashed: true,  fontSize: 14 },
             oval:           { type: 'oval',     x: baseX, y: baseY, w: 240, h: 36,  text: customText || '', label: '', color: '#facc15', dashed: false, fontSize: 16 },
-            note:           { type: 'note',     x: baseX, y: baseY, w: 144, h: 28,  text: customText || '', label: '', color: '#f59e0b', dashed: false, fontSize: 14 }
+            note:           { type: 'note',     x: baseX, y: baseY, w: 144, h: 28,  text: customText || '', label: '', color: 'auto', wrapStyle: getPreferredDiagramNoteWrap(), dashed: false, fontSize: 15 }
         };
         return Object.assign({ id }, defs[type] || defs.baseline);
     }
@@ -3454,7 +3484,9 @@
             return { x1: n.x, y1: n.y, x2: n.x + Math.max(40, n.w || 200), y2: n.y + Math.max(24, n.h || 36) };
         }
         if (n.type === 'note') {
-            return { x1: n.x - 4, y1: n.y - fs - 4, x2: n.x + Math.max(96, n.w || 140), y2: n.y + 8 };
+            const dispTxt = formatDiagramNoteDisplayText(n.text, n.wrapStyle);
+            const noteW = Math.max(96, n.w || 140, dispTxt.length * 9 + 18);
+            return { x1: n.x - 4, y1: n.y - fs - 4, x2: n.x + noteW, y2: n.y + 8 };
         }
         return { x1: n.x || 0, y1: n.y || 0, x2: (n.x || 0) + 120, y2: (n.y || 0) + 40 };
     }
@@ -3661,10 +3693,12 @@
 
     function renderSingleDiagramNodeSvg(rawNode, isDark, isSelected, forExport = false, showResizeHandles = true) {
         const n = normalizeDiagramNode(rawNode);
-        const stroke = n.color || (isDark ? '#cbd5e1' : '#334155');
-        const textFill = (n.type === 'oval' || n.type === 'note')
-            ? stroke
-            : (isDark ? '#f1f5f9' : '#0f172a');
+        const autoInk = isDark ? '#ffffff' : '#0f172a';
+        const isAutoCol = !n.color || n.color === 'auto';
+        const stroke = isAutoCol ? (isDark ? '#cbd5e1' : '#334155') : n.color;
+        const textFill = n.type === 'note'
+            ? (isAutoCol ? autoInk : n.color)
+            : (n.type === 'oval' ? stroke : (isDark ? '#f1f5f9' : '#0f172a'));
         const ghostFill = isDark ? 'rgba(148,163,184,0.42)' : 'rgba(100,116,139,0.52)';
         const dashAttr = n.dashed ? 'stroke-dasharray="4,4"' : '';
         const fs = n.fontSize || 16;
@@ -3825,11 +3859,13 @@
                 g += `<circle data-dn-handle="wh" cx="${n.x + n.w}" cy="${n.y + n.h}" r="6" fill="${handleCol}" stroke="#fff" stroke-width="1.5" style="cursor:nwse-resize;" pointer-events="all"></circle>`;
             }
         } else if (n.type === 'note') {
-            const hasNoteTxt = Boolean(String(n.text || '').trim());
-            if (isSelected && !forExport) g += `<rect x="${n.x - 6}" y="${n.y - fs - 6}" width="${Math.max(96, n.w) + 12}" height="${fs + 14}" rx="6" ${selRing}></rect>`;
+            const displayNoteTxt = formatDiagramNoteDisplayText(n.text, n.wrapStyle);
+            const hasNoteTxt = Boolean(displayNoteTxt);
+            const boxW = Math.max(96, n.w || 144, displayNoteTxt.length * 9 + 18);
+            if (isSelected && !forExport) g += `<rect x="${n.x - 6}" y="${n.y - fs - 6}" width="${boxW + 12}" height="${fs + 14}" rx="6" ${selRing}></rect>`;
             else if (!hasNoteTxt && !forExport) g += `<rect x="${n.x - 4}" y="${n.y - fs - 4}" width="${Math.max(88, n.w)}" height="${fs + 10}" rx="5" fill="none" stroke="${ghostFill}" stroke-width="1.2" stroke-dasharray="3,3"></rect>`;
-            g += `<rect data-dn-slot="text" x="${n.x - 6}" y="${n.y - fs - 6}" width="${Math.max(96, n.w + 12)}" height="${fs + 14}" fill="transparent" pointer-events="all"></rect>`;
-            g += renderSlotText(n.text, n.x, n.y, 'text', 'font-weight="700"');
+            g += `<rect data-dn-slot="text" x="${n.x - 6}" y="${n.y - fs - 6}" width="${boxW + 12}" height="${fs + 14}" fill="transparent" pointer-events="all"></rect>`;
+            g += renderSlotText(displayNoteTxt, n.x, n.y, 'text', 'font-weight="600"');
         }
 
         if (isLocked && !n.groupId && !forExport) {
@@ -4118,7 +4154,15 @@
                     : `<button type="button" id="lfDnLockBtn" class="lf-sm-btn" style="height:28px;padding:0 10px;font-size:11px;border-color:#f59e0b;color:#d97706;" title="Lock this group in place so it cannot be accidentally moved or deleted (Ctrl/Cmd+L)"><i class="fa-solid fa-lock text-[10px]"></i><span>${anyLocked ? 'Lock All' : 'Lock Group'}</span></button>`
                 }
                 ${!allLocked ? `<button type="button" id="lfDnAlignLeftBtn" class="lf-sm-btn" style="height:28px;padding:0 9px;font-size:11px;" title="Align left edges of selected shapes"><i class="fa-solid fa-align-left text-[10px]"></i><span>Align Left</span></button>` : ''}
+                ${sel.some((x) => x.type === 'note') ? `
+                    <div style="display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:8px;border:1px solid var(--lf-studio-border);background:rgba(148,163,184,0.10);" title="Wrap selected Text Labels in brackets, parentheses, or plain text">
+                        <button type="button" data-dn-wrap="brackets" class="lf-sm-btn" style="height:24px;padding:0 7px;font-size:11px;border:none;">[ ]</button>
+                        <button type="button" data-dn-wrap="parens" class="lf-sm-btn" style="height:24px;padding:0 7px;font-size:11px;border:none;">( )</button>
+                        <button type="button" data-dn-wrap="none" class="lf-sm-btn" style="height:24px;padding:0 7px;font-size:11px;border:none;">Plain</button>
+                    </div>
+                ` : ''}
                 <div style="display:inline-flex;align-items:center;gap:4px;" title="Color all selected shapes">
+                    ${sel.some((x) => x.type === 'note') ? `<button type="button" data-dn-color="auto" title="Auto Ink (Black on Light / White on Dark)" style="width:18px;height:18px;border-radius:999px;background:linear-gradient(135deg,#0f172a 50%,#ffffff 50%);border:1px solid rgba(148,163,184,0.7);cursor:pointer;"></button>` : ''}
                     ${colors.map((c) => `<button type="button" data-dn-color="${c}" style="width:18px;height:18px;border-radius:999px;background:${c};border:1px solid rgba(148,163,184,0.55);cursor:pointer;"></button>`).join('')}
                 </div>
                 <button type="button" id="lfDnDupBtn" class="lf-sm-btn" style="height:28px;font-size:11px;" title="Duplicate selected group"><i class="fa-solid fa-copy"></i><span>Duplicate</span></button>
@@ -4155,14 +4199,26 @@
             if (n.type === 'baseline' || n.type === 'subshelf') {
                 textInputsHtml += `<button type="button" id="lfDnConvertCompoundBtn" class="lf-sm-btn" style="height:28px;padding:0 9px;font-size:11px;" title="Convert this shelf into a Compound Element with 2+ branches" ${isLocked ? 'disabled' : ''}><i class="fa-solid fa-code-branch text-[10px]"></i><span>Make Compound</span></button>`;
             }
+            if (n.type === 'note') {
+                const ws = n.wrapStyle || 'none';
+                textInputsHtml += `
+                    <div style="display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:9px;border:1px solid var(--lf-studio-border);background:rgba(148,163,184,0.10);" title="Choose Brackets [word], Parentheses (word), or Plain text (remembers your choice)">
+                        <button type="button" data-dn-wrap="brackets" class="lf-sm-btn ${ws === 'brackets' ? 'primary' : ''}" style="height:24px;padding:0 8px;font-size:11px;${ws === 'brackets' ? '' : 'border:none;background:transparent;'}" ${isLocked ? 'disabled' : ''} title="Brackets: [text]">[ ]</button>
+                        <button type="button" data-dn-wrap="parens" class="lf-sm-btn ${ws === 'parens' ? 'primary' : ''}" style="height:24px;padding:0 8px;font-size:11px;${ws === 'parens' ? '' : 'border:none;background:transparent;'}" ${isLocked ? 'disabled' : ''} title="Parentheses: (text)">( )</button>
+                        <button type="button" data-dn-wrap="none" class="lf-sm-btn ${ws === 'none' ? 'primary' : ''}" style="height:24px;padding:0 8px;font-size:11px;${ws === 'none' ? '' : 'border:none;background:transparent;'}" ${isLocked ? 'disabled' : ''} title="Plain text (no brackets or parentheses)">Plain</button>
+                    </div>
+                `;
+            }
         }
 
-        const labelMap = { baseline: 'Baseline', subshelf: 'L-Shelf', compound: `Compound (${(n.branches || []).length})`, vdrop: 'Vert. Conj.', hdash: 'Horiz. Dash', diag: 'Diagonal', lreturn: 'L-Return', oval: 'Oval', note: 'Label' };
+        const labelMap = { baseline: 'Baseline', subshelf: 'L-Shelf', compound: `Compound (${(n.branches || []).length})`, vdrop: 'Vert. Conj.', hdash: 'Horiz. Dash', diag: 'Diagonal', lreturn: 'L-Return', oval: 'Oval', note: 'Text' };
+        const isAutoNoteCol = n.type === 'note' && (!n.color || n.color === 'auto');
         return `
             <span style="font-weight:800;font-size:11px;text-transform:uppercase;color:${isLocked ? '#d97706' : 'var(--lf-studio-accent)'};">${isLocked ? '🔒 ' : ''}${escapeHtml(labelMap[n.type] || n.type)}</span>
             ${textInputsHtml}
-            ${n.type !== 'compound' ? `<button type="button" id="lfDnDashToggle" class="lf-sm-btn" style="height:28px;font-size:11px;" ${isLocked ? 'disabled' : ''}>${n.dashed ? 'Dashed' : 'Solid'}</button>` : ''}
+            ${n.type !== 'compound' && n.type !== 'note' ? `<button type="button" id="lfDnDashToggle" class="lf-sm-btn" style="height:28px;font-size:11px;" ${isLocked ? 'disabled' : ''}>${n.dashed ? 'Dashed' : 'Solid'}</button>` : ''}
             <div style="display:inline-flex;align-items:center;gap:4px;">
+                ${n.type === 'note' ? `<button type="button" data-dn-color="auto" title="Auto Ink (Black on Light / White on Dark)" style="width:18px;height:18px;border-radius:999px;background:linear-gradient(135deg,#0f172a 50%,#ffffff 50%);border:${isAutoNoteCol ? '2.5px solid #4f46e5' : '1px solid rgba(148,163,184,0.7)'};cursor:pointer;"></button>` : ''}
                 ${colors.map((c) => `<button type="button" data-dn-color="${c}" style="width:18px;height:18px;border-radius:999px;background:${c};border:${n.color === c ? '2.5px solid #4f46e5' : '1px solid rgba(148,163,184,0.5)'};cursor:pointer;"></button>`).join('')}
             </div>
             ${isLocked
@@ -4754,8 +4810,9 @@
                 const neededW = Math.max(132, text.length * 9 + 44);
                 if (neededW > (n.w || 132)) n.w = Math.min(640, neededW);
             } else if (n.type === 'note' && text.length > 0) {
-                const neededW = Math.max(120, text.length * 9 + 24);
-                if (neededW > (n.w || 120)) n.w = Math.min(680, neededW);
+                const dispLen = formatDiagramNoteDisplayText(text, n.wrapStyle).length;
+                const neededW = Math.max(96, dispLen * 9 + 22);
+                n.w = Math.min(680, neededW);
             }
         }
     }
@@ -4838,6 +4895,24 @@
             b.addEventListener('click', () => {
                 pushDiagUndo(s);
                 sel.forEach((item) => { item.color = b.dataset.dnColor; });
+                saveAllDiagrams();
+                updateDiagramSvgAndInspector(s);
+            });
+        });
+
+        insp.querySelectorAll('[data-dn-wrap]').forEach((b) => {
+            b.addEventListener('click', () => {
+                const wrap = b.dataset.dnWrap;
+                if (wrap !== 'brackets' && wrap !== 'parens' && wrap !== 'none') return;
+                pushDiagUndo(s);
+                setPreferredDiagramNoteWrap(wrap);
+                sel.forEach((item) => {
+                    if (item.type === 'note' && !item.locked) {
+                        item.wrapStyle = wrap;
+                        const dispLen = formatDiagramNoteDisplayText(item.text, wrap).length;
+                        if (dispLen > 0) item.w = Math.min(680, Math.max(96, dispLen * 9 + 22));
+                    }
+                });
                 saveAllDiagrams();
                 updateDiagramSvgAndInspector(s);
             });
@@ -6137,6 +6212,8 @@
             d.diagram.nodes.forEach((n) => {
                 if (n.color === '#cbd5e1' || n.color === '#334155' || n.color === '#a8a29e') {
                     n.color = darkMode ? '#cbd5e1' : '#334155';
+                } else if (n.type === 'note' && (n.color === '#ffffff' || n.color === '#0f172a' || n.color === '#000000')) {
+                    n.color = 'auto';
                 }
             });
             saveAllDiagrams();
