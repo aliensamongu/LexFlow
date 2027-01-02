@@ -26,6 +26,8 @@
 
     const STORAGE_KEY = 'lexflow_study_sessions_v1';
     const ACTIVE_ID_KEY = 'lexflow_study_active_id_v1';
+    const THEME_LIBRARY_KEY = 'lexflow_study_theme_sets_v1';
+    const THEME_NEW_STUDY_MODE_KEY = 'lexflow_study_theme_new_mode_v1';
     const DIAGRAM_STORAGE_KEY = 'lexflow_diagrams_v1';
     const DIAGRAM_ACTIVE_ID_KEY = 'lexflow_diagram_active_id_v1';
 
@@ -129,7 +131,34 @@
         { id: 'hinge',    name: 'Hinge Words',    color: '#d97706', style: 'double' }
     ];
 
+    const DEFAULT_GRAMMAR_MARKS = [
+        { id: 'gram_subj',   name: 'Main Subject',       color: '#0ea5e9', style: 'underline' },
+        { id: 'gram_verb',   name: 'Main Verb',          color: '#f43f5e', style: 'box' },
+        { id: 'gram_obj',    name: 'Main Direct Object', color: '#84cc16', style: 'highlight' },
+        { id: 'gram_subcl',  name: 'Sub. Clause',        color: '#ec4899', style: 'wavy' },
+        { id: 'gram_voc',    name: 'Vocative',           color: '#f59e0b', style: 'circle' },
+        { id: 'gram_inf',    name: 'Infinitives',        color: '#a855f7', style: 'double' }
+    ];
+
+    const DEFAULT_THEME_SETS = [
+        {
+            id: 'set_general',
+            name: 'General Inductive',
+            permanent: true,
+            checked: true,
+            items: JSON.parse(JSON.stringify(DEFAULT_THEMES))
+        },
+        {
+            id: 'set_grammar',
+            name: 'Grammar',
+            permanent: true,
+            checked: false,
+            items: JSON.parse(JSON.stringify(DEFAULT_GRAMMAR_MARKS))
+        }
+    ];
+
     const MARK_STYLES = [
+        { id: 'select',    label: 'Select',      icon: 'fa-arrow-pointer' },
         { id: 'highlight', label: 'Highlight',   icon: 'fa-highlighter' },
         { id: 'underline', label: 'Underline',   icon: 'fa-underline' },
         { id: 'double',    label: 'Double Line', icon: 'fa-equals' },
@@ -236,8 +265,160 @@
             .replace(/'/g, '&#39;');
     }
 
-    function createBlankSession(refStr = '') {
+    function cloneObj(o) {
+        return JSON.parse(JSON.stringify(o));
+    }
+
+    function getNewStudyThemeMode() {
+        try {
+            const v = localStorage.getItem(THEME_NEW_STUDY_MODE_KEY);
+            if (v === 'keep' || v === 'restart' || v === 'blank') return v;
+        } catch (e) {}
+        return 'keep';
+    }
+
+    function setNewStudyThemeMode(mode) {
+        if (mode !== 'keep' && mode !== 'restart' && mode !== 'blank') return;
+        try { localStorage.setItem(THEME_NEW_STUDY_MODE_KEY, mode); } catch (e) {}
+    }
+
+    function normalizeThemeSet(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        const items = Array.isArray(raw.items) ? raw.items.filter((it) => it && it.id && it.name).map((it) => ({
+            id: String(it.id),
+            name: String(it.name),
+            color: String(it.color || '#6366f1'),
+            style: String(it.style || 'highlight')
+        })) : [];
         return {
+            id: String(raw.id || ('set_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5))),
+            name: String(raw.name || 'Untitled Theme'),
+            permanent: Boolean(raw.permanent),
+            checked: raw.checked !== false,
+            items
+        };
+    }
+
+    function loadPermanentThemeSets() {
+        try {
+            const raw = localStorage.getItem(THEME_LIBRARY_KEY);
+            if (raw !== null) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) {
+                    return parsed.map(normalizeThemeSet).filter(Boolean).map((ts) => Object.assign({}, ts, { permanent: true }));
+                }
+            }
+        } catch (e) {}
+        return cloneObj(DEFAULT_THEME_SETS);
+    }
+
+    function savePermanentThemeSets(sets) {
+        try {
+            const clean = (sets || []).map(normalizeThemeSet).filter(Boolean).map((ts) => Object.assign({}, ts, { permanent: true }));
+            localStorage.setItem(THEME_LIBRARY_KEY, JSON.stringify(clean));
+        } catch (e) {}
+    }
+
+    function syncThemeSetToPermanentLibrary(themeSet) {
+        if (!themeSet || !themeSet.id) return;
+        const lib = loadPermanentThemeSets();
+        const idx = lib.findIndex((x) => x.id === themeSet.id);
+        if (themeSet.permanent) {
+            const copy = normalizeThemeSet(cloneObj(themeSet));
+            copy.permanent = true;
+            if (idx >= 0) lib[idx] = copy;
+            else lib.push(copy);
+        } else if (idx >= 0) {
+            lib.splice(idx, 1);
+        }
+        savePermanentThemeSets(lib);
+    }
+
+    function removeThemeSetFromPermanentLibrary(setId) {
+        const lib = loadPermanentThemeSets().filter((x) => x.id !== setId);
+        savePermanentThemeSets(lib);
+    }
+
+    function getInitialThemeSetsForNewStudy() {
+        const mode = getNewStudyThemeMode();
+        if (mode === 'blank') return [];
+        if (mode === 'restart') {
+            return cloneObj(DEFAULT_THEME_SETS).map((ts) => Object.assign({}, ts, { permanent: false }));
+        }
+        return loadPermanentThemeSets();
+    }
+
+    function syncFlatThemesMirror(s) {
+        const flat = [];
+        (s.themeSets || []).forEach((ts) => {
+            (ts.items || []).forEach((it) => {
+                flat.push(Object.assign({}, it, { setId: ts.id, setName: ts.name }));
+            });
+        });
+        s.themes = flat;
+    }
+
+    function ensureSessionThemeSets(s) {
+        if (Array.isArray(s.themeSets)) {
+            s.themeSets = s.themeSets.map(normalizeThemeSet).filter(Boolean);
+            syncFlatThemesMirror(s);
+            return s.themeSets;
+        }
+        // Seamless one-time migration from legacy flat `s.themes`
+        const legacy = Array.isArray(s.themes) ? s.themes : [];
+        const defaultIds = new Set(DEFAULT_THEMES.map((t) => t.id));
+        const builtIns = legacy.filter((t) => t && !t.custom && defaultIds.has(t.id));
+        const customs = legacy.filter((t) => t && (t.custom || !defaultIds.has(t.id)));
+        const sets = [];
+        sets.push({
+            id: 'set_general',
+            name: 'General Inductive',
+            permanent: true,
+            checked: true,
+            items: builtIns.length ? cloneObj(builtIns) : cloneObj(DEFAULT_THEMES)
+        });
+        if (customs.length) {
+            const customSet = {
+                id: 'set_custom_migrated',
+                name: 'My Custom Marks',
+                permanent: true,
+                checked: true,
+                items: customs.map((c) => ({ id: c.id, name: c.name, color: c.color || '#6366f1', style: c.style || 'highlight' }))
+            };
+            sets.push(customSet);
+        }
+        sets.push(cloneObj(DEFAULT_THEME_SETS[1])); // Starter Grammar set (unchecked by default)
+        s.themeSets = sets.map(normalizeThemeSet).filter(Boolean);
+        syncFlatThemesMirror(s);
+        return s.themeSets;
+    }
+
+    function getAllThemeMarksMap(s) {
+        ensureSessionThemeSets(s);
+        const map = new Map();
+        (s.themeSets || []).forEach((ts) => {
+            (ts.items || []).forEach((it) => {
+                map.set(it.id, Object.assign({}, it, { setId: ts.id, setName: ts.name }));
+            });
+        });
+        return map;
+    }
+
+    function getCheckedThemeMarks(s) {
+        ensureSessionThemeSets(s);
+        const list = [];
+        (s.themeSets || []).forEach((ts) => {
+            if (!ts.checked) return;
+            (ts.items || []).forEach((it) => {
+                list.push(Object.assign({}, it, { setId: ts.id, setName: ts.name }));
+            });
+        });
+        return list;
+    }
+
+    function createBlankSession(refStr = '') {
+        const initSets = getInitialThemeSetsForNewStudy();
+        const sess = {
             id: 'study_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
             title: refStr || 'New Inductive Study',
             passageRef: refStr || '',
@@ -249,7 +430,8 @@
             verses: [], // [{ verse: 1, text: '...' }]
             tokens: [], // flattened tokens for markup: [{ verse, text, spaceAfter }]
             marks: {},  // tokenIndex -> { themeId, style, groupId }
-            themes: JSON.parse(JSON.stringify(DEFAULT_THEMES)),
+            themeSets: initSets,
+            themes: [],
             unlockedStep: 1, // 1..4
             completedSteps: { 1: false, 2: false, 3: false, 4: false },
             activeStep: 1,
@@ -298,6 +480,8 @@
             createdAt: Date.now(),
             updatedAt: Date.now()
         };
+        syncFlatThemesMirror(sess);
+        return sess;
     }
 
     function createBlankDiagramDoc(refStr = '', customTitle = '') {
@@ -337,8 +521,8 @@
     let isDiagramOpen = false;
 
     // Transient UI state (Observation & Diagram)
-    let activeThemeId = 'theology';
-    let activeMarkStyle = 'highlight';
+    let activeThemeId = '';
+    let activeMarkStyle = 'select';
     let isDraggingObs = false;
     let obsDragStartIdx = -1;
     let obsDragCurIdx = -1;
@@ -417,7 +601,7 @@
             }
             activeSessionId = s.id;
         }
-        if (!s.themes || !s.themes.length) s.themes = JSON.parse(JSON.stringify(DEFAULT_THEMES));
+        ensureSessionThemeSets(s);
         if (!s.completedSteps) s.completedSteps = { 1: false, 2: false, 3: false, 4: false };
         if (!s.unlockedStep) s.unlockedStep = 1;
         if (!s.obsNotes) s.obsNotes = { whoWhat: '', patterns: '', questions: '' };
@@ -1279,6 +1463,88 @@
                 user-select: none;
                 -webkit-user-select: none;
                 min-height: 220px;
+            }
+            .lf-obs-canvas.is-select-mode {
+                user-select: text;
+                -webkit-user-select: text;
+                cursor: text;
+            }
+            .lf-obs-canvas.is-select-mode .lf-obs-tok,
+            .lf-obs-canvas.is-select-mode .lf-obs-phrase {
+                cursor: text;
+            }
+            .lf-obs-canvas.is-select-mode .lf-obs-tok:hover {
+                background: transparent;
+            }
+            .lf-theme-set-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 4px 8px 4px 7px;
+                border-radius: 10px;
+                border: 1.5px solid var(--lf-studio-border, rgba(148,163,184,0.36));
+                background: rgba(148, 163, 184, 0.08);
+                color: var(--lf-studio-ink, #1e293b);
+                font-size: 11.5px;
+                font-weight: 700;
+                transition: all 0.14s ease;
+                user-select: none;
+            }
+            .lf-theme-set-pill.checked {
+                border-color: var(--lf-studio-accent, #4f46e5);
+                background: rgba(99, 102, 241, 0.11);
+            }
+            .lf-theme-set-pill label {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                cursor: pointer;
+            }
+            .lf-theme-set-pill input[type="checkbox"] {
+                accent-color: var(--lf-studio-accent, #4f46e5);
+                width: 13px;
+                height: 13px;
+                cursor: pointer;
+                margin: 0;
+            }
+            .lf-theme-set-icon-btn {
+                border: none;
+                background: transparent;
+                padding: 0 2px;
+                cursor: pointer;
+                font-size: 11px;
+                line-height: 1;
+                color: var(--lf-studio-muted, #64748b);
+                transition: color 0.12s ease, transform 0.12s ease;
+            }
+            .lf-theme-set-icon-btn:hover {
+                color: var(--lf-studio-accent, #4f46e5);
+                transform: scale(1.12);
+            }
+            .lf-theme-set-icon-btn.is-perm {
+                color: #f59e0b;
+            }
+            .lf-theme-set-icon-btn.is-del:hover {
+                color: #ef4444;
+            }
+            .lf-theme-group-box {
+                padding: 8px 10px;
+                border-radius: 12px;
+                border: 1px solid var(--lf-studio-border, rgba(148,163,184,0.28));
+                background: rgba(148, 163, 184, 0.05);
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .lf-theme-group-hdr {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                flex-wrap: wrap;
+                font-size: 11px;
+                font-weight: 800;
+                color: var(--lf-studio-ink, #1e293b);
             }
             .lf-obs-vnum {
                 display: inline-block;
@@ -2274,7 +2540,7 @@
             </div>`;
         }
 
-        const themeMap = new Map((s.themes || []).map((t) => [t.id, t]));
+        const themeMap = getAllThemeMarksMap(s);
         const marks = s.marks || {};
         let out = '';
         let i = 0;
@@ -2316,10 +2582,10 @@
     }
 
     function buildThemeTallyHtml(s) {
-        const themeMap = new Map((s.themes || []).map((t) => [t.id, t]));
+        const themeMap = getAllThemeMarksMap(s);
         const marks = s.marks || {};
         const groupsByTheme = new Map();
-        (s.themes || []).forEach((t) => groupsByTheme.set(t.id, []));
+        themeMap.forEach((_, id) => groupsByTheme.set(id, []));
 
         let i = 0;
         while (i < (s.tokens || []).length) {
@@ -2351,9 +2617,10 @@
             items.push(`
                 <div style="padding:7px 9px;border-radius:10px;border:1px solid ${hexToRgba(th.color, 0.35)};background:${hexToRgba(th.color, 0.08)};margin-bottom:6px;">
                     <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:800;margin-bottom:4px;">
-                        <span style="display:inline-flex;align-items:center;gap:6px;">
+                        <span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
                             <span style="width:9px;height:9px;border-radius:999px;background:${th.color};"></span>
                             <span>${escapeHtml(th.name)}</span>
+                            ${th.setName ? `<span style="font-size:10px;font-weight:700;opacity:0.65;">(${escapeHtml(th.setName)})</span>` : ''}
                         </span>
                         <span style="font-family:monospace;font-size:10.5px;opacity:0.8;">${hits.length}&times;</span>
                     </div>
@@ -2373,20 +2640,75 @@
     }
 
     function renderStep1ObservationHtml(s) {
-        if (!s.themes.some((t) => t.id === activeThemeId)) activeThemeId = s.themes[0].id;
-        const themeChips = s.themes.map((th) => {
-            const isAct = th.id === activeThemeId && activeMarkStyle !== 'erase';
-            return `
-                <button type="button" class="lf-theme-chip ${isAct ? 'active' : ''}" data-obs-theme="${escapeHtml(th.id)}" style="--chip-col:${th.color};">
-                    <span style="width:10px;height:10px;border-radius:999px;background:${th.color};flex-shrink:0;"></span>
-                    <span>${escapeHtml(th.name)}</span>
-                    ${th.custom ? `<span class="lf-del-theme" data-del-theme="${escapeHtml(th.id)}" title="Delete custom theme" style="margin-left:2px;opacity:0.6;font-weight:900;">&times;</span>` : ''}
-                </button>
-            `;
-        }).join('');
+        ensureSessionThemeSets(s);
+        const allMarksMap = getAllThemeMarksMap(s);
+        const checkedMarks = getCheckedThemeMarks(s);
+        if (activeThemeId && !allMarksMap.has(activeThemeId)) {
+            activeThemeId = checkedMarks[0]?.id || '';
+        }
+        const activeMarkObj = activeThemeId ? allMarksMap.get(activeThemeId) : null;
+        const isSelectMode = activeMarkStyle === 'select';
+        const isEraseMode = activeMarkStyle === 'erase';
+        const newStudyMode = getNewStudyThemeMode();
 
-        const styleBtns = MARK_STYLES.map((ms) => `
-            <button type="button" class="lf-style-btn ${activeMarkStyle === ms.id ? 'active' : ''}" data-obs-style="${ms.id}" title="${ms.label}">
+        // 1A. Checkable Theme Sets list (check to show a theme's named marks underneath)
+        const themeSetsChecklistHtml = (s.themeSets || []).length
+            ? (s.themeSets || []).map((ts) => `
+                <div class="lf-theme-set-pill ${ts.checked ? 'checked' : ''}" data-theme-set-id="${escapeHtml(ts.id)}">
+                    <label title="Check to show '${escapeHtml(ts.name)}' named marks below">
+                        <input type="checkbox" data-toggle-theme-set="${escapeHtml(ts.id)}" ${ts.checked ? 'checked' : ''}>
+                        <span>${escapeHtml(ts.name)}</span>
+                        <span style="font-size:10px;opacity:0.65;">(${(ts.items || []).length})</span>
+                    </label>
+                    <button type="button" class="lf-theme-set-icon-btn ${ts.permanent ? 'is-perm' : ''}" data-perm-theme-set="${escapeHtml(ts.id)}" title="${ts.permanent ? 'Saved Permanently for future studies (click to make This Study Only)' : 'This Study Only (click to save Permanently for future studies)'}">
+                        <i class="fa-${ts.permanent ? 'solid' : 'regular'} fa-star"></i>
+                    </button>
+                    <button type="button" class="lf-theme-set-icon-btn is-del" data-del-theme-set="${escapeHtml(ts.id)}" title="Erase theme '${escapeHtml(ts.name)}'">&times;</button>
+                </div>
+            `).join('')
+            : `<span style="font-size:11.5px;color:var(--lf-studio-muted);font-style:italic;">No themes yet — click <strong>+ New Theme</strong> to create one (or click <strong>Reset</strong> to load starter themes).</span>`;
+
+        // 1B. Named Marks nested underneath each checked Theme Set
+        const checkedSets = (s.themeSets || []).filter((ts) => ts.checked);
+        const checkedGroupsHtml = checkedSets.length
+            ? checkedSets.map((ts) => {
+                const chipsHtml = (ts.items || []).length
+                    ? (ts.items || []).map((mk) => {
+                        const isAct = mk.id === activeThemeId && !isSelectMode && !isEraseMode;
+                        return `
+                            <button type="button" class="lf-theme-chip ${isAct ? 'active' : ''}" data-obs-theme="${escapeHtml(mk.id)}" data-obs-set="${escapeHtml(ts.id)}" style="--chip-col:${mk.color};" title="${escapeHtml(mk.name)} (${escapeHtml(mk.style || 'highlight')}) — click to mark, click again for Select mode">
+                                <span style="width:10px;height:10px;border-radius:999px;background:${mk.color};flex-shrink:0;"></span>
+                                <span>${escapeHtml(mk.name)}</span>
+                                <span class="lf-del-theme" data-del-mark="${escapeHtml(mk.id)}" data-del-mark-set="${escapeHtml(ts.id)}" title="Erase '${escapeHtml(mk.name)}'" style="margin-left:2px;opacity:0.62;font-weight:900;">&times;</span>
+                            </button>
+                        `;
+                    }).join('')
+                    : `<span style="font-size:11px;color:var(--lf-studio-muted);font-style:italic;">No named marks in this theme yet — click <strong>+ Add Mark</strong>.</span>`;
+                return `
+                    <div class="lf-theme-group-box">
+                        <div class="lf-theme-group-hdr">
+                            <span style="display:inline-flex;align-items:center;gap:6px;">
+                                <span>${escapeHtml(ts.name)}</span>
+                                <span style="font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:${ts.permanent ? 'rgba(245,158,11,0.16)' : 'rgba(148,163,184,0.18)'};color:${ts.permanent ? '#d97706' : 'var(--lf-studio-muted)'};">${ts.permanent ? '★ Permanent' : 'This Study'}</span>
+                            </span>
+                            <div style="display:inline-flex;align-items:center;gap:4px;">
+                                <button type="button" class="lf-sm-btn" data-add-mark-set="${escapeHtml(ts.id)}" style="height:23px;padding:0 8px;font-size:10.5px;" title="Add a named highlight/mark under '${escapeHtml(ts.name)}'">
+                                    <i class="fa-solid fa-plus text-[9px]"></i><span>Add Mark</span>
+                                </button>
+                                <button type="button" class="lf-sm-btn" data-rename-theme-set="${escapeHtml(ts.id)}" style="height:23px;padding:0 7px;font-size:10px;" title="Rename theme '${escapeHtml(ts.name)}'">
+                                    <i class="fa-solid fa-pen text-[9px]"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div style="display:flex;flex-wrap:wrap;gap:6px;">${chipsHtml}</div>
+                    </div>
+                `;
+            }).join('')
+            : `<div style="font-size:11.5px;color:var(--lf-studio-muted);font-style:italic;padding:4px 2px;">Check one or more Themes above (e.g., <strong>General Inductive</strong> or <strong>Grammar</strong>) to access their named marks here.</div>`;
+
+        const styleBtns = MARK_STYLES.map((ms, idx) => `
+            ${idx === 1 ? '<span style="width:1px;height:18px;background:var(--lf-studio-border);margin:0 2px;"></span>' : ''}
+            <button type="button" class="lf-style-btn ${activeMarkStyle === ms.id ? 'active' : ''}" data-obs-style="${ms.id}" title="${ms.id === 'select' ? 'Select / Read Mode — click words freely without highlighting them (Esc)' : ms.label}">
                 <i class="fa-solid ${ms.icon} text-[10px]"></i>
                 <span>${ms.label}</span>
             </button>
@@ -2402,6 +2724,12 @@
             `<option value="__PASTE_OWN__">✎ Paste Own Version…</option>`
         ].join('');
 
+        const tipHtml = isSelectMode
+            ? `<i class="fa-solid fa-arrow-pointer mr-1" style="color:var(--lf-studio-accent);"></i><strong>Select Mode:</strong> Clicking or dragging words will <strong>not</strong> highlight them. Click any Named Mark above when you’re ready to highlight.`
+            : (isEraseMode
+                ? `<i class="fa-solid fa-eraser mr-1" style="color:#ef4444;"></i><strong>Eraser Active:</strong> Click or drag across marked words to remove highlights. Click <strong>Select</strong> (or press <strong>Esc</strong>) to stop erasing.`
+                : `<i class="fa-solid fa-highlighter mr-1" style="color:${activeMarkObj ? activeMarkObj.color : 'var(--lf-studio-accent)'};"></i><strong>Marking${activeMarkObj ? ` with “${escapeHtml(activeMarkObj.setName)} · ${escapeHtml(activeMarkObj.name)}”` : ''}:</strong> Click or drag across a phrase to mark it. Click <strong>Select</strong> (or press <strong>Esc</strong>) to browse without highlighting.`);
+
         return `
             <div class="lf-sm-grid-2">
                 <!-- LEFT: Passage Loader + Theme Palette + Interactive Observation Canvas -->
@@ -2411,7 +2739,7 @@
                             <div style="flex:1;min-width:170px;position:relative;">
                                 <input type="text" id="lfObsPassageInput" class="lf-sm-input" value="${escapeHtml(s.passageRef)}" placeholder="Passage range (e.g. Hebrews 1:1-4, Romans 8:1-11, Psalm 23)" style="font-weight:700;padding-left:10px;">
                             </div>
-                            <select id="lfObsTransSelect" class="lf-sm-select" style="flex:0 0 auto;width:82px;height:32px;padding:0 6px;font-size:11.5px;font-weight:800;" title="Switch Bible translation or choose Paste Own Version">${obsTransOptions}</select>
+                            <select id="lfObsTransSelect" class="lf-sm-select" style="flex:0 0 auto;width:96px;height:32px;padding:0 6px;font-size:11.5px;font-weight:800;" title="Switch Bible translation or choose Paste Own Version">${obsTransOptions}</select>
                             <button type="button" id="lfObsLoadPassageBtn" class="lf-sm-btn primary">
                                 <i class="fa-solid fa-book-open text-[10px]"></i><span>Load</span>
                             </button>
@@ -2420,21 +2748,32 @@
                             </button>
                         </div>
 
-                        <!-- Themes Row -->
-                        <div style="border-top:1px solid var(--lf-studio-border);padding-top:9px;">
-                            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
-                                <span class="lf-sm-label" style="margin:0;">1. Choose a Theme (or Create Your Own)</span>
-                                <button type="button" id="lfObsAddThemeBtn" class="lf-sm-btn" style="height:26px;font-size:11px;padding:0 9px;">
-                                    <i class="fa-solid fa-plus text-[9px]"></i><span>New Theme</span>
-                                </button>
+                        <!-- Themes Checklist + Nested Named Marks -->
+                        <div style="border-top:1px solid var(--lf-studio-border);padding-top:9px;display:flex;flex-direction:column;gap:8px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                <span class="lf-sm-label" style="margin:0;">1. Themes (Check to Show Named Marks)</span>
+                                <div style="display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                                    <select id="lfObsNewStudyThemeMode" class="lf-sm-select" style="width:auto;height:26px;padding:0 6px;font-size:10.5px;font-weight:700;" title="Choose whether each New Study keeps your ★ Permanent Themes or restarts fresh">
+                                        <option value="keep" ${newStudyMode === 'keep' ? 'selected' : ''}>New Study: Keep ★ Saved</option>
+                                        <option value="restart" ${newStudyMode === 'restart' ? 'selected' : ''}>New Study: Restart Defaults</option>
+                                        <option value="blank" ${newStudyMode === 'blank' ? 'selected' : ''}>New Study: Start Blank</option>
+                                    </select>
+                                    <button type="button" id="lfObsAddThemeBtn" class="lf-sm-btn primary" style="height:26px;font-size:11px;padding:0 9px;" title="Create a new Theme (e.g., Grammar, Covenant, Christology) to organize named highlights">
+                                        <i class="fa-solid fa-plus text-[9px]"></i><span>New Theme</span>
+                                    </button>
+                                    <button type="button" id="lfObsResetThemesBtn" class="lf-sm-btn" style="height:26px;font-size:11px;padding:0 8px;" title="Load Saved Permanent Themes, Restore Starter Themes, or Clear All Themes in this study">
+                                        <i class="fa-solid fa-arrows-rotate text-[9px]"></i><span>Reset</span>
+                                    </button>
+                                </div>
                             </div>
-                            <div style="display:flex;flex-wrap:wrap;gap:6px;">${themeChips}</div>
+                            <div style="display:flex;flex-wrap:wrap;gap:6px;">${themeSetsChecklistHtml}</div>
+                            <div style="display:flex;flex-direction:column;gap:7px;">${checkedGroupsHtml}</div>
                         </div>
 
-                        <!-- Markup Style Row -->
+                        <!-- Tool & Markup Style Row -->
                         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid var(--lf-studio-border);padding-top:9px;">
                             <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-                                <span class="lf-sm-label" style="margin:0 4px 0 0;">2. Mark Style:</span>
+                                <span class="lf-sm-label" style="margin:0 4px 0 0;">2. Tool &amp; Style:</span>
                                 ${styleBtns}
                             </div>
                             <div style="display:flex;align-items:center;gap:5px;">
@@ -2445,11 +2784,11 @@
                     </div>
 
                     <!-- Interactive Observation Text Canvas -->
-                    <div class="lf-obs-canvas" id="lfObsCanvas">
+                    <div class="lf-obs-canvas ${isSelectMode ? 'is-select-mode' : ''}" id="lfObsCanvas">
                         ${renderObservationTokensHtml(s)}
                     </div>
                     <div style="font-size:11px;color:var(--lf-studio-muted,#64748b);padding:0 4px;">
-                        <i class="fa-solid fa-hand-pointer mr-1"></i><strong>Tip:</strong> Click any single word—or <strong>click &amp; drag</strong> across a phrase—to highlight, underline, circle, or box it with your active theme. Click a marked phrase again with the same theme to remove it.
+                        ${tipHtml}
                     </div>
                 </div>
 
@@ -2487,6 +2826,12 @@
     }
 
     function applyMarkRange(s, idxA, idxB) {
+        if (activeMarkStyle === 'select') return;
+        const allMarksMap = getAllThemeMarksMap(s);
+        if (activeMarkStyle !== 'erase' && (!activeThemeId || !allMarksMap.has(activeThemeId))) {
+            showStudyToast('Pick a Named Mark under a checked Theme first (or stay in Select mode).', 'warn');
+            return;
+        }
         const start = Math.max(0, Math.min(idxA, idxB));
         const end = Math.min(s.tokens.length - 1, Math.max(idxA, idxB));
         obsUndoStack.push(JSON.stringify(s.marks || {}));
@@ -2535,24 +2880,126 @@
         });
     }
 
-    function openCreateCustomThemeModal(s) {
-        const presets = ['#f59e0b','#6366f1','#f43f5e','#0ea5e9','#10b981','#dc2626','#a855f7','#14b8a6','#ec4899','#84cc16'];
+    function openCreateThemeSetModal(s) {
         const bodyHtml = `
             <div style="display:flex;flex-direction:column;gap:12px;">
                 <div>
                     <label class="lf-sm-label">Theme Name</label>
-                    <input type="text" id="lfNewThemeName" class="lf-sm-input" placeholder="e.g. Covenant, Glory, Faith, Angels, Kingdom, Repentance...">
+                    <input type="text" id="lfNewThemeSetName" class="lf-sm-input" placeholder="e.g. Grammar, Covenant, Christology, Sermon Outline...">
+                </div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;cursor:pointer;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.09);border:1px solid rgba(245,158,11,0.28);">
+                    <input type="checkbox" id="lfNewThemeSetPerm" checked style="accent-color:#d97706;width:14px;height:14px;">
+                    <span>★ Save permanently in my Theme Library (available for future studies)</span>
+                </label>
+                <div style="font-size:11.5px;color:var(--lf-studio-muted);line-height:1.45;">
+                    After creating the Theme, add as many named color highlights/marks underneath it as you like (for example: <em>Main Subject</em>, <em>Main Verb</em>, <em>Sub. Clause</em>).
+                </div>
+            </div>
+        `;
+        const footerHtml = `
+            <button type="button" class="lf-sm-btn" id="lfNewThemeSetCancel">Cancel</button>
+            <button type="button" class="lf-sm-btn" id="lfNewThemeSetCreateOnly">Create Theme</button>
+            <button type="button" class="lf-sm-btn primary" id="lfNewThemeSetCreateAndAdd">Create &amp; Add Marks →</button>
+        `;
+        openStudySubModal('Create New Observation Theme', bodyHtml, footerHtml);
+        const card = document.getElementById('lfStudySubModalCard');
+        const nameInp = card.querySelector('#lfNewThemeSetName');
+        const permChk = card.querySelector('#lfNewThemeSetPerm');
+        card.querySelector('#lfNewThemeSetCancel').addEventListener('click', closeStudySubModal);
+
+        const doCreate = (openAddMarkAfter) => {
+            const name = (nameInp.value || '').trim();
+            if (!name) { showStudyToast('Please enter a Theme name.', 'warn'); nameInp.focus(); return; }
+            ensureSessionThemeSets(s);
+            const newSet = {
+                id: 'set_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                name,
+                permanent: Boolean(permChk.checked),
+                checked: true,
+                items: []
+            };
+            s.themeSets.push(newSet);
+            syncFlatThemesMirror(s);
+            if (newSet.permanent) syncThemeSetToPermanentLibrary(newSet);
+            saveAllSessions();
+            closeStudySubModal();
+            renderStudyStudio();
+            if (openAddMarkAfter) {
+                openAddNamedMarkModal(s, newSet.id);
+            } else {
+                showStudyToast(`Theme "${name}" created!`, 'ok');
+            }
+        };
+
+        card.querySelector('#lfNewThemeSetCreateOnly').addEventListener('click', () => doCreate(false));
+        card.querySelector('#lfNewThemeSetCreateAndAdd').addEventListener('click', () => doCreate(true));
+        nameInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doCreate(true); } });
+        setTimeout(() => nameInp.focus(), 35);
+    }
+
+    function openRenameThemeSetModal(s, setId) {
+        ensureSessionThemeSets(s);
+        const ts = s.themeSets.find((x) => x.id === setId);
+        if (!ts) return;
+        openStudySubModal(
+            'Rename Theme',
+            `
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                    <label class="lf-sm-label">Theme Name</label>
+                    <input type="text" id="lfRenameThemeSetInp" class="lf-sm-input" value="${escapeHtml(ts.name)}" placeholder="Theme name...">
+                </div>
+            `,
+            `
+                <button type="button" class="lf-sm-btn" id="lfRenameThemeSetCancel">Cancel</button>
+                <button type="button" class="lf-sm-btn primary" id="lfRenameThemeSetSave">Save Name</button>
+            `
+        );
+        const card = document.getElementById('lfStudySubModalCard');
+        const inp = card.querySelector('#lfRenameThemeSetInp');
+        card.querySelector('#lfRenameThemeSetCancel').addEventListener('click', closeStudySubModal);
+        const commit = () => {
+            const val = (inp.value || '').trim();
+            if (!val) { showStudyToast('Please enter a Theme name.', 'warn'); return; }
+            ts.name = val;
+            syncFlatThemesMirror(s);
+            if (ts.permanent) syncThemeSetToPermanentLibrary(ts);
+            saveAllSessions();
+            closeStudySubModal();
+            renderStudyStudio();
+            showStudyToast(`Renamed theme to "${val}".`, 'ok');
+        };
+        card.querySelector('#lfRenameThemeSetSave').addEventListener('click', commit);
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } });
+        setTimeout(() => { inp.focus(); inp.select(); }, 35);
+    }
+
+    function openAddNamedMarkModal(s, targetSetId) {
+        ensureSessionThemeSets(s);
+        const ts = s.themeSets.find((x) => x.id === targetSetId) || s.themeSets[0];
+        if (!ts) { openCreateThemeSetModal(s); return; }
+        const presets = ['#f59e0b','#6366f1','#f43f5e','#0ea5e9','#10b981','#dc2626','#a855f7','#14b8a6','#ec4899','#84cc16'];
+        const setOptions = s.themeSets.map((x) => `<option value="${escapeHtml(x.id)}" ${x.id === ts.id ? 'selected' : ''}>${escapeHtml(x.name)}</option>`).join('');
+
+        const bodyHtml = `
+            <div style="display:flex;flex-direction:column;gap:12px;">
+                <div>
+                    <label class="lf-sm-label">Theme</label>
+                    <select id="lfNewMarkSetSel" class="lf-sm-select" style="font-weight:700;">${setOptions}</select>
                 </div>
                 <div>
-                    <label class="lf-sm-label">Theme Color</label>
+                    <label class="lf-sm-label">Named Mark / Highlight</label>
+                    <input type="text" id="lfNewMarkName" class="lf-sm-input" placeholder="e.g. Main Subject, Main Verb, Direct Object, Covenant, Promise...">
+                </div>
+                <div>
+                    <label class="lf-sm-label">Color</label>
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                         ${presets.map((c) => `<button type="button" class="lf-color-swatch" data-swatch="${c}" style="width:26px;height:26px;border-radius:999px;background:${c};border:2px solid rgba(15,23,42,0.2);cursor:pointer;"></button>`).join('')}
-                        <input type="color" id="lfNewThemeColor" value="#8b5cf6" style="width:36px;height:28px;border:none;background:transparent;cursor:pointer;">
+                        <input type="color" id="lfNewMarkColor" value="#0ea5e9" style="width:36px;height:28px;border:none;background:transparent;cursor:pointer;">
                     </div>
                 </div>
                 <div>
                     <label class="lf-sm-label">Default Mark Style</label>
-                    <select id="lfNewThemeStyle" class="lf-sm-select">
+                    <select id="lfNewMarkStyle" class="lf-sm-select">
                         <option value="highlight">Highlight</option>
                         <option value="underline">Underline</option>
                         <option value="double">Double Underline</option>
@@ -2564,31 +3011,140 @@
             </div>
         `;
         const footerHtml = `
-            <button type="button" class="lf-sm-btn" id="lfNewThemeCancel">Cancel</button>
-            <button type="button" class="lf-sm-btn primary" id="lfNewThemeSave">Create Theme</button>
+            <button type="button" class="lf-sm-btn" id="lfNewMarkCancel">Done</button>
+            <button type="button" class="lf-sm-btn" id="lfNewMarkAddMore">+ Save &amp; Add Another</button>
+            <button type="button" class="lf-sm-btn primary" id="lfNewMarkSave">Save Mark</button>
         `;
-        openStudySubModal('Create Custom Observation Theme', bodyHtml, footerHtml);
+        openStudySubModal(`Add Named Mark to “${escapeHtml(ts.name)}”`, bodyHtml, footerHtml);
         const card = document.getElementById('lfStudySubModalCard');
-        const colInp = card.querySelector('#lfNewThemeColor');
+        const setSel = card.querySelector('#lfNewMarkSetSel');
+        const nameInp = card.querySelector('#lfNewMarkName');
+        const colInp = card.querySelector('#lfNewMarkColor');
+        const styleSel = card.querySelector('#lfNewMarkStyle');
         card.querySelectorAll('[data-swatch]').forEach((b) => {
             b.addEventListener('click', () => { colInp.value = b.dataset.swatch; });
         });
-        card.querySelector('#lfNewThemeCancel').addEventListener('click', closeStudySubModal);
-        card.querySelector('#lfNewThemeSave').addEventListener('click', () => {
-            const name = (card.querySelector('#lfNewThemeName').value || '').trim();
-            if (!name) { showStudyToast('Please enter a theme name.', 'warn'); return; }
-            const color = colInp.value || '#8b5cf6';
-            const style = card.querySelector('#lfNewThemeStyle').value || 'highlight';
-            const newTh = { id: 'th_' + Date.now(), name, color, style, custom: true };
-            s.themes.push(newTh);
-            activeThemeId = newTh.id;
+        card.querySelector('#lfNewMarkCancel').addEventListener('click', closeStudySubModal);
+
+        const doSave = (keepOpen) => {
+            const name = (nameInp.value || '').trim();
+            if (!name) { showStudyToast('Please enter a name for this mark.', 'warn'); nameInp.focus(); return; }
+            const destSet = s.themeSets.find((x) => x.id === setSel.value) || ts;
+            const color = colInp.value || '#0ea5e9';
+            const style = styleSel.value || 'highlight';
+            const newMark = { id: 'mk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), name, color, style };
+            destSet.items.push(newMark);
+            destSet.checked = true;
+            syncFlatThemesMirror(s);
+            if (destSet.permanent) syncThemeSetToPermanentLibrary(destSet);
+            activeThemeId = newMark.id;
             activeMarkStyle = style;
+            saveAllSessions();
+            renderStudyStudio();
+            if (keepOpen) {
+                nameInp.value = '';
+                const nextIdx = (presets.indexOf(color) + 1) % presets.length;
+                colInp.value = presets[nextIdx];
+                nameInp.focus();
+                showStudyToast(`Added "${name}" to ${destSet.name}!`, 'ok');
+            } else {
+                closeStudySubModal();
+                showStudyToast(`Added "${name}" to ${destSet.name}!`, 'ok');
+            }
+        };
+
+        card.querySelector('#lfNewMarkAddMore').addEventListener('click', () => doSave(true));
+        card.querySelector('#lfNewMarkSave').addEventListener('click', () => doSave(false));
+        nameInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doSave(false); } });
+        setTimeout(() => nameInp.focus(), 35);
+    }
+
+    function openResetThemesModal(s) {
+        const lib = loadPermanentThemeSets();
+        const bodyHtml = `
+            <div style="display:flex;flex-direction:column;gap:10px;font-size:12.5px;">
+                <div style="color:var(--lf-studio-muted);line-height:1.45;">
+                    Manage the Themes loaded into <strong>${escapeHtml(s.passageRef || s.title || 'this study')}</strong>:
+                </div>
+                <button type="button" id="lfRstLoadPermBtn" class="lf-sm-btn" style="height:auto;padding:10px 12px;justify-content:flex-start;text-align:left;white-space:normal;">
+                    <i class="fa-solid fa-star" style="color:#f59e0b;font-size:14px;"></i>
+                    <div>
+                        <div style="font-weight:800;">Load My ★ Permanent Theme Library (${lib.length} theme${lib.length === 1 ? '' : 's'})</div>
+                        <div style="font-size:11px;font-weight:500;opacity:0.78;">Pulls in all themes you’ve starred as Permanent (keeps any existing highlights on this passage).</div>
+                    </div>
+                </button>
+                <button type="button" id="lfRstSaveAllPermBtn" class="lf-sm-btn" style="height:auto;padding:10px 12px;justify-content:flex-start;text-align:left;white-space:normal;">
+                    <i class="fa-solid fa-floppy-disk" style="color:#10b981;font-size:14px;"></i>
+                    <div>
+                        <div style="font-weight:800;">Save Current Themes as My Permanent Default Set</div>
+                        <div style="font-size:11px;font-weight:500;opacity:0.78;">Marks all themes in this study as ★ Permanent so every new study starts with them.</div>
+                    </div>
+                </button>
+                <button type="button" id="lfRstStarterBtn" class="lf-sm-btn" style="height:auto;padding:10px 12px;justify-content:flex-start;text-align:left;white-space:normal;">
+                    <i class="fa-solid fa-rotate-left" style="color:var(--lf-studio-accent);font-size:14px;"></i>
+                    <div>
+                        <div style="font-weight:800;">Restore Starter Themes (General Inductive + Grammar)</div>
+                        <div style="font-size:11px;font-weight:500;opacity:0.78;">Resets this study’s themes back to the built-in General Inductive &amp; Grammar starter sets.</div>
+                    </div>
+                </button>
+                <button type="button" id="lfRstClearAllBtn" class="lf-sm-btn danger" style="height:auto;padding:10px 12px;justify-content:flex-start;text-align:left;white-space:normal;">
+                    <i class="fa-solid fa-trash" style="font-size:14px;"></i>
+                    <div>
+                        <div style="font-weight:800;">Erase All Themes in This Study (Start Blank)</div>
+                        <div style="font-size:11px;font-weight:500;opacity:0.78;">Clears the theme list in this study so you can build fresh custom themes from scratch.</div>
+                    </div>
+                </button>
+            </div>
+        `;
+        openStudySubModal('Manage & Reset Observation Themes', bodyHtml, `<button type="button" class="lf-sm-btn" id="lfRstCloseBtn">Close</button>`);
+        const card = document.getElementById('lfStudySubModalCard');
+        card.querySelector('#lfRstCloseBtn').addEventListener('click', closeStudySubModal);
+
+        card.querySelector('#lfRstLoadPermBtn').addEventListener('click', () => {
+            const loaded = loadPermanentThemeSets();
+            const byId = new Map((s.themeSets || []).map((x) => [x.id, x]));
+            loaded.forEach((p) => byId.set(p.id, p));
+            s.themeSets = Array.from(byId.values());
+            syncFlatThemesMirror(s);
             saveAllSessions();
             closeStudySubModal();
             renderStudyStudio();
-            showStudyToast(`Theme "${name}" created!`, 'ok');
+            showStudyToast(`Loaded ${loaded.length} Permanent Theme${loaded.length === 1 ? '' : 's'}!`, 'ok');
         });
-        setTimeout(() => card.querySelector('#lfNewThemeName')?.focus(), 40);
+
+        card.querySelector('#lfRstSaveAllPermBtn').addEventListener('click', () => {
+            ensureSessionThemeSets(s);
+            s.themeSets.forEach((ts) => { ts.permanent = true; });
+            savePermanentThemeSets(s.themeSets);
+            setNewStudyThemeMode('keep');
+            saveAllSessions();
+            closeStudySubModal();
+            renderStudyStudio();
+            showStudyToast('Saved current themes permanently for all future studies!', 'ok');
+        });
+
+        card.querySelector('#lfRstStarterBtn').addEventListener('click', () => {
+            s.themeSets = cloneObj(DEFAULT_THEME_SETS);
+            syncFlatThemesMirror(s);
+            activeThemeId = '';
+            activeMarkStyle = 'select';
+            saveAllSessions();
+            closeStudySubModal();
+            renderStudyStudio();
+            showStudyToast('Restored General Inductive & Grammar starter themes.', 'ok');
+        });
+
+        card.querySelector('#lfRstClearAllBtn').addEventListener('click', () => {
+            if (!confirm('Erase all themes from this study? (Your ★ Permanent Library will stay safe unless you delete individual starred themes.)')) return;
+            s.themeSets = [];
+            syncFlatThemesMirror(s);
+            activeThemeId = '';
+            activeMarkStyle = 'select';
+            saveAllSessions();
+            closeStudySubModal();
+            renderStudyStudio();
+            showStudyToast('Cleared all themes from this study.', 'info');
+        });
     }
 
     function openPastePassageModal(s) {
@@ -2775,32 +3331,134 @@
             if (curRef) loadPassageIntoActiveSession(curRef, transSel.value);
         });
         ov.querySelector('#lfObsPasteTextBtn')?.addEventListener('click', () => openPastePassageModal(s));
-        ov.querySelector('#lfObsAddThemeBtn')?.addEventListener('click', () => openCreateCustomThemeModal(s));
+        ov.querySelector('#lfObsNewStudyThemeMode')?.addEventListener('change', (e) => {
+            setNewStudyThemeMode(e.target.value);
+            const msgMap = {
+                keep: 'New studies will keep your ★ Permanent Themes.',
+                restart: 'Each new study will restart with fresh starter themes.',
+                blank: 'Each new study will start with a blank theme list.'
+            };
+            showStudyToast(msgMap[e.target.value] || 'Updated New Study theme setting.', 'info');
+        });
+        ov.querySelector('#lfObsAddThemeBtn')?.addEventListener('click', () => openCreateThemeSetModal(s));
+        ov.querySelector('#lfObsResetThemesBtn')?.addEventListener('click', () => openResetThemesModal(s));
 
+        // Check / uncheck Theme Sets to show or hide their named marks underneath
+        ov.querySelectorAll('[data-toggle-theme-set]').forEach((chk) => {
+            chk.addEventListener('change', () => {
+                const setId = chk.dataset.toggleThemeSet;
+                const ts = (s.themeSets || []).find((x) => x.id === setId);
+                if (!ts) return;
+                ts.checked = Boolean(chk.checked);
+                if (ts.permanent) syncThemeSetToPermanentLibrary(ts);
+                saveAllSessions();
+                renderStudyStudio();
+            });
+        });
+
+        // Toggle Permanent (★) vs This Study Only (☆) on any Theme Set
+        ov.querySelectorAll('[data-perm-theme-set]').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const setId = btn.dataset.permThemeSet;
+                const ts = (s.themeSets || []).find((x) => x.id === setId);
+                if (!ts) return;
+                ts.permanent = !ts.permanent;
+                syncThemeSetToPermanentLibrary(ts);
+                saveAllSessions();
+                renderStudyStudio();
+                showStudyToast(ts.permanent ? `Saved "${ts.name}" ★ permanently for future studies.` : `"${ts.name}" is now for This Study Only.`, 'ok');
+            });
+        });
+
+        // Erase ANY Theme Set (built-in or custom)
+        ov.querySelectorAll('[data-del-theme-set]').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const setId = btn.dataset.delThemeSet;
+                const ts = (s.themeSets || []).find((x) => x.id === setId);
+                if (!ts) return;
+                const msg = ts.permanent
+                    ? `Erase theme "${ts.name}"? (This also removes it from your ★ Permanent Library.)`
+                    : `Erase theme "${ts.name}" from this study?`;
+                if (!confirm(msg)) return;
+                const removedIds = new Set((ts.items || []).map((it) => it.id));
+                s.themeSets = (s.themeSets || []).filter((x) => x.id !== setId);
+                if (ts.permanent) removeThemeSetFromPermanentLibrary(setId);
+                if (removedIds.has(activeThemeId)) {
+                    activeThemeId = '';
+                    if (activeMarkStyle !== 'erase') activeMarkStyle = 'select';
+                }
+                syncFlatThemesMirror(s);
+                saveAllSessions();
+                renderStudyStudio();
+                showStudyToast(`Erased theme "${ts.name}".`, 'info');
+            });
+        });
+
+        // Add Named Mark under a Theme Set / Rename Theme Set
+        ov.querySelectorAll('[data-add-mark-set]').forEach((btn) => {
+            btn.addEventListener('click', () => openAddNamedMarkModal(s, btn.dataset.addMarkSet));
+        });
+        ov.querySelectorAll('[data-rename-theme-set]').forEach((btn) => {
+            btn.addEventListener('click', () => openRenameThemeSetModal(s, btn.dataset.renameThemeSet));
+        });
+
+        // Click Named Mark chip (arm it, click active mark again to switch back to Select Mode, or click × to erase mark)
         ov.querySelectorAll('[data-obs-theme]').forEach((btn) => {
             btn.addEventListener('click', (e) => {
-                const del = e.target.closest('[data-del-theme]');
+                const del = e.target.closest('[data-del-mark]');
                 if (del) {
                     e.stopPropagation();
-                    const delId = del.dataset.delTheme;
-                    s.themes = s.themes.filter((t) => t.id !== delId);
-                    if (activeThemeId === delId) activeThemeId = s.themes[0]?.id || 'theology';
+                    const delId = del.dataset.delMark;
+                    const setId = del.dataset.delMarkSet;
+                    const ts = (s.themeSets || []).find((x) => x.id === setId);
+                    if (ts) {
+                        ts.items = (ts.items || []).filter((it) => it.id !== delId);
+                        if (ts.permanent) syncThemeSetToPermanentLibrary(ts);
+                    }
+                    if (activeThemeId === delId) {
+                        const rem = getCheckedThemeMarks(s);
+                        activeThemeId = rem[0]?.id || '';
+                        if (!activeThemeId && activeMarkStyle !== 'erase') activeMarkStyle = 'select';
+                    }
+                    syncFlatThemesMirror(s);
                     saveAllSessions();
                     renderStudyStudio();
                     return;
                 }
                 const tid = btn.dataset.obsTheme;
+                const allMap = getAllThemeMarksMap(s);
+                const mk = allMap.get(tid);
+                if (!mk) return;
+                // Clicking the already-active mark toggles back to Select Mode so you can read freely!
+                if (activeThemeId === tid && activeMarkStyle !== 'select' && activeMarkStyle !== 'erase') {
+                    activeMarkStyle = 'select';
+                    renderStudyStudio();
+                    return;
+                }
                 activeThemeId = tid;
-                const th = s.themes.find((t) => t.id === tid);
-                if (th && activeMarkStyle === 'erase') activeMarkStyle = th.style || 'highlight';
-                else if (th) activeMarkStyle = th.style || activeMarkStyle;
+                activeMarkStyle = mk.style || 'highlight';
                 renderStudyStudio();
             });
         });
 
         ov.querySelectorAll('[data-obs-style]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                activeMarkStyle = btn.dataset.obsStyle;
+                const nextStyle = btn.dataset.obsStyle;
+                activeMarkStyle = nextStyle;
+                if (nextStyle !== 'select' && nextStyle !== 'erase') {
+                    const allMap = getAllThemeMarksMap(s);
+                    if (!activeThemeId || !allMap.has(activeThemeId)) {
+                        const checked = getCheckedThemeMarks(s);
+                        if (checked.length) {
+                            activeThemeId = checked[0].id;
+                        } else {
+                            showStudyToast('Check a Theme and add/pick a Named Mark first.', 'warn');
+                            activeMarkStyle = 'select';
+                        }
+                    }
+                }
                 renderStudyStudio();
             });
         });
@@ -2841,6 +3499,7 @@
                 if (a >= 0 && b >= 0) applyMarkRange(s, a, b);
             };
             canvas.addEventListener('pointerdown', (e) => {
+                if (activeMarkStyle === 'select') return;
                 const tok = e.target.closest('.lf-obs-tok');
                 if (!tok) return;
                 e.preventDefault();
@@ -6675,6 +7334,10 @@
             if (subBd && subBd.classList.contains('open')) {
                 e.preventDefault();
                 closeStudySubModal();
+            } else if (isStudyOpen && activeMarkStyle !== 'select') {
+                e.preventDefault();
+                activeMarkStyle = 'select';
+                renderStudyStudio();
             } else if (isDiagramOpen && diagSelectedWordKeys.size > 0) {
                 e.preventDefault();
                 clearSelectedMultiWords();
