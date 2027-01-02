@@ -3242,6 +3242,7 @@
                 n.branches = [n.text || '', ''];
             }
             if (!n.compoundStyle) n.compoundStyle = 'open'; // 'open' | 'closed' | 'stack'
+            n.flipped = Boolean(n.flipped);
         }
         if (n.type === 'note') {
             if (n.wrapStyle !== 'brackets' && n.wrapStyle !== 'parens' && n.wrapStyle !== 'none') {
@@ -3385,32 +3386,87 @@
         const branches = Array.isArray(n.branches) && n.branches.length >= 2 ? n.branches : ['', ''];
         const count = branches.length;
         const style = n.compoundStyle || 'open';
+        const flipped = Boolean(n.flipped);
         const totalH = Math.max((count - 1) * 44, n.h || (count - 1) * 56);
         const midY = n.y + totalH / 2;
         const ys = branches.map((_, i) => (count === 1 ? n.y : n.y + (totalH * i) / (count - 1)));
+        const barT = 0.78;
+        const barY1 = midY - (midY - ys[0]) * barT;
+        const barY2 = midY + (ys[count - 1] - midY) * barT;
 
         if (style === 'stack') {
-            const stemX = n.x;
-            const shelfStartX = n.x + 28;
-            const endX = shelfStartX + Math.max(120, (n.w || 220) - 28);
-            return { branches, count, style, totalH, midY, ys, stemX, apexX: stemX, splitX: shelfStartX, shelfStartX, shelfEndX: endX, rejoinX: endX, endX };
+            const totalW = 28 + Math.max(120, (n.w || 220) - 28);
+            const leftX = n.x;
+            const rightX = n.x + totalW;
+            if (flipped) {
+                const shelfStartX = leftX;
+                const shelfEndX = rightX - 28;
+                return {
+                    branches, count, style, flipped, totalH, midY, ys,
+                    leftX, rightX, stemX: leftX, apexX: rightX, splitX: shelfEndX,
+                    shelfStartX, shelfEndX, rejoinX: rightX, endX: rightX,
+                    barX: rightX, barY1: ys[0], barY2: ys[count - 1],
+                    labelBoxX: rightX - 26, labelBoxW: 36
+                };
+            }
+            const shelfStartX = leftX + 28;
+            return {
+                branches, count, style, flipped, totalH, midY, ys,
+                leftX, rightX, stemX: leftX, apexX: leftX, splitX: shelfStartX,
+                shelfStartX, shelfEndX: rightX, rejoinX: rightX, endX: rightX,
+                barX: leftX, barY1: ys[0], barY2: ys[count - 1],
+                labelBoxX: leftX - 10, labelBoxW: 36
+            };
         }
         if (style === 'closed') {
-            const stemX = n.x;
-            const apexX = n.x + 36;
+            const leftX = n.x;
+            const apexX = leftX + 36;
             const splitX = apexX + 42;
             const shelfW = Math.max(110, (n.w || 272) - 156);
             const shelfEndX = splitX + shelfW;
             const rejoinX = shelfEndX + 42;
-            const endX = rejoinX + 36;
-            return { branches, count, style, totalH, midY, ys, stemX, apexX, splitX, shelfStartX: splitX, shelfEndX, rejoinX, endX };
+            const rightX = rejoinX + 36;
+            const barX = flipped
+                ? (rejoinX - (rejoinX - shelfEndX) * barT)
+                : (apexX + (splitX - apexX) * barT);
+            const labelBoxX = flipped ? (shelfEndX + 1) : (apexX - 2);
+            const labelBoxW = Math.max(36, (flipped ? (rejoinX - shelfEndX) : (splitX - apexX)) + 1);
+            return {
+                branches, count, style, flipped, totalH, midY, ys,
+                leftX, rightX, stemX: leftX, apexX, splitX,
+                shelfStartX: splitX, shelfEndX, rejoinX, endX: rightX,
+                barX, barY1, barY2, labelBoxX, labelBoxW
+            };
         }
-        // Default: 'open' compound fork (opens to the right, just like Hebrews 1:1 & 1:3)
-        const stemX = n.x;
-        const apexX = n.x + 32;
+        // Default: 'open' compound fork (normal: opens right; flipped: shelves on left, fork/stem on right)
+        const totalW = 84 + Math.max(110, (n.w || 224) - 84);
+        const leftX = n.x;
+        const rightX = n.x + totalW;
+        if (flipped) {
+            const shelfStartX = leftX;
+            const shelfEndX = rightX - 84;
+            const apexX = rightX - 32;
+            const barX = apexX - (apexX - shelfEndX) * barT;
+            return {
+                branches, count, style, flipped, totalH, midY, ys,
+                leftX, rightX, stemX: leftX, apexX, splitX: shelfEndX,
+                shelfStartX, shelfEndX, rejoinX: apexX, endX: rightX,
+                barX, barY1, barY2,
+                labelBoxX: shelfEndX + 1,
+                labelBoxW: Math.max(36, (apexX - shelfEndX) + 1)
+            };
+        }
+        const apexX = leftX + 32;
         const splitX = apexX + 52;
-        const endX = splitX + Math.max(110, (n.w || 224) - 84);
-        return { branches, count, style, totalH, midY, ys, stemX, apexX, splitX, shelfStartX: splitX, shelfEndX: endX, rejoinX: endX, endX };
+        const barX = apexX + (splitX - apexX) * barT;
+        return {
+            branches, count, style, flipped, totalH, midY, ys,
+            leftX, rightX, stemX: leftX, apexX, splitX,
+            shelfStartX: splitX, shelfEndX: rightX, rejoinX: rightX, endX: rightX,
+            barX, barY1, barY2,
+            labelBoxX: apexX - 2,
+            labelBoxW: Math.max(36, (splitX - apexX) + 1)
+        };
     }
 
     function getInlineEditAnchor(n, slot) {
@@ -3425,7 +3481,7 @@
         if (n.type === 'compound') {
             const gm = getCompoundGeometry(n);
             if (slot === 'label') {
-                return { x: Math.max(8, gm.splitX - 58), y: gm.midY - 15, w: 110, value: n.label || '', placeholder: 'and / but / or' };
+                return { x: Math.max(8, gm.barX - 55), y: gm.midY - 15, w: 110, value: n.label || '', placeholder: 'and / but / or' };
             }
             const bIdx = Math.max(0, Math.min(gm.count - 1, parseInt(String(slot || 'b0').replace('b', ''), 10) || 0));
             return {
@@ -3748,22 +3804,37 @@
 
             const hasConjLabel = Boolean(String(n.label || '').trim());
             if (gm.style === 'stack') {
-                // Parallel stacked shelves joined by vertical dashed conjunction line on left (zero pre-filled words)
-                g += `<line x1="${gm.stemX}" y1="${gm.ys[0]}" x2="${gm.stemX}" y2="${gm.ys[gm.count - 1]}" stroke="${stroke}" stroke-width="1.5" stroke-dasharray="4,4"></line>`;
+                // Parallel stacked shelves joined by vertical dashed conjunction line (left or flipped right)
+                g += `<line x1="${gm.barX}" y1="${gm.ys[0]}" x2="${gm.barX}" y2="${gm.ys[gm.count - 1]}" stroke="${stroke}" stroke-width="1.5" stroke-dasharray="4,4"></line>`;
                 gm.ys.forEach((by) => {
-                    g += `<line x1="${gm.stemX}" y1="${by}" x2="${gm.endX}" y2="${by}" stroke="${stroke}" stroke-width="1.7"></line>`;
+                    g += `<line x1="${gm.leftX}" y1="${by}" x2="${gm.rightX}" y2="${by}" stroke="${stroke}" stroke-width="1.7"></line>`;
                 });
-                g += `<rect data-dn-slot="label" x="${gm.stemX - 10}" y="${gm.ys[0]}" width="36" height="${Math.max(32, gm.totalH)}" fill="transparent" pointer-events="all"></rect>`;
+                g += `<rect data-dn-slot="label" x="${gm.labelBoxX}" y="${gm.ys[0]}" width="${gm.labelBoxW}" height="${Math.max(32, gm.totalH)}" fill="transparent" pointer-events="all"></rect>`;
                 if (hasConjLabel) {
-                    const lblX = gm.stemX + 12;
+                    const lblX = gm.flipped ? (gm.barX - 12) : (gm.barX + 12);
                     g += `<text data-dn-slot="label" x="${lblX}" y="${gm.midY}" fill="${textFill}" font-family="Georgia, serif" font-size="${Math.max(12, fs - 2)}" text-anchor="middle" transform="rotate(90 ${lblX} ${gm.midY})" style="cursor:text;">${escapeHtml(n.label)}</text>`;
                 }
+            } else if (gm.style === 'open' && gm.flipped) {
+                // Flipped Open Compound Fork (shelves on LEFT converging into V-fork + exit stem on RIGHT!)
+                g += `<polyline points="${gm.shelfStartX},${gm.ys[0]} ${gm.shelfEndX},${gm.ys[0]} ${gm.apexX},${gm.midY} ${gm.shelfEndX},${gm.ys[gm.count - 1]} ${gm.shelfStartX},${gm.ys[gm.count - 1]}" fill="none" stroke="${stroke}" stroke-width="1.6"></polyline>`;
+                for (let bi = 1; bi < gm.count - 1; bi++) {
+                    const by = gm.ys[bi];
+                    const t = Math.abs(by - gm.midY) / Math.max(1, gm.totalH / 2);
+                    const diagX = gm.apexX - (gm.apexX - gm.shelfEndX) * t;
+                    g += `<line x1="${gm.shelfStartX}" y1="${by}" x2="${diagX}" y2="${by}" stroke="${stroke}" stroke-width="1.6"></line>`;
+                }
+                g += `<line x1="${gm.apexX}" y1="${gm.midY}" x2="${gm.rightX}" y2="${gm.midY}" stroke="${stroke}" stroke-width="1.6"></line>`;
+                // Dashed vertical conjunction line inside the right V-fork
+                g += `<line x1="${gm.barX.toFixed(1)}" y1="${gm.barY1.toFixed(1)}" x2="${gm.barX.toFixed(1)}" y2="${gm.barY2.toFixed(1)}" stroke="${stroke}" stroke-width="1.4" stroke-dasharray="3,3"></line>`;
+                g += `<rect data-dn-slot="label" x="${gm.labelBoxX}" y="${gm.ys[0]}" width="${gm.labelBoxW}" height="${Math.max(32, gm.totalH)}" fill="transparent" pointer-events="all"></rect>`;
+                if (hasConjLabel) {
+                    const lblX = gm.barX + 10;
+                    g += `<text data-dn-slot="label" x="${lblX.toFixed(1)}" y="${gm.midY}" fill="${textFill}" font-family="Georgia, serif" font-size="${Math.max(12, fs - 2)}" text-anchor="middle" transform="rotate(90 ${lblX.toFixed(1)} ${gm.midY})" style="cursor:text;">${escapeHtml(n.label)}</text>`;
+                }
             } else {
-                // Open or Closed Reed-Kellogg Compound Fork with dashed vertical conjunction bar (zero pre-filled words!)
-                g += `<line x1="${gm.stemX}" y1="${gm.midY}" x2="${gm.apexX}" y2="${gm.midY}" stroke="${stroke}" stroke-width="1.6"></line>`;
-                // Outer fork diagonals to top & bottom branches
+                // Normal Open Fork (opens right) OR Closed Bracket (both sides, conjunction bar flips left/right)
+                g += `<line x1="${gm.leftX}" y1="${gm.midY}" x2="${gm.apexX}" y2="${gm.midY}" stroke="${stroke}" stroke-width="1.6"></line>`;
                 g += `<polyline points="${gm.shelfEndX},${gm.ys[0]} ${gm.splitX},${gm.ys[0]} ${gm.apexX},${gm.midY} ${gm.splitX},${gm.ys[gm.count - 1]} ${gm.shelfEndX},${gm.ys[gm.count - 1]}" fill="none" stroke="${stroke}" stroke-width="1.6"></polyline>`;
-                // Inner branches (for 3, 4, 5+ branches)
                 for (let bi = 1; bi < gm.count - 1; bi++) {
                     const by = gm.ys[bi];
                     const t = Math.abs(by - gm.midY) / Math.max(1, gm.totalH / 2);
@@ -3771,7 +3842,6 @@
                     g += `<line x1="${diagX}" y1="${by}" x2="${gm.shelfEndX}" y2="${by}" stroke="${stroke}" stroke-width="1.6"></line>`;
                 }
                 if (gm.style === 'closed') {
-                    // Rejoin diagonals on the right + exit baseline
                     g += `<polyline points="${gm.shelfEndX},${gm.ys[0]} ${gm.rejoinX},${gm.midY} ${gm.shelfEndX},${gm.ys[gm.count - 1]}" fill="none" stroke="${stroke}" stroke-width="1.6"></polyline>`;
                     for (let bi = 1; bi < gm.count - 1; bi++) {
                         const by = gm.ys[bi];
@@ -3779,19 +3849,16 @@
                         const rDiagX = gm.rejoinX - (gm.rejoinX - gm.shelfEndX) * t;
                         g += `<line x1="${gm.shelfEndX}" y1="${by}" x2="${rDiagX}" y2="${by}" stroke="${stroke}" stroke-width="1.6"></line>`;
                     }
-                    g += `<line x1="${gm.rejoinX}" y1="${gm.midY}" x2="${gm.endX}" y2="${gm.midY}" stroke="${stroke}" stroke-width="1.6"></line>`;
+                    g += `<line x1="${gm.rejoinX}" y1="${gm.midY}" x2="${gm.rightX}" y2="${gm.midY}" stroke="${stroke}" stroke-width="1.6"></line>`;
                 }
-                // Dashed vertical conjunction line inside the left V-fork (meets top & bottom diagonals cleanly)
-                const barT = 0.78;
-                const barX = gm.apexX + (gm.splitX - gm.apexX) * barT;
-                const barY1 = gm.midY - (gm.midY - gm.ys[0]) * barT;
-                const barY2 = gm.midY + (gm.ys[gm.count - 1] - gm.midY) * barT;
-                g += `<line x1="${barX.toFixed(1)}" y1="${barY1.toFixed(1)}" x2="${barX.toFixed(1)}" y2="${barY2.toFixed(1)}" stroke="${stroke}" stroke-width="1.4" stroke-dasharray="3,3"></line>`;
-                // Generous drop/click hit zone covering the V-fork interior & dashed line
-                g += `<rect data-dn-slot="label" x="${gm.apexX - 2}" y="${gm.ys[0]}" width="${Math.max(36, (gm.splitX - gm.apexX) + 1)}" height="${Math.max(32, gm.totalH)}" fill="transparent" pointer-events="all"></rect>`;
+                // Dashed vertical conjunction line inside the active V-fork
+                g += `<line x1="${gm.barX.toFixed(1)}" y1="${gm.barY1.toFixed(1)}" x2="${gm.barX.toFixed(1)}" y2="${gm.barY2.toFixed(1)}" stroke="${stroke}" stroke-width="1.4" stroke-dasharray="3,3"></line>`;
+                g += `<rect data-dn-slot="label" x="${gm.labelBoxX}" y="${gm.ys[0]}" width="${gm.labelBoxW}" height="${Math.max(32, gm.totalH)}" fill="transparent" pointer-events="all"></rect>`;
                 if (hasConjLabel) {
-                    const lblX = barX - 8;
-                    g += `<text data-dn-slot="label" x="${lblX.toFixed(1)}" y="${gm.midY}" fill="${textFill}" font-family="Georgia, serif" font-size="${Math.max(12, fs - 2)}" text-anchor="middle" transform="rotate(-90 ${lblX.toFixed(1)} ${gm.midY})" style="cursor:text;">${escapeHtml(n.label)}</text>`;
+                    const isRightSide = (gm.style === 'closed' && gm.flipped);
+                    const lblX = isRightSide ? (gm.barX + 10) : (gm.barX - 8);
+                    const rot = isRightSide ? 90 : -90;
+                    g += `<text data-dn-slot="label" x="${lblX.toFixed(1)}" y="${gm.midY}" fill="${textFill}" font-family="Georgia, serif" font-size="${Math.max(12, fs - 2)}" text-anchor="middle" transform="rotate(${rot} ${lblX.toFixed(1)} ${gm.midY})" style="cursor:text;">${escapeHtml(n.label)}</text>`;
                 }
             }
 
@@ -4154,6 +4221,7 @@
                     : `<button type="button" id="lfDnLockBtn" class="lf-sm-btn" style="height:28px;padding:0 10px;font-size:11px;border-color:#f59e0b;color:#d97706;" title="Lock this group in place so it cannot be accidentally moved or deleted (Ctrl/Cmd+L)"><i class="fa-solid fa-lock text-[10px]"></i><span>${anyLocked ? 'Lock All' : 'Lock Group'}</span></button>`
                 }
                 ${!allLocked ? `<button type="button" id="lfDnAlignLeftBtn" class="lf-sm-btn" style="height:28px;padding:0 9px;font-size:11px;" title="Align left edges of selected shapes"><i class="fa-solid fa-align-left text-[10px]"></i><span>Align Left</span></button>` : ''}
+                ${!allLocked && sel.some((x) => x.type === 'compound') ? `<button type="button" id="lfDnFlipCompoundBtn" class="lf-sm-btn" style="height:28px;padding:0 9px;font-size:11px;" title="Flip selected compound fork(s) horizontally (Left ↔ Right)"><i class="fa-solid fa-left-right text-[10px]"></i><span>Flip Fork</span></button>` : ''}
                 ${sel.some((x) => x.type === 'note') ? `
                     <div style="display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:8px;border:1px solid var(--lf-studio-border);background:rgba(148,163,184,0.10);" title="Wrap selected Text Labels in brackets, parentheses, or plain text">
                         <button type="button" data-dn-wrap="brackets" class="lf-sm-btn" style="height:24px;padding:0 7px;font-size:11px;border:none;">[ ]</button>
@@ -4188,6 +4256,9 @@
                     <option value="closed" ${n.compoundStyle === 'closed' ? 'selected' : ''}>Closed Bracket</option>
                     <option value="stack" ${n.compoundStyle === 'stack' ? 'selected' : ''}>Parallel Stack</option>
                 </select>
+                <button type="button" id="lfDnFlipCompoundBtn" class="lf-sm-btn ${n.flipped ? 'primary' : ''}" style="height:28px;padding:0 9px;font-size:11px;" title="Flip compound fork horizontally (Left ↔ Right)" ${isLocked ? 'disabled' : ''}>
+                    <i class="fa-solid fa-left-right text-[10px]"></i><span>${n.flipped ? 'Flipped' : 'Flip'}</span>
+                </button>
             `;
         } else {
             if (n.type !== 'vdrop' && n.type !== 'hdash' && n.type !== 'diag' && n.type !== 'lreturn') {
@@ -4888,6 +4959,14 @@
         insp.querySelector('#lfDnLockBtn')?.addEventListener('click', () => setLockOnSelectedDiagramNodes(s, true));
         insp.querySelector('#lfDnUnlockBtn')?.addEventListener('click', () => setLockOnSelectedDiagramNodes(s, false));
         insp.querySelector('#lfDnAlignLeftBtn')?.addEventListener('click', () => alignSelectedDiagramNodesLeft(s));
+        insp.querySelector('#lfDnFlipCompoundBtn')?.addEventListener('click', () => {
+            const comps = sel.filter((item) => item.type === 'compound' && !item.locked);
+            if (!comps.length) return;
+            pushDiagUndo(s);
+            comps.forEach((item) => { item.flipped = !item.flipped; });
+            saveAllDiagrams();
+            updateDiagramSvgAndInspector(s);
+        });
         insp.querySelector('#lfDnDupBtn')?.addEventListener('click', () => duplicateSelectedDiagramNodes(s));
         insp.querySelector('#lfDnDelBtn')?.addEventListener('click', () => deleteSelectedDiagramNodes(s));
 
@@ -5398,7 +5477,8 @@
                         if (!slot) {
                             const dropPt = clientToSvg(e.clientX, e.clientY);
                             const gm = getCompoundGeometry(node);
-                            if (dropPt.x <= gm.shelfStartX + 4 || (isConjunctionChipText(phrase) && !String(node.label || '').trim())) {
+                            const hitLabelZone = dropPt.x >= (gm.labelBoxX - 4) && dropPt.x <= (gm.labelBoxX + gm.labelBoxW + 4);
+                            if (hitLabelZone || (isConjunctionChipText(phrase) && !String(node.label || '').trim())) {
                                 slot = 'label';
                             } else {
                                 // Pick the branch closest vertically to where the user dropped the word!
