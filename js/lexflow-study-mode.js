@@ -2411,7 +2411,7 @@
                             <div style="flex:1;min-width:170px;position:relative;">
                                 <input type="text" id="lfObsPassageInput" class="lf-sm-input" value="${escapeHtml(s.passageRef)}" placeholder="Passage range (e.g. Hebrews 1:1-4, Romans 8:1-11, Psalm 23)" style="font-weight:700;padding-left:10px;">
                             </div>
-                            <select id="lfObsTransSelect" class="lf-sm-select" style="width:auto;height:32px;padding:0 8px;font-size:11.5px;font-weight:800;" title="Switch Bible translation or choose Paste Own Version">${obsTransOptions}</select>
+                            <select id="lfObsTransSelect" class="lf-sm-select" style="flex:0 0 auto;width:82px;height:32px;padding:0 6px;font-size:11.5px;font-weight:800;" title="Switch Bible translation or choose Paste Own Version">${obsTransOptions}</select>
                             <button type="button" id="lfObsLoadPassageBtn" class="lf-sm-btn primary">
                                 <i class="fa-solid fa-book-open text-[10px]"></i><span>Load</span>
                             </button>
@@ -3248,7 +3248,7 @@
             if (n.wrapStyle !== 'brackets' && n.wrapStyle !== 'parens' && n.wrapStyle !== 'none') {
                 n.wrapStyle = 'none';
             }
-            if (!n.color) n.color = 'auto';
+            if (!n.color || n.color === '#f59e0b') n.color = 'auto';
         }
         return n;
     }
@@ -4404,19 +4404,19 @@
                 </div>
 
                 <!-- LIVE AUTO-UPDATING PASSAGE BAR RIGHT IN THE HEADER -->
-                <div style="display:flex;align-items:center;gap:5px;padding:3px 6px;border-radius:12px;border:1.5px solid var(--lf-studio-border,rgba(99,102,241,0.32));background:rgba(99,102,241,0.06);flex:1;min-width:260px;max-width:460px;">
+                <div class="lf-diag-passage-bar" style="display:flex;align-items:center;gap:5px;padding:3px 6px;border-radius:12px;border:1.5px solid var(--lf-studio-border,rgba(99,102,241,0.32));background:rgba(99,102,241,0.06);flex:1 1 300px;min-width:280px;max-width:440px;box-sizing:border-box;overflow:hidden;">
                     <i class="fa-solid fa-book-bible text-[12px]" style="color:var(--lf-studio-accent,#4f46e5);margin-left:4px;flex-shrink:0;"></i>
-                    <input type="text" id="lfDiagTopPassageInput" class="lf-sm-input" style="height:28px;border:none;background:transparent;padding:0 4px;font-size:12.5px;font-weight:700;box-shadow:none;" value="${escapeHtml(d.passageRef)}" placeholder="Type passage (e.g. Hebrews 1:1-4)..." title="Type any Scripture passage — phrase chips update automatically!">
-                    <span id="lfDiagAutoLoadBadge" style="width:16px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${d.verses.length ? '<i class="fa-solid fa-circle-check text-[11px]" style="color:#10b981;"></i>' : ''}</span>
-                    <select id="lfDiagTransSelect" class="lf-sm-select" style="width:auto;height:26px;padding:0 6px;font-size:11px;font-weight:800;border-radius:8px;" title="Switch Bible translation or choose Paste Own Version">${transOptions}</select>
-                    <button type="button" id="lfDiagTopLoadBtn" class="lf-sm-btn primary" style="height:26px;padding:0 9px;font-size:11px;border-radius:8px;" title="Update Passage Chips immediately (also updates automatically as you type)">Go</button>
-                    <button type="button" id="lfDiagTopPasteBtn" class="lf-sm-btn" style="height:26px;padding:0 8px;font-size:11px;border-radius:8px;" title="Paste any translation (ESV, NIV, NASB, EHV, CSB, etc.) and convert it into diagram chips">
-                        <i class="fa-solid fa-paste text-[10px]" style="color:var(--lf-studio-accent,#4f46e5);"></i><span>Paste Text</span>
+                    <input type="text" id="lfDiagTopPassageInput" class="lf-sm-input" style="flex:1 1 110px;width:0;min-width:92px;height:28px;border:none;background:transparent;padding:0 4px;font-size:12.5px;font-weight:700;box-shadow:none;" value="${escapeHtml(d.passageRef)}" placeholder="Passage (e.g. Rom 1:1-7)" title="Type any Scripture passage — phrase chips update automatically!">
+                    <span id="lfDiagAutoLoadBadge" style="width:15px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${d.verses.length ? '<i class="fa-solid fa-circle-check text-[11px]" style="color:#10b981;"></i>' : ''}</span>
+                    <select id="lfDiagTransSelect" class="lf-sm-select" style="flex:0 0 auto;width:72px;min-width:64px;max-width:86px;height:26px;padding:0 5px;font-size:11px;font-weight:800;border-radius:8px;" title="Switch Bible translation or choose Paste Own Version">${transOptions}</select>
+                    <button type="button" id="lfDiagTopLoadBtn" class="lf-sm-btn primary" style="flex-shrink:0;height:26px;padding:0 9px;font-size:11px;border-radius:8px;" title="Update Passage Chips immediately (also updates automatically as you type)">Go</button>
+                    <button type="button" id="lfDiagTopPasteBtn" class="lf-sm-btn" style="flex-shrink:0;height:26px;padding:0 8px;font-size:11px;border-radius:8px;" title="Paste any translation (ESV, NIV, NASB, EHV, CSB, etc.) and convert it into diagram chips">
+                        <i class="fa-solid fa-paste text-[10px]" style="color:var(--lf-studio-accent,#4f46e5);"></i><span>Paste</span>
                     </button>
                 </div>
 
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                    <select id="lfDiagDocSelect" class="lf-sm-select" style="width:auto;min-width:175px;max-width:240px;height:32px;padding:0 8px;font-weight:700;" title="Switch between saved Diagrams">${docOptions}</select>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;">
+                    <select id="lfDiagDocSelect" class="lf-sm-select" style="width:auto;min-width:140px;max-width:210px;height:32px;padding:0 8px;font-weight:700;text-overflow:ellipsis;" title="Switch between saved Diagrams">${docOptions}</select>
                     <button type="button" id="lfDiagSaveBtn" class="lf-sm-btn emerald" title="Save this diagram now (Ctrl/Cmd+S)">
                         <i class="fa-solid fa-floppy-disk text-[11px]"></i><span>Save</span>
                     </button>
