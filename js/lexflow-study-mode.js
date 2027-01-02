@@ -3243,6 +3243,9 @@
             }
             if (!n.compoundStyle) n.compoundStyle = 'open'; // 'open' | 'closed' | 'stack'
             n.flipped = Boolean(n.flipped);
+            if (!['both', 'right', 'left', 'none'].includes(n.stemMode)) {
+                n.stemMode = 'both';
+            }
         }
         if (n.type === 'note') {
             if (n.wrapStyle !== 'brackets' && n.wrapStyle !== 'parens' && n.wrapStyle !== 'none') {
@@ -3387,6 +3390,9 @@
         const count = branches.length;
         const style = n.compoundStyle || 'open';
         const flipped = Boolean(n.flipped);
+        const stemMode = ['both', 'right', 'left', 'none'].includes(n.stemMode) ? n.stemMode : 'both';
+        const showLeftStem = stemMode === 'both' || stemMode === 'left';
+        const showRightStem = stemMode === 'both' || stemMode === 'right';
         const totalH = Math.max((count - 1) * 44, n.h || (count - 1) * 56);
         const midY = n.y + totalH / 2;
         const ys = branches.map((_, i) => (count === 1 ? n.y : n.y + (totalH * i) / (count - 1)));
@@ -3432,8 +3438,10 @@
             const labelBoxX = flipped ? (shelfEndX + 1) : (apexX - 2);
             const labelBoxW = Math.max(36, (flipped ? (rejoinX - shelfEndX) : (splitX - apexX)) + 1);
             return {
-                branches, count, style, flipped, totalH, midY, ys,
+                branches, count, style, flipped, stemMode, showLeftStem, showRightStem, totalH, midY, ys,
                 leftX, rightX, stemX: leftX, apexX, splitX,
+                visLeftX: showLeftStem ? leftX : apexX,
+                visRightX: showRightStem ? rightX : rejoinX,
                 shelfStartX: splitX, shelfEndX, rejoinX, endX: rightX,
                 barX, barY1, barY2, labelBoxX, labelBoxW
             };
@@ -3447,9 +3455,12 @@
             const shelfEndX = rightX - 84;
             const apexX = rightX - 32;
             const barX = apexX - (apexX - shelfEndX) * barT;
+            const showOpenStem = stemMode !== 'none';
             return {
-                branches, count, style, flipped, totalH, midY, ys,
+                branches, count, style, flipped, stemMode, showLeftStem: false, showRightStem: showOpenStem, totalH, midY, ys,
                 leftX, rightX, stemX: leftX, apexX, splitX: shelfEndX,
+                visLeftX: leftX,
+                visRightX: showOpenStem ? rightX : apexX,
                 shelfStartX, shelfEndX, rejoinX: apexX, endX: rightX,
                 barX, barY1, barY2,
                 labelBoxX: shelfEndX + 1,
@@ -3459,9 +3470,12 @@
         const apexX = leftX + 32;
         const splitX = apexX + 52;
         const barX = apexX + (splitX - apexX) * barT;
+        const showOpenStem = stemMode !== 'none';
         return {
-            branches, count, style, flipped, totalH, midY, ys,
+            branches, count, style, flipped, stemMode, showLeftStem: showOpenStem, showRightStem: false, totalH, midY, ys,
             leftX, rightX, stemX: leftX, apexX, splitX,
+            visLeftX: showOpenStem ? leftX : apexX,
+            visRightX: rightX,
             shelfStartX: splitX, shelfEndX: rightX, rejoinX: rightX, endX: rightX,
             barX, barY1, barY2,
             labelBoxX: apexX - 2,
@@ -3521,7 +3535,9 @@
         }
         if (n.type === 'compound') {
             const gm = getCompoundGeometry(n);
-            return { x1: gm.stemX, y1: n.y - fs - 10, x2: gm.endX, y2: n.y + gm.totalH + 10 };
+            const bx1 = gm.visLeftX != null ? gm.visLeftX : gm.stemX;
+            const bx2 = gm.visRightX != null ? gm.visRightX : gm.endX;
+            return { x1: bx1, y1: n.y - fs - 10, x2: bx2, y2: n.y + gm.totalH + 10 };
         }
         if (n.type === 'vdrop') {
             return { x1: n.x - 14, y1: n.y, x2: n.x + 22, y2: n.y + Math.max(28, n.h || 120) };
@@ -3795,12 +3811,14 @@
             }
         } else if (n.type === 'compound') {
             const gm = getCompoundGeometry(n);
-            const totalW = gm.endX - gm.stemX;
+            const frameL = gm.visLeftX != null ? gm.visLeftX : gm.stemX;
+            const frameR = gm.visRightX != null ? gm.visRightX : gm.endX;
+            const frameW = Math.max(48, frameR - frameL);
             if (isSelected && !forExport) {
-                g += `<rect x="${gm.stemX - 6}" y="${n.y - fs - 12}" width="${totalW + 12}" height="${gm.totalH + fs + 24}" rx="7" ${selRing}></rect>`;
+                g += `<rect x="${frameL - 6}" y="${n.y - fs - 12}" width="${frameW + 12}" height="${gm.totalH + fs + 24}" rx="7" ${selRing}></rect>`;
             }
             // Background hit zone for moving whole compound block
-            g += `<rect x="${gm.stemX - 4}" y="${n.y - fs - 10}" width="${totalW + 8}" height="${gm.totalH + fs + 20}" fill="transparent" pointer-events="all"></rect>`;
+            g += `<rect x="${frameL - 4}" y="${n.y - fs - 10}" width="${frameW + 8}" height="${gm.totalH + fs + 20}" fill="transparent" pointer-events="all"></rect>`;
 
             const hasConjLabel = Boolean(String(n.label || '').trim());
             if (gm.style === 'stack') {
@@ -3815,15 +3833,19 @@
                     g += `<text data-dn-slot="label" x="${lblX}" y="${gm.midY}" fill="${textFill}" font-family="Georgia, serif" font-size="${Math.max(12, fs - 2)}" text-anchor="middle" transform="rotate(90 ${lblX} ${gm.midY})" style="cursor:text;">${escapeHtml(n.label)}</text>`;
                 }
             } else if (gm.style === 'open' && gm.flipped) {
-                // Flipped Open Compound Fork (shelves on LEFT converging into V-fork + exit stem on RIGHT!)
+                // Flipped Open Compound Fork (shelves on LEFT converging into V-fork + optional exit stem on RIGHT)
                 g += `<polyline points="${gm.shelfStartX},${gm.ys[0]} ${gm.shelfEndX},${gm.ys[0]} ${gm.apexX},${gm.midY} ${gm.shelfEndX},${gm.ys[gm.count - 1]} ${gm.shelfStartX},${gm.ys[gm.count - 1]}" fill="none" stroke="${stroke}" stroke-width="1.6"></polyline>`;
                 for (let bi = 1; bi < gm.count - 1; bi++) {
                     const by = gm.ys[bi];
                     const t = Math.abs(by - gm.midY) / Math.max(1, gm.totalH / 2);
                     const diagX = gm.apexX - (gm.apexX - gm.shelfEndX) * t;
-                    g += `<line x1="${gm.shelfStartX}" y1="${by}" x2="${diagX}" y2="${by}" stroke="${stroke}" stroke-width="1.6"></line>`;
+                    // Stop cleanly at the dashed conjunction bar — never invade into the conjunction space!
+                    const rightStopX = Math.min(gm.barX, diagX);
+                    g += `<line x1="${gm.shelfStartX}" y1="${by}" x2="${rightStopX.toFixed(1)}" y2="${by}" stroke="${stroke}" stroke-width="1.6"></line>`;
                 }
-                g += `<line x1="${gm.apexX}" y1="${gm.midY}" x2="${gm.rightX}" y2="${gm.midY}" stroke="${stroke}" stroke-width="1.6"></line>`;
+                if (gm.showRightStem) {
+                    g += `<line x1="${gm.apexX}" y1="${gm.midY}" x2="${gm.rightX}" y2="${gm.midY}" stroke="${stroke}" stroke-width="1.6"></line>`;
+                }
                 // Dashed vertical conjunction line inside the right V-fork
                 g += `<line x1="${gm.barX.toFixed(1)}" y1="${gm.barY1.toFixed(1)}" x2="${gm.barX.toFixed(1)}" y2="${gm.barY2.toFixed(1)}" stroke="${stroke}" stroke-width="1.4" stroke-dasharray="3,3"></line>`;
                 g += `<rect data-dn-slot="label" x="${gm.labelBoxX}" y="${gm.ys[0]}" width="${gm.labelBoxW}" height="${Math.max(32, gm.totalH)}" fill="transparent" pointer-events="all"></rect>`;
@@ -3833,13 +3855,18 @@
                 }
             } else {
                 // Normal Open Fork (opens right) OR Closed Bracket (both sides, conjunction bar flips left/right)
-                g += `<line x1="${gm.leftX}" y1="${gm.midY}" x2="${gm.apexX}" y2="${gm.midY}" stroke="${stroke}" stroke-width="1.6"></line>`;
+                const conjOnRight = (gm.style === 'closed' && gm.flipped);
+                if (gm.showLeftStem) {
+                    g += `<line x1="${gm.leftX}" y1="${gm.midY}" x2="${gm.apexX}" y2="${gm.midY}" stroke="${stroke}" stroke-width="1.6"></line>`;
+                }
                 g += `<polyline points="${gm.shelfEndX},${gm.ys[0]} ${gm.splitX},${gm.ys[0]} ${gm.apexX},${gm.midY} ${gm.splitX},${gm.ys[gm.count - 1]} ${gm.shelfEndX},${gm.ys[gm.count - 1]}" fill="none" stroke="${stroke}" stroke-width="1.6"></polyline>`;
                 for (let bi = 1; bi < gm.count - 1; bi++) {
                     const by = gm.ys[bi];
                     const t = Math.abs(by - gm.midY) / Math.max(1, gm.totalH / 2);
                     const diagX = gm.apexX + (gm.splitX - gm.apexX) * t;
-                    g += `<line x1="${diagX}" y1="${by}" x2="${gm.shelfEndX}" y2="${by}" stroke="${stroke}" stroke-width="1.6"></line>`;
+                    // When the dashed conjunction bar is on the left, stop added inner branches right at gm.barX!
+                    const leftStopX = conjOnRight ? diagX : Math.max(gm.barX, diagX);
+                    g += `<line x1="${leftStopX.toFixed(1)}" y1="${by}" x2="${gm.shelfEndX}" y2="${by}" stroke="${stroke}" stroke-width="1.6"></line>`;
                 }
                 if (gm.style === 'closed') {
                     g += `<polyline points="${gm.shelfEndX},${gm.ys[0]} ${gm.rejoinX},${gm.midY} ${gm.shelfEndX},${gm.ys[gm.count - 1]}" fill="none" stroke="${stroke}" stroke-width="1.6"></polyline>`;
@@ -3847,17 +3874,20 @@
                         const by = gm.ys[bi];
                         const t = Math.abs(by - gm.midY) / Math.max(1, gm.totalH / 2);
                         const rDiagX = gm.rejoinX - (gm.rejoinX - gm.shelfEndX) * t;
-                        g += `<line x1="${gm.shelfEndX}" y1="${by}" x2="${rDiagX}" y2="${by}" stroke="${stroke}" stroke-width="1.6"></line>`;
+                        // When flipped (dashed bar on right), stop added inner branches cleanly at gm.barX!
+                        const rightStopX = conjOnRight ? Math.min(gm.barX, rDiagX) : rDiagX;
+                        g += `<line x1="${gm.shelfEndX}" y1="${by}" x2="${rightStopX.toFixed(1)}" y2="${by}" stroke="${stroke}" stroke-width="1.6"></line>`;
                     }
-                    g += `<line x1="${gm.rejoinX}" y1="${gm.midY}" x2="${gm.rightX}" y2="${gm.midY}" stroke="${stroke}" stroke-width="1.6"></line>`;
+                    if (gm.showRightStem) {
+                        g += `<line x1="${gm.rejoinX}" y1="${gm.midY}" x2="${gm.rightX}" y2="${gm.midY}" stroke="${stroke}" stroke-width="1.6"></line>`;
+                    }
                 }
                 // Dashed vertical conjunction line inside the active V-fork
                 g += `<line x1="${gm.barX.toFixed(1)}" y1="${gm.barY1.toFixed(1)}" x2="${gm.barX.toFixed(1)}" y2="${gm.barY2.toFixed(1)}" stroke="${stroke}" stroke-width="1.4" stroke-dasharray="3,3"></line>`;
                 g += `<rect data-dn-slot="label" x="${gm.labelBoxX}" y="${gm.ys[0]}" width="${gm.labelBoxW}" height="${Math.max(32, gm.totalH)}" fill="transparent" pointer-events="all"></rect>`;
                 if (hasConjLabel) {
-                    const isRightSide = (gm.style === 'closed' && gm.flipped);
-                    const lblX = isRightSide ? (gm.barX + 10) : (gm.barX - 8);
-                    const rot = isRightSide ? 90 : -90;
+                    const lblX = conjOnRight ? (gm.barX + 10) : (gm.barX - 8);
+                    const rot = conjOnRight ? 90 : -90;
                     g += `<text data-dn-slot="label" x="${lblX.toFixed(1)}" y="${gm.midY}" fill="${textFill}" font-family="Georgia, serif" font-size="${Math.max(12, fs - 2)}" text-anchor="middle" transform="rotate(${rot} ${lblX.toFixed(1)} ${gm.midY})" style="cursor:text;">${escapeHtml(n.label)}</text>`;
                 }
             }
@@ -4259,6 +4289,13 @@
                 <button type="button" id="lfDnFlipCompoundBtn" class="lf-sm-btn ${n.flipped ? 'primary' : ''}" style="height:28px;padding:0 9px;font-size:11px;" title="Flip compound fork horizontally (Left ↔ Right)" ${isLocked ? 'disabled' : ''}>
                     <i class="fa-solid fa-left-right text-[10px]"></i><span>${n.flipped ? 'Flipped' : 'Flip'}</span>
                 </button>
+                ${n.compoundStyle !== 'stack' ? (() => {
+                    const smLblMap = n.compoundStyle === 'closed'
+                        ? { both: 'Stems: Both', right: 'Stem: Right', left: 'Stem: Left', none: 'Stems: Off' }
+                        : { both: 'Stem: On', right: 'Stem: On', left: 'Stem: On', none: 'Stem: Off' };
+                    const curMode = n.stemMode || 'both';
+                    return `<button type="button" id="lfDnStemCompoundBtn" class="lf-sm-btn ${curMode !== 'both' ? 'primary' : ''}" style="height:28px;padding:0 9px;font-size:11px;" title="Toggle entry/exit stems (Click to hide left stem, right stem, or both)" ${isLocked ? 'disabled' : ''}><span>${smLblMap[curMode] || 'Stems: Both'}</span></button>`;
+                })() : ''}
             `;
         } else {
             if (n.type !== 'vdrop' && n.type !== 'hdash' && n.type !== 'diag' && n.type !== 'lreturn') {
@@ -5050,6 +5087,20 @@
             pushDiagUndo(s);
             n.compoundStyle = e.target.value;
             if (n.compoundStyle === 'closed' && n.w < 272) n.w = 272;
+            saveAllDiagrams();
+            updateDiagramSvgAndInspector(s);
+        });
+
+        insp.querySelector('#lfDnStemCompoundBtn')?.addEventListener('click', () => {
+            if (n.locked) return;
+            pushDiagUndo(s);
+            if (n.compoundStyle === 'closed') {
+                const order = ['both', 'right', 'left', 'none'];
+                const curIdx = order.indexOf(n.stemMode || 'both');
+                n.stemMode = order[(curIdx + 1) % order.length];
+            } else {
+                n.stemMode = (n.stemMode === 'none') ? 'both' : 'none';
+            }
             saveAllDiagrams();
             updateDiagramSvgAndInspector(s);
         });
